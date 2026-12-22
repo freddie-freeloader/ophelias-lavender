@@ -5,6 +5,13 @@
     pkgs.elmPackages.elm-format
     pkgs.watchexec
     pkgs.miniserve
+    # glue: orgize compiled to WASM, plus the TypeScript that wraps it
+    pkgs.cargo
+    pkgs.rustc
+    pkgs.lld
+    pkgs.wasm-bindgen-cli
+    pkgs.nodejs
+    pkgs.typescript
   ];
 
   languages.elm = {
@@ -33,6 +40,18 @@
 
   scripts.test.exec = ''
     elm-test "$@"
+  '';
+
+  # Rebuild the orgize WASM module and the TypeScript glue around it.
+  # glue/rust  -> cargo builds org_wasm.wasm
+  # glue/wasm  <- wasm-bindgen writes the JS and typings
+  # glue/dist  <- tsc compiles glue/src
+  scripts.glue-build.exec = ''
+    set -e
+    cargo build --manifest-path glue/rust/Cargo.toml --release --target wasm32-unknown-unknown
+    wasm-bindgen --target web --out-dir glue/wasm \
+      glue/rust/target/wasm32-unknown-unknown/release/org_wasm.wasm
+    tsc -p glue
   '';
 
   scripts.format.exec = ''

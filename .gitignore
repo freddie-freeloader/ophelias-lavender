@@ -2,3 +2,6 @@ elm-stuff/
 dist/
 .devenv/
 .devenv.flake.nix
+glue/dist/
+glue/wasm/
+glue/rust/target/
