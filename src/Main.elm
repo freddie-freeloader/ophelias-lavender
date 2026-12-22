@@ -699,9 +699,9 @@ todoRow model index item =
         , Attr.style "padding-left" (indent item.level)
         ]
         [ span [ Attr.class "todo-stars" ] [ text (String.repeat item.level "*") ]
-        , span [ Attr.class "todo-mark" ] [ text (if item.done then "[x]" else "[ ]") ]
-        , span [ Attr.class "todo-text" ] [ text item.text ]
+        , span [ Attr.class "todo-mark" ] [ text (if item.done then "DONE" else "TODO") ]
         , progressBadge model item
+        , span [ Attr.class "todo-text" ] [ text item.text ]
         ]
 
 
