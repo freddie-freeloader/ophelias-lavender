@@ -1,0 +1,107 @@
+module OutlineTest exposing (suite)
+
+import Expect
+import Outline exposing (Item)
+import Test exposing (Test, describe, test)
+
+
+item : Int -> Int -> String -> Item
+item id level text =
+    { id = id, text = text, done = False, level = level }
+
+
+{-| Org-style outline:
+
+    * A           (index 0)
+    ** A1         (index 1)
+    *** A1a       (index 2)
+    ** A2         (index 3)
+    * B           (index 4)
+
+-}
+sample : List Item
+sample =
+    [ item 1 1 "A"
+    , item 2 2 "A1"
+    , item 3 3 "A1a"
+    , item 4 2 "A2"
+    , item 5 1 "B"
+    ]
+
+
+ids : List Item -> List Int
+ids =
+    List.map .id
+
+
+levels : List Item -> List Int
+levels =
+    List.map .level
+
+
+dones : List Item -> List Bool
+dones =
+    List.map .done
+
+
+suite : Test
+suite =
+    describe "Outline"
+        [ describe "subtreeEnd"
+            [ test "covers all descendants" <|
+                \_ -> Outline.subtreeEnd 0 sample |> Expect.equal 4
+            , test "covers a middle branch" <|
+                \_ -> Outline.subtreeEnd 3 sample |> Expect.equal 4
+            , test "is the next index for a leaf" <|
+                \_ -> Outline.subtreeEnd 2 sample |> Expect.equal 3
+            , test "is the length for the last top-level item" <|
+                \_ -> Outline.subtreeEnd 4 sample |> Expect.equal 5
+            ]
+        , describe "deleteSubtree"
+            [ test "removes the item and its children" <|
+                \_ -> Outline.deleteSubtree 1 sample |> ids |> Expect.equal [ 1, 4, 5 ]
+            , test "removing a leaf only removes that leaf" <|
+                \_ -> Outline.deleteSubtree 2 sample |> ids |> Expect.equal [ 1, 2, 4, 5 ]
+            ]
+        , describe "demote (indent)"
+            [ test "nests the subtree under the item above" <|
+                \_ -> Outline.demote 3 sample |> levels |> Expect.equal [ 1, 2, 3, 3, 1 ]
+            , test "is a no-op for the first item" <|
+                \_ -> Outline.demote 0 sample |> levels |> Expect.equal [ 1, 2, 3, 2, 1 ]
+            , test "is a no-op when the item above is shallower" <|
+                \_ -> Outline.demote 1 sample |> levels |> Expect.equal [ 1, 2, 3, 2, 1 ]
+            ]
+        , describe "promote (outdent)"
+            [ test "lifts the subtree one level" <|
+                \_ -> Outline.promote 1 sample |> levels |> Expect.equal [ 1, 1, 2, 2, 1 ]
+            , test "never goes below level 1" <|
+                \_ -> Outline.promote 4 sample |> levels |> Expect.equal [ 1, 2, 3, 2, 1 ]
+            ]
+        , describe "toggle"
+            [ test "marks the whole subtree done" <|
+                \_ -> Outline.toggle 0 sample |> dones |> Expect.equal [ True, True, True, True, False ]
+            , test "reopens the whole subtree when already done" <|
+                \_ -> Outline.toggle 0 (Outline.toggle 0 sample) |> dones |> Expect.equal [ False, False, False, False, False ]
+            ]
+        , describe "progress"
+            [ test "counts all descendants" <|
+                \_ -> Outline.progress 0 sample |> Expect.equal (Just ( 0, 3 ))
+            , test "is Nothing for a leaf" <|
+                \_ -> Outline.progress 2 sample |> Expect.equal Nothing
+            ]
+        , describe "visibleBy"
+            [ test "keeps ancestors of matching items" <|
+                \_ ->
+                    let
+                        doneSome =
+                            List.map (\x -> if x.id == 3 then { x | done = True } else x) sample
+                    in
+                    Outline.visibleBy .done doneSome |> ids |> Expect.equal [ 1, 2, 3 ]
+            , test "drops branches with no match" <|
+                \_ -> Outline.visibleBy .done sample |> Expect.equal []
+            ]
+        , describe "insertAt"
+            [ test "inserts before the given index" <|
+                \_ -> Outline.insertAt 1 (item 9 2 "new") sample |> ids |> Expect.equal [ 1, 9, 2, 3, 4, 5 ]
+            ]
+        ]

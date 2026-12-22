@@ -4,7 +4,7 @@
   packages = [
     pkgs.elmPackages.elm-format
     pkgs.watchexec
-    pkgs.python3
+    pkgs.miniserve
   ];
 
   languages.elm = {
@@ -19,11 +19,11 @@
     elm.exec = ''
       mkdir -p dist
       exec watchexec --debounce 200ms \
-        -w src -w vendor/ophelias-flowers/src -w elm.json \
+        -w src -w tests -w vendor/ophelias-flowers/src -w elm.json \
         -- elm make src/Main.elm --output=dist/elm.js
     '';
 
-    web.exec = "exec python3 -m http.server 8000 --bind 127.0.0.1";
+    web.exec = "exec miniserve --interfaces 127.0.0.1 --port 8000 .";
   };
 
   scripts.build.exec = ''
@@ -31,11 +31,15 @@
     elm make src/Main.elm --output=dist/elm.js
   '';
 
+  scripts.test.exec = ''
+    elm-test "$@"
+  '';
+
   scripts.format.exec = ''
-    elm-format --yes src vendor/ophelias-flowers/src 2>/dev/null || elm-format --yes src
+    elm-format --yes src tests vendor/ophelias-flowers/src 2>/dev/null || elm-format --yes src
   '';
 
   enterShell = ''
-    echo "elm $(elm --version)  (run: devenv up | build | format)"
+    echo "elm $(elm --version)  (run: devenv up | build | test | format)"
   '';
 }

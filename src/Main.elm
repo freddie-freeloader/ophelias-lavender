@@ -1,16 +1,21 @@
 module Main exposing (main)
 
-{-| Mental log: a todo list you drive with vim keys.
+{-| Mental log: an org-mode style outline you drive with vim keys.
 
     j / k         move down / up
     G / gg        last / first
-    o / O         new todo below / above (Enter adds and returns to normal mode)
-    e             edit the selected todo (Enter saves, Esc cancels)
-    x or Space    toggle done
-    dd            delete
+    o / O         new item below / above, at the same level
+    s             new subtask under the selected item
+    > / <         indent / outdent the selected item and its subtree
+    e             edit the selected item (Enter saves, Esc cancels)
+    x or Space    toggle done (a parent marks its whole subtree)
+    dd            delete the item and its subtree
     f             cycle filter (all, open, done)
-    :clear        remove done todos
+    :clear        remove finished subtrees
     :             command line (Esc cancels)
+    ?             key help
+
+Insert mode: Enter adds the item and returns to normal mode, Esc leaves.
 
 -}
 
@@ -25,16 +30,10 @@ import Html exposing (Html, div, kbd, li, p, span, text, ul)
 import Html.Attributes as Attr
 import Html.Events as Events
 import Json.Decode as Decode
+import Outline exposing (Item)
 import Process
 import Task
 import Vim
-
-
-type alias Todo =
-    { id : Int
-    , text : String
-    , done : Bool
-    }
 
 
 type Filter
@@ -51,13 +50,14 @@ type Mode
 
 
 type alias Model =
-    { todos : List Todo
+    { items : List Item
     , nextId : Int
     , cursor : Int
     , mode : Mode
     , filter : Filter
     , draft : String
-    , anchor : Maybe Int
+    , insertAt : Int
+    , insertLevel : Int
     , pending : Maybe String
     , status : String
     }
@@ -83,13 +83,14 @@ main =
 
 initialModel : Model
 initialModel =
-    { todos = []
+    { items = []
     , nextId = 1
     , cursor = 0
     , mode = Normal
     , filter = All
     , draft = ""
-    , anchor = Nothing
+    , insertAt = 0
+    , insertLevel = 1
     , pending = Nothing
     , status = "Press ? for help"
     }
@@ -117,7 +118,7 @@ update msg model =
             ( moveCursor 0 { model | filter = filter, cursor = 0 }, Cmd.none )
 
         ClickedNew ->
-            startInsert (selectedId model) model
+            addBelow model
 
         Focused _ ->
             ( model, Cmd.none )
@@ -178,13 +179,26 @@ runAction action model =
             startEdit model
 
         Vim.Add Vim.Below ->
-            startInsert (selectedId model) model
+            addBelow model
 
         Vim.Add Vim.Above ->
-            startInsert (aboveId model) model
+            addAbove model
+
+        Vim.Subtask ->
+            addSubtask model
+
+        Vim.Indent ->
+            ( shiftSelected Outline.demote "Indented" model, Cmd.none )
+
+        Vim.Outdent ->
+            ( shiftSelected Outline.promote "Outdented" model, Cmd.none )
 
         Vim.CycleFilter ->
-            ( moveCursor 0 { model | filter = nextFilter model.filter, cursor = 0, status = "filter: " ++ filterName (nextFilter model.filter) }, Cmd.none )
+            let
+                next =
+                    nextFilter model.filter
+            in
+            ( moveCursor 0 { model | filter = next, cursor = 0, status = "filter: " ++ filterName next }, Cmd.none )
 
         Vim.OpenCommand ->
             ( { model | mode = Command "" }, Cmd.none )
@@ -193,42 +207,115 @@ runAction action model =
             ( { model | status = helpText }, Cmd.none )
 
 
-startInsert : Maybe Int -> Model -> ( Model, Cmd Msg )
-startInsert anchor model =
+
+-- ADDING
+
+
+addBelow : Model -> ( Model, Cmd Msg )
+addBelow model =
+    case selectedItem model of
+        Nothing ->
+            startInsert 0 1 model
+
+        Just item ->
+            startInsert (Outline.subtreeEnd (fullIndexOf item model) model.items) item.level model
+
+
+addAbove : Model -> ( Model, Cmd Msg )
+addAbove model =
+    case selectedItem model of
+        Nothing ->
+            startInsert 0 1 model
+
+        Just item ->
+            startInsert (fullIndexOf item model) item.level model
+
+
+addSubtask : Model -> ( Model, Cmd Msg )
+addSubtask model =
+    case selectedItem model of
+        Nothing ->
+            startInsert 0 1 model
+
+        Just item ->
+            startInsert (Outline.subtreeEnd (fullIndexOf item model) model.items) (item.level + 1) model
+
+
+startInsert : Int -> Int -> Model -> ( Model, Cmd Msg )
+startInsert position level model =
     ( { model
         | mode = Insert
         , filter = All
         , draft = ""
-        , anchor = anchor
+        , insertAt = position
+        , insertLevel = level
         , status = "-- INSERT -- Enter adds, Esc leaves"
       }
     , focusDraft
     )
 
 
+insertKey : String -> Model -> ( Model, Cmd Msg )
+insertKey key model =
+    case key of
+        "Escape" ->
+            ( leaveInsert model, Cmd.none )
+
+        "Enter" ->
+            let
+                trimmed =
+                    String.trim model.draft
+
+                left =
+                    leaveInsert model
+            in
+            if String.isEmpty trimmed then
+                ( left, Cmd.none )
+
+            else
+                let
+                    newItem =
+                        { id = model.nextId, text = trimmed, done = False, level = model.insertLevel }
+
+                    items =
+                        Outline.insertAt model.insertAt newItem model.items
+                in
+                ( selectById newItem.id
+                    { left
+                        | items = items
+                        , nextId = model.nextId + 1
+                        , status = "Added: " ++ trimmed
+                    }
+                , Cmd.none
+                )
+
+        _ ->
+            ( model, Cmd.none )
+
+
+leaveInsert : Model -> Model
+leaveInsert model =
+    moveCursor 0 { model | mode = Normal, draft = "", status = "" }
+
+
+
+-- EDITING
+
+
 startEdit : Model -> ( Model, Cmd Msg )
 startEdit model =
-    case selected model of
+    case selectedItem model of
         Nothing ->
             ( { model | status = "Nothing to edit" }, Cmd.none )
 
-        Just todo ->
+        Just item ->
             ( { model
-                | mode = Editing todo.id
-                , draft = todo.text
+                | mode = Editing item.id
+                , draft = item.text
                 , status = "-- EDIT -- Enter saves, Esc cancels"
               }
             , focusDraft
             )
-
-
-{-| Focus the draft input once it has been rendered.
--}
-focusDraft : Cmd Msg
-focusDraft =
-    Process.sleep 10
-        |> Task.andThen (\_ -> Browser.Dom.focus "draft")
-        |> Task.attempt Focused
 
 
 editKey : String -> Int -> Model -> ( Model, Cmd Msg )
@@ -242,14 +329,13 @@ editKey key todoId model =
                 trimmed =
                     String.trim model.draft
 
-                renamed t =
-                    if t.id == todoId then
-                        { t | text = trimmed }
+                renamed item =
+                    if item.id == todoId then
+                        { item | text = trimmed }
 
                     else
-                        t
-            in
-            let
+                        item
+
                 left =
                     leaveInsert model
             in
@@ -257,104 +343,19 @@ editKey key todoId model =
                 ( { left | status = "Edit cancelled: text was empty" }, Cmd.none )
 
             else
-                ( { left | todos = List.map renamed model.todos, status = "Saved" }, Cmd.none )
+                ( { left | items = List.map renamed model.items, status = "Saved" }, Cmd.none )
 
         _ ->
             ( model, Cmd.none )
 
 
-insertKey : String -> Model -> ( Model, Cmd Msg )
-insertKey key model =
-    case key of
-        "Escape" ->
-            ( leaveInsert model, Cmd.none )
-
-        "Enter" ->
-            let
-                trimmed =
-                    String.trim model.draft
-            in
-            if String.isEmpty trimmed then
-                ( leaveInsert model, Cmd.none )
-
-            else
-                let
-                    newTodo =
-                        { id = model.nextId, text = trimmed, done = False }
-
-                    todos =
-                        insertTodo model.anchor newTodo model.todos
-                in
-                let
-                    left =
-                        leaveInsert model
-                in
-                ( { left
-                    | todos = todos
-                    , nextId = model.nextId + 1
-                    , cursor = indexOfId newTodo.id todos
-                    , status = "Added: " ++ trimmed
-                  }
-                , Cmd.none
-                )
-
-        _ ->
-            ( model, Cmd.none )
-
-
-leaveInsert : Model -> Model
-leaveInsert model =
-    moveCursor 0 { model | mode = Normal, draft = "", status = "" }
-
-
-commandKey : String -> String -> Model -> ( Model, Cmd Msg )
-commandKey key line model =
-    case key of
-        "Escape" ->
-            ( { model | mode = Normal }, Cmd.none )
-
-        "Enter" ->
-            ( runCommand (String.trim line) { model | mode = Normal }, Cmd.none )
-
-        "Backspace" ->
-            ( { model | mode = Command (String.dropRight 1 line) }, Cmd.none )
-
-        _ ->
-            if String.length key == 1 then
-                ( { model | mode = Command (line ++ key) }, Cmd.none )
-
-            else
-                ( model, Cmd.none )
-
-
-runCommand : String -> Model -> Model
-runCommand line model =
-    case line of
-        "" ->
-            model
-
-        "w" ->
-            { model | status = "Nothing to save yet: todos live in memory." }
-
-        "q" ->
-            { model | status = "Nothing to quit here. Close the tab when you're done." }
-
-        "clear" ->
-            let
-                cleared =
-                    List.length (List.filter .done model.todos)
-            in
-            moveCursor 0
-                { model
-                    | todos = List.filter (\t -> not t.done) model.todos
-                    , status = "Cleared " ++ String.fromInt cleared ++ " done"
-                }
-
-        "help" ->
-            { model | status = helpText }
-
-        _ ->
-            { model | status = "Unknown command: :" ++ line }
+{-| Focus the draft input once it has been rendered.
+-}
+focusDraft : Cmd Msg
+focusDraft =
+    Process.sleep 10
+        |> Task.andThen (\_ -> Browser.Dom.focus "draft")
+        |> Task.attempt Focused
 
 
 
@@ -363,79 +364,134 @@ runCommand line model =
 
 toggleSelected : Model -> Model
 toggleSelected model =
-    case selected model of
+    case selectedItem model of
         Nothing ->
             { model | status = "Nothing here yet. Press o to add one." }
 
-        Just todo ->
-            let
-                flip t =
-                    if t.id == todo.id then
-                        { t | done = not t.done }
-
-                    else
-                        t
-            in
-            moveCursor 0
+        Just item ->
+            selectById item.id
                 { model
-                    | todos = List.map flip model.todos
-                    , status = if todo.done then "Reopened: " ++ todo.text else "Done: " ++ todo.text
+                    | items = Outline.toggle (fullIndexOf item model) model.items
+                    , status = if item.done then "Reopened: " ++ item.text else "Done: " ++ item.text
                 }
 
 
 deleteSelected : Model -> Model
 deleteSelected model =
-    case selected model of
+    case selectedItem model of
         Nothing ->
             { model | status = "Nothing to delete" }
 
-        Just todo ->
-            moveCursor 0
-                { model
-                    | todos = List.filter (\t -> t.id /= todo.id) model.todos
-                    , status = "Deleted: " ++ todo.text
-                }
+        Just item ->
+            let
+                items =
+                    Outline.deleteSubtree (fullIndexOf item model) model.items
+
+                removed =
+                    List.length model.items - List.length items
+
+                extra =
+                    if removed > 1 then
+                        " (and " ++ String.fromInt (removed - 1) ++ " inside)"
+
+                    else
+                        ""
+            in
+            moveCursor 0 { model | items = items, status = "Deleted: " ++ item.text ++ extra }
+
+
+shiftSelected : (Int -> List Item -> List Item) -> String -> Model -> Model
+shiftSelected change label model =
+    case selectedItem model of
+        Nothing ->
+            { model | status = "Nothing selected" }
+
+        Just item ->
+            let
+                items =
+                    change (fullIndexOf item model) model.items
+            in
+            if items == model.items then
+                { model | status = "No further " ++ String.toLower label ++ " possible here" }
+
+            else
+                selectById item.id { model | items = items, status = label ++ ": " ++ item.text }
+
+
+{-| Remove finished subtrees: an item goes when it and everything under it is done.
+-}
+clearDone : List Item -> List Item
+clearDone items =
+    clearFrom 0 items
+
+
+clearFrom : Int -> List Item -> List Item
+clearFrom index items =
+    case List.drop index items of
+        [] ->
+            items
+
+        first :: _ ->
+            let
+                block =
+                    List.take (Outline.subtreeEnd index items - index) (List.drop index items)
+            in
+            if first.done && List.all .done block then
+                clearFrom index (Outline.deleteSubtree index items)
+
+            else
+                clearFrom (index + 1) items
 
 
 
--- HELPERS
+-- CURSOR AND SELECTION
 
 
-visible : Model -> List Todo
+visible : Model -> List Item
 visible model =
-    case model.filter of
+    Outline.visibleBy (matchesFilter model.filter) model.items
+
+
+matchesFilter : Filter -> Item -> Bool
+matchesFilter filter item =
+    case filter of
         All ->
-            model.todos
+            True
 
         Open ->
-            List.filter (\t -> not t.done) model.todos
+            not item.done
 
         Done ->
-            List.filter .done model.todos
+            item.done
 
 
-selected : Model -> Maybe Todo
-selected model =
+selectedItem : Model -> Maybe Item
+selectedItem model =
     visible model
         |> List.drop model.cursor
         |> List.head
 
 
-selectedId : Model -> Maybe Int
-selectedId model =
-    Maybe.map .id (selected model)
+{-| Index of an item in the full outline, which is what the Outline functions take.
+-}
+fullIndexOf : Item -> Model -> Int
+fullIndexOf item model =
+    indexWhere (\x -> x.id == item.id) model.items
 
 
-aboveId : Model -> Maybe Int
-aboveId model =
-    if model.cursor <= 0 then
-        Nothing
+{-| Move the cursor onto an item by id, if it is visible.
+-}
+selectById : Int -> Model -> Model
+selectById id model =
+    let
+        position =
+            indexWhere (\x -> x.id == id) (visible model)
+    in
+    if position < 0 then
+        moveCursor 0 model
 
     else
-        visible model
-            |> List.drop (model.cursor - 1)
-            |> List.head
-            |> Maybe.map .id
+        { model | cursor = position }
 
 
 {-| Move the cursor by a delta, keeping it inside the visible list.
@@ -449,59 +505,23 @@ moveCursor delta model =
     { model | cursor = max 0 (min lastIndex (model.cursor + delta)) }
 
 
-insertTodo : Maybe Int -> Todo -> List Todo -> List Todo
-insertTodo anchor todo todos =
-    case anchor of
-        Nothing ->
-            todo :: todos
-
-        Just anchorId ->
-            insertAfter anchorId todo todos
+indexWhere : (Item -> Bool) -> List Item -> Int
+indexWhere predicate items =
+    indexHelp 0 predicate items
 
 
-insertAfter : Int -> Todo -> List Todo -> List Todo
-insertAfter anchorId todo todos =
-    case todos of
-        [] ->
-            [ todo ]
-
-        first :: rest ->
-            if first.id == anchorId then
-                first :: todo :: rest
-
-            else
-                first :: insertAfter anchorId todo rest
-
-
-indexOfId : Int -> List Todo -> Int
-indexOfId targetId todos =
-    indexHelp 0 targetId todos
-
-
-indexHelp : Int -> Int -> List Todo -> Int
-indexHelp i targetId todos =
-    case todos of
+indexHelp : Int -> (Item -> Bool) -> List Item -> Int
+indexHelp i predicate items =
+    case items of
         [] ->
             -1
 
         first :: rest ->
-            if first.id == targetId then
+            if predicate first then
                 i
 
             else
-                indexHelp (i + 1) targetId rest
-
-
-{-| Where the input row sits: right after the anchor todo, or at the top.
--}
-insertionIndex : Maybe Int -> List Todo -> Int
-insertionIndex anchor todos =
-    case anchor of
-        Nothing ->
-            0
-
-        Just anchorId ->
-            max 0 (indexOfId anchorId todos + 1)
+                indexHelp (i + 1) predicate rest
 
 
 nextFilter : Filter -> Filter
@@ -532,7 +552,64 @@ filterName filter =
 
 helpText : String
 helpText =
-    "j/k move  o/O add  e edit  x done  dd delete  f filter  : command  ? help"
+    "j/k move  o/O add  s subtask  > < indent  e edit  x done  dd delete  f filter  : command"
+
+
+
+-- COMMANDS
+
+
+commandKey : String -> String -> Model -> ( Model, Cmd Msg )
+commandKey key line model =
+    case key of
+        "Escape" ->
+            ( { model | mode = Normal }, Cmd.none )
+
+        "Enter" ->
+            ( runCommand (String.trim line) { model | mode = Normal }, Cmd.none )
+
+        "Backspace" ->
+            ( { model | mode = Command (String.dropRight 1 line) }, Cmd.none )
+
+        _ ->
+            if String.length key == 1 then
+                ( { model | mode = Command (line ++ key) }, Cmd.none )
+
+            else
+                ( model, Cmd.none )
+
+
+runCommand : String -> Model -> Model
+runCommand line model =
+    case line of
+        "" ->
+            model
+
+        "w" ->
+            { model | status = "Nothing to save yet: items live in memory." }
+
+        "q" ->
+            { model | status = "Nothing to quit here. Close the tab when you're done." }
+
+        "clear" ->
+            let
+                cleaned =
+                    clearDone model.items
+
+                cleared =
+                    List.length model.items - List.length cleaned
+            in
+            moveCursor 0
+                { model
+                    | items = cleaned
+                    , status = "Cleared " ++ String.fromInt cleared ++ " finished item(s)"
+                }
+
+        "help" ->
+            { model | status = helpText }
+
+        _ ->
+            { model | status = "Unknown command: :" ++ line }
 
 
 
@@ -552,7 +629,7 @@ view model =
             ]
         , Html.main_ [ Attr.class "todo-panel" ]
             [ div [ Attr.class "toolbar" ]
-                [ Button.view Button.Primary [ Events.onClick ClickedNew ] [ text "New todo" ]
+                [ Button.view Button.Primary [ Events.onClick ClickedNew ] [ text "New item" ]
                 , filterChoices model
                 ]
             , viewList model
@@ -583,55 +660,73 @@ viewList model =
         withInput =
             case model.mode of
                 Insert ->
-                    let
-                        pos =
-                            insertionIndex model.anchor items
-                    in
-                    List.take pos rows ++ [ inputRow model ] ++ List.drop pos rows
+                    List.take model.insertAt rows ++ [ inputRow model ] ++ List.drop model.insertAt rows
 
                 _ ->
                     rows
     in
     if List.isEmpty withInput then
-        p [ Attr.class "empty" ] [ text "Nothing here yet. Press o to add a todo." ]
+        p [ Attr.class "empty" ] [ text "Nothing here yet. Press o to add an item." ]
 
     else
         ul [ Attr.class "todo-list" ] withInput
 
 
-{-| The row for a todo: the input itself while that todo is being edited.
+{-| The row for an item: the input itself while that item is being edited.
 -}
-rowFor : Model -> Int -> Todo -> Html Msg
-rowFor model index todo =
+rowFor : Model -> Int -> Item -> Html Msg
+rowFor model index item =
     case model.mode of
         Editing todoId ->
-            if todoId == todo.id then
+            if todoId == item.id then
                 inputRow model
 
             else
-                todoRow model index todo
+                todoRow model index item
 
         _ ->
-            todoRow model index todo
+            todoRow model index item
 
 
-todoRow : Model -> Int -> Todo -> Html Msg
-todoRow model index todo =
+todoRow : Model -> Int -> Item -> Html Msg
+todoRow model index item =
     li
         [ Attr.classList
             [ ( "todo-item", True )
             , ( "is-cursor", index == model.cursor && model.mode /= Insert )
-            , ( "is-done", todo.done )
+            , ( "is-done", item.done )
             ]
+        , Attr.style "padding-left" (indent item.level)
         ]
-        [ span [ Attr.class "todo-mark" ] [ text (if todo.done then "[x]" else "[ ]") ]
-        , span [ Attr.class "todo-text" ] [ text todo.text ]
+        [ span [ Attr.class "todo-stars" ] [ text (String.repeat item.level "*") ]
+        , span [ Attr.class "todo-mark" ] [ text (if item.done then "[x]" else "[ ]") ]
+        , span [ Attr.class "todo-text" ] [ text item.text ]
+        , progressBadge model item
         ]
+
+
+indent : Int -> String
+indent level =
+    String.fromFloat (toFloat (level - 1) * 1.5) ++ "rem"
+
+
+progressBadge : Model -> Item -> Html Msg
+progressBadge model item =
+    case Outline.progress (fullIndexOf item model) model.items of
+        Nothing ->
+            text ""
+
+        Just ( done, total ) ->
+            span [ Attr.class "todo-progress" ]
+                [ text ("[" ++ String.fromInt done ++ "/" ++ String.fromInt total ++ "]") ]
 
 
 inputRow : Model -> Html Msg
 inputRow model =
-    li [ Attr.class "todo-item todo-input" ]
+    li
+        [ Attr.class "todo-item todo-input"
+        , Attr.style "padding-left" (indent (max 1 (inputLevel model)))
+        ]
         [ Field.input
             [ Attr.id "draft"
             , Attr.value model.draft
@@ -640,6 +735,23 @@ inputRow model =
             , Events.onInput DraftChanged
             ]
         ]
+
+
+{-| The level the input row is drawn at: the new level while adding, the item's own level while editing.
+-}
+inputLevel : Model -> Int
+inputLevel model =
+    case model.mode of
+        Editing todoId ->
+            case List.filter (\x -> x.id == todoId) model.items of
+                item :: _ ->
+                    item.level
+
+                [] ->
+                    1
+
+        _ ->
+            model.insertLevel
 
 
 statusBar : Model -> Html Msg
@@ -670,8 +782,11 @@ hints =
     p [ Attr.class "hints" ]
         [ hint "j k" "move"
         , hint "o O" "add"
+        , hint "s" "subtask"
+        , hint "> <" "indent"
         , hint "x" "done"
         , hint "dd" "delete"
+        , hint "e" "edit"
         , hint "f" "filter"
         , hint ":" "command"
         ]

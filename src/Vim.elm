@@ -26,6 +26,9 @@ type Action
     | Toggle
     | Delete
     | Edit
+    | Subtask
+    | Indent
+    | Outdent
     | Add Direction
     | CycleFilter
     | OpenCommand
@@ -83,6 +86,15 @@ single key =
 
         "e" ->
             ( Nothing, Just Edit )
+
+        "s" ->
+            ( Nothing, Just Subtask )
+
+        ">" ->
+            ( Nothing, Just Indent )
+
+        "<" ->
+            ( Nothing, Just Outdent )
 
         "o" ->
             ( Nothing, Just (Add Below) )
