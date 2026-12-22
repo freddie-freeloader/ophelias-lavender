@@ -6,6 +6,8 @@ module Outline exposing
     , promote
     , toggle
     , progress
+    , subtree
+    , rebase
     , subtreeEnd
     , visibleBy
     )
@@ -155,9 +157,28 @@ visibleBy matches items =
         |> List.map Tuple.second
 
 
+{-| The item at `index` and everything under it.
+-}
 subtree : Int -> List Item -> List Item
 subtree index items =
     List.take (subtreeEnd index items - index) (List.drop index items)
+
+
+{-| Move a block (a subtree, root first) so its root sits at `level`.
+The items under the root keep their depth relative to it.
+-}
+rebase : Int -> List Item -> List Item
+rebase level block =
+    case block of
+        [] ->
+            []
+
+        root :: _ ->
+            let
+                shift =
+                    level - root.level
+            in
+            List.map (\x -> { x | level = x.level + shift }) block
 
 
 mapRange : Int -> Int -> (Item -> Item) -> List Item -> List Item

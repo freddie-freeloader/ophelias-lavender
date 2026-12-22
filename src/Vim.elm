@@ -27,6 +27,8 @@ type Action
     | Delete
     | Edit
     | Subtask
+    | Paste
+    | PasteAbove
     | Indent
     | Outdent
     | Add Direction
@@ -76,10 +78,7 @@ single key =
             ( Just "d", Nothing )
 
         "x" ->
-            ( Nothing, Just Toggle )
-
-        " " ->
-            ( Nothing, Just Toggle )
+            ( Nothing, Just Delete )
 
         "Enter" ->
             ( Nothing, Just Toggle )
@@ -89,6 +88,12 @@ single key =
 
         "s" ->
             ( Nothing, Just Subtask )
+
+        "p" ->
+            ( Nothing, Just Paste )
+
+        "P" ->
+            ( Nothing, Just PasteAbove )
 
         ">" ->
             ( Nothing, Just Indent )

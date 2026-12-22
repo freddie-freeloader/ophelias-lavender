@@ -8,8 +8,9 @@ module Main exposing (main)
     s             new subtask under the selected item
     > / <         indent / outdent the selected item and its subtree
     e             edit the selected item (Enter saves, Esc cancels)
-    x or Space    toggle done (a parent marks its whole subtree)
-    dd            delete the item and its subtree
+    Enter         toggle done (a parent marks its whole subtree)
+    x or dd       delete the item and its subtree (pushed onto a stack)
+    p / P         paste the most recently deleted subtree below / above the selected item
     f             cycle filter (all, open, done)
     :clear        remove finished subtrees
     :             command line (Esc cancels)
@@ -59,6 +60,7 @@ type alias Model =
     , insertAt : Int
     , insertLevel : Int
     , pending : Maybe String
+    , deleted : List (List Item)
     , status : String
     }
 
@@ -92,6 +94,7 @@ initialModel =
     , insertAt = 0
     , insertLevel = 1
     , pending = Nothing
+    , deleted = []
     , status = "Press ? for help"
     }
 
@@ -174,6 +177,12 @@ runAction action model =
 
         Vim.Delete ->
             ( deleteSelected model, Cmd.none )
+
+        Vim.Paste ->
+            ( pasteDeleted False model, Cmd.none )
+
+        Vim.PasteAbove ->
+            ( pasteDeleted True model, Cmd.none )
 
         Vim.Edit ->
             startEdit model
@@ -384,20 +393,69 @@ deleteSelected model =
 
         Just item ->
             let
-                items =
-                    Outline.deleteSubtree (fullIndexOf item model) model.items
+                index =
+                    fullIndexOf item model
 
-                removed =
-                    List.length model.items - List.length items
+                block =
+                    Outline.subtree index model.items
+
+                items =
+                    Outline.deleteSubtree index model.items
 
                 extra =
-                    if removed > 1 then
-                        " (and " ++ String.fromInt (removed - 1) ++ " inside)"
+                    if List.length block > 1 then
+                        " (and " ++ String.fromInt (List.length block - 1) ++ " inside)"
 
                     else
                         ""
             in
-            moveCursor 0 { model | items = items, status = "Deleted: " ++ item.text ++ extra }
+            moveCursor 0
+                { model
+                    | items = items
+                    , deleted = block :: model.deleted
+                    , status = "Deleted: " ++ item.text ++ extra ++ " (p/P pastes it back)"
+                }
+
+
+{-| Paste the most recently deleted subtree at the same level as the selected item,
+either below its whole subtree (`p`) or directly above it (`P`).
+Pops it off the stack, so each paste brings back the next one.
+-}
+pasteDeleted : Bool -> Model -> Model
+pasteDeleted above model =
+    case model.deleted of
+        [] ->
+            { model | status = "Nothing to paste" }
+
+        block :: rest ->
+            let
+                ( position, level ) =
+                    case selectedItem model of
+                        Nothing ->
+                            ( 0, 1 )
+
+                        Just item ->
+                            if above then
+                                ( fullIndexOf item model, item.level )
+
+                            else
+                                ( Outline.subtreeEnd (fullIndexOf item model) model.items, item.level )
+
+                moved =
+                    Outline.rebase level block
+
+                items =
+                    List.take position model.items ++ moved ++ List.drop position model.items
+
+                pasted =
+                    { model | items = items, deleted = rest, filter = All }
+            in
+            case moved of
+                root :: _ ->
+                    selectById root.id { pasted | status = "Pasted: " ++ root.text }
+
+                [] ->
+                    pasted
 
 
 shiftSelected : (Int -> List Item -> List Item) -> String -> Model -> Model
@@ -552,7 +610,7 @@ filterName filter =
 
 helpText : String
 helpText =
-    "j/k move  o/O add  s subtask  > < indent  e edit  x done  dd delete  f filter  : command"
+    "j/k move  o/O add  s subtask  > < indent  e edit  Enter done  x delete  p/P paste  f filter  : command"
 
 
 
@@ -784,8 +842,9 @@ hints =
         , hint "o O" "add"
         , hint "s" "subtask"
         , hint "> <" "indent"
-        , hint "x" "done"
-        , hint "dd" "delete"
+        , hint "Enter" "done"
+        , hint "x" "delete"
+        , hint "p P" "paste"
         , hint "e" "edit"
         , hint "f" "filter"
         , hint ":" "command"

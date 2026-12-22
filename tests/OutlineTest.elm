@@ -100,6 +100,18 @@ suite =
             , test "drops branches with no match" <|
                 \_ -> Outline.visibleBy .done sample |> Expect.equal []
             ]
+        , describe "subtree"
+            [ test "is the item and everything under it" <|
+                \_ -> Outline.subtree 0 sample |> ids |> Expect.equal [ 1, 2, 3, 4 ]
+            ]
+        , describe "rebase"
+            [ test "moves the root to the target level, keeping relative depths" <|
+                \_ -> Outline.rebase 2 (Outline.subtree 0 sample) |> levels |> Expect.equal [ 2, 3, 4, 3 ]
+            , test "leaves a block alone when its root is already at the target level" <|
+                \_ -> Outline.rebase 1 (Outline.subtree 4 sample) |> levels |> Expect.equal [ 1 ]
+            , test "is empty for an empty block" <|
+                \_ -> Outline.rebase 3 [] |> Expect.equal []
+            ]
         , describe "insertAt"
             [ test "inserts before the given index" <|
                 \_ -> Outline.insertAt 1 (item 9 2 "new") sample |> ids |> Expect.equal [ 1, 9, 2, 3, 4, 5 ]
