@@ -12,7 +12,8 @@ module Editor exposing
 {-| Adding and editing tasks through the vim field.
 
 The field holds the text being typed. Insert mode types; field-normal mode
-moves and edits with vim keys (see FieldVim). Enter saves from either mode.
+moves and edits with vim keys (see FieldVim). Enter saves a title or a new task;
+in a description's insert mode Enter starts a new line, so Esc then Enter saves.
 Everything here takes a model and gives back a model, so it can be tested directly.
 
 @docs addBelow, addAbove, addSubtask, startInsert, startEdit
@@ -112,12 +113,16 @@ partText part item =
 fieldKey : String -> Model -> Model
 fieldKey key model =
     if model.fieldInsert then
-        case FieldVim.insertCommand key of
-            Just command ->
-                applyField command model
+        if key == "Enter" && isDescription model then
+            applyField (FieldVim.Typed "\n") model
 
-            Nothing ->
-                model
+        else
+            case FieldVim.insertCommand key of
+                Just command ->
+                    applyField command model
+
+                Nothing ->
+                    model
 
     else
         let
@@ -146,6 +151,9 @@ applyField command model =
 
         FieldVim.Shift delta ->
             { model | field = Buffer.shift delta model.field }
+
+        FieldVim.Vertical delta ->
+            { model | field = Buffer.moveLines delta model.field }
 
         FieldVim.LeaveInsert ->
             withStatus { model | fieldInsert = False, field = Buffer.clampNormal model.field }
@@ -279,6 +287,16 @@ modeLabel model =
             "FIELD"
 
 
+isDescription : Model -> Bool
+isDescription model =
+    case model.mode of
+        Editing _ DescriptionPart ->
+            True
+
+        _ ->
+            False
+
+
 fieldStatus : Model -> String
 fieldStatus model =
     let
@@ -290,7 +308,10 @@ fieldStatus model =
                 _ ->
                     "saves"
     in
-    if model.fieldInsert then
+    if model.fieldInsert && isDescription model then
+        "-- " ++ modeLabel model ++ " -- Enter new line, Esc then Enter saves"
+
+    else if model.fieldInsert then
         "-- " ++ modeLabel model ++ " -- Enter " ++ verb ++ ", Esc to field normal"
 
     else

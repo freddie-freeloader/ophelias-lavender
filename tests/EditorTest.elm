@@ -1,5 +1,6 @@
 module EditorTest exposing (suite)
 
+import Buffer
 import Editor
 import Expect
 import Fixtures exposing (item, modelWith, sample)
@@ -147,6 +148,7 @@ suite =
                                 |> Editor.fieldKey "Backspace"
                                 |> Editor.fieldKey "Backspace"
                                 |> Editor.fieldKey "Backspace"
+                                |> Editor.fieldKey "Escape"
                                 |> pressEnter
                     in
                     find 1 model.items |> Maybe.map .description |> Expect.equal (Just "")
@@ -155,6 +157,7 @@ suite =
                     let
                         model =
                             Editor.startEdit DescriptionPart (modelWith 0 sample)
+                                |> Editor.fieldKey "Escape"
                                 |> pressEnter
                     in
                     find 1 model.items |> Maybe.map .description |> Expect.equal (Just "")
@@ -171,6 +174,7 @@ suite =
                                 |> Editor.fieldKey "Backspace"
                                 |> Editor.fieldKey "Backspace"
                                 |> typeText "new"
+                                |> Editor.fieldKey "Escape"
                                 |> pressEnter
                     in
                     find 1 model.items
@@ -187,6 +191,55 @@ suite =
                                 |> Editor.fieldKey "Escape"
                     in
                     ( model.fieldInsert, Editor.modeLabel model ) |> Expect.equal ( False, "FIELD" )
+            , test "Enter in a description's insert mode adds a line instead of saving" <|
+                \_ ->
+                    let
+                        described =
+                            modelWith 0 [ { id = 1, title = "A", description = "one", done = False, level = 1 } ]
+
+                        model =
+                            Editor.startEdit DescriptionPart described
+                                |> pressEnter
+                                |> typeText "two"
+                    in
+                    ( model.mode, Buffer.toString model.field ) |> Expect.equal ( Editing 1 DescriptionPart, "one\ntwo" )
+            , test "Esc then Enter saves a multi-line description" <|
+                \_ ->
+                    let
+                        described =
+                            modelWith 0 [ { id = 1, title = "A", description = "one", done = False, level = 1 } ]
+
+                        model =
+                            Editor.startEdit DescriptionPart described
+                                |> pressEnter
+                                |> typeText "two"
+                                |> Editor.fieldKey "Escape"
+                                |> pressEnter
+                    in
+                    ( model.mode, find 1 model.items |> Maybe.map .description ) |> Expect.equal ( Normal, Just "one\ntwo" )
+            , test "k in field normal mode moves up a line and keeps the column" <|
+                \_ ->
+                    let
+                        described =
+                            modelWith 0 [ { id = 1, title = "A", description = "one\ntwo", done = False, level = 1 } ]
+
+                        model =
+                            Editor.startEdit DescriptionPart described
+                                |> Editor.fieldKey "Escape"
+                                |> Editor.fieldKey "k"
+                                |> Editor.fieldKey "i"
+                                |> typeText "Y"
+                    in
+                    Buffer.toString model.field |> Expect.equal "onYe\ntwo"
+            , test "Enter in a title still saves" <|
+                \_ ->
+                    let
+                        model =
+                            Editor.startEdit TitlePart (modelWith 0 sample)
+                                |> typeText "x"
+                                |> pressEnter
+                    in
+                    model.mode |> Expect.equal Normal
             , test "dd in field normal mode clears the field" <|
                 \_ ->
                     let

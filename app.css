@@ -199,6 +199,11 @@
   color: var(--color-ink-soft);
 }
 
+.todo-description {
+  white-space: pre-wrap;
+  color: var(--color-ink-soft);
+}
+
 .vim-field {
   white-space: pre-wrap;
   min-height: 1.4em;

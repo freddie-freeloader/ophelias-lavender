@@ -1,7 +1,7 @@
 module Buffer exposing
     ( Buffer, Motion(..), Scope(..), Target(..), Operator(..), Entry(..)
     , empty, fromString, toString, length
-    , insert, backspace, shift, move, enterInsert, clampNormal
+    , insert, backspace, shift, moveLines, move, enterInsert, clampNormal
     , operate, undo
     )
 
@@ -16,7 +16,7 @@ whole sentence is a single undo step.
 
 @docs Buffer, Motion, Scope, Target, Operator, Entry
 @docs empty, fromString, toString, length
-@docs insert, backspace, shift, move, enterInsert, clampNormal
+@docs insert, backspace, shift, moveLines, move, enterInsert, clampNormal
 @docs operate, undo
 
 -}
@@ -48,6 +48,8 @@ type Motion
     | WordBack
     | LineStart
     | LineEnd
+    | Up
+    | Down
 
 
 {-| `Inner` is the word itself, `Around` also takes the spaces next to it.
@@ -136,6 +138,14 @@ backspace buffer =
 shift : Int -> Buffer -> Buffer
 shift delta buffer =
     { buffer | cursor = clampTo 0 (length buffer) (buffer.cursor + delta) }
+
+
+{-| Move the cursor up or down by some lines, keeping its column where the line is long enough (insert mode).
+A cursor on the first or last line stays where it is.
+-}
+moveLines : Int -> Buffer -> Buffer
+moveLines delta buffer =
+    { buffer | cursor = verticalCursor delta (Array.fromList buffer.chars) buffer.cursor }
 
 
 {-| Move the cursor with a motion, as in normal mode.
@@ -267,6 +277,12 @@ rangeOf target buffer =
                 LineEnd ->
                     between cursor n
 
+                Up ->
+                    between (verticalCursor -1 arr cursor) cursor
+
+                Down ->
+                    between cursor (verticalCursor 1 arr cursor)
+
         Word scope ->
             wordRange scope arr cursor
 
@@ -300,10 +316,80 @@ cursorAfter motion buffer =
             prevWordStart arr cursor
 
         LineStart ->
-            0
+            lineStartOf arr cursor
 
         LineEnd ->
-            length buffer - 1
+            lineEndOf arr cursor - 1
+
+        Up ->
+            verticalCursor -1 arr cursor
+
+        Down ->
+            verticalCursor 1 arr cursor
+
+
+{-| Index of the first character of the line the cursor is on.
+-}
+lineStartOf : Array Char -> Int -> Int
+lineStartOf arr cursor =
+    if cursor <= 0 || Array.get (cursor - 1) arr == Just '\n' then
+        max 0 cursor
+
+    else
+        lineStartOf arr (cursor - 1)
+
+
+{-| Index of the line break that ends the cursor's line, or the text length on the last line.
+-}
+lineEndOf : Array Char -> Int -> Int
+lineEndOf arr cursor =
+    if cursor >= Array.length arr || Array.get cursor arr == Just '\n' then
+        min cursor (Array.length arr)
+
+    else
+        lineEndOf arr (cursor + 1)
+
+
+{-| The cursor after moving `delta` lines (-1 up, 1 down), at the same column,
+or at the end of that line when it is shorter.
+-}
+verticalCursor : Int -> Array Char -> Int -> Int
+verticalCursor delta arr cursor =
+    let
+        start =
+            lineStartOf arr cursor
+
+        column =
+            cursor - start
+    in
+    if delta < 0 then
+        if start == 0 then
+            cursor
+
+        else
+            let
+                previousEnd =
+                    start - 1
+
+                previousStart =
+                    lineStartOf arr previousEnd
+            in
+            min (previousStart + column) previousEnd
+
+    else
+        let
+            end =
+                lineEndOf arr cursor
+        in
+        if end >= Array.length arr then
+            cursor
+
+        else
+            let
+                nextStart =
+                    end + 1
+            in
+            min (nextStart + column) (lineEndOf arr nextStart)
 
 
 {-| The word under the cursor, as [from, to). `Around` adds the spaces beside it.

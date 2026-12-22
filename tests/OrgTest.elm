@@ -38,6 +38,10 @@ suite =
                 \_ ->
                     Org.toOrg [ withDescription "Call them after lunch" (item 1 1 False "Call Sam") ]
                         |> Expect.equal "* TODO Call Sam\nCall them after lunch\n"
+            , test "writes every line of a multi-line description under the headline" <|
+                \_ ->
+                    Org.toOrg [ withDescription "first line\nsecond line" (item 1 1 False "Notes") ]
+                        |> Expect.equal "* TODO Notes\nfirst line\nsecond line\n"
             , test "leaves out the body line when the description is empty" <|
                 \_ ->
                     Org.toOrg [ item 1 1 False "Plain" ]

@@ -30,6 +30,14 @@ suite =
             \_ -> feed [ "h" ] |> Expect.equal ( [], Just (FieldVim.Move Left) )
         , test "l moves right" <|
             \_ -> feed [ "l" ] |> Expect.equal ( [], Just (FieldVim.Move Right) )
+        , test "j moves down a line" <|
+            \_ -> feed [ "j" ] |> Expect.equal ( [], Just (FieldVim.Move Down) )
+        , test "k moves up a line" <|
+            \_ -> feed [ "k" ] |> Expect.equal ( [], Just (FieldVim.Move Up) )
+        , test "in insert mode the up and down arrows move a line" <|
+            \_ ->
+                ( FieldVim.insertCommand "ArrowUp", FieldVim.insertCommand "ArrowDown" )
+                    |> Expect.equal ( Just (FieldVim.Vertical -1), Just (FieldVim.Vertical 1) )
         , test "i enters insert mode before the cursor" <|
             \_ -> feed [ "i" ] |> Expect.equal ( [], Just (FieldVim.EnterInsert Before) )
         , test "o submits and opens a new item below" <|

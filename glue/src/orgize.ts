@@ -15,7 +15,7 @@ export interface Headline {
   readonly keyword: string | null;
   /** The title text, without stars, keyword or tags. */
   readonly title: string;
-  /** The body text under the headline, with its line breaks turned into spaces. */
+  /** The body text under the headline, with its line breaks kept. */
   readonly description: string;
   /** Tags on the headline, without the colons. */
   readonly tags: readonly string[];
@@ -83,14 +83,24 @@ function collectHeadlines(node: JsonNode, out: Headline[]): void {
   }
 }
 
-/** The text of a section, paragraph by paragraph, on one line. */
+/**
+ * The text of a section, with its line breaks kept and the spaces at the
+ * start and end of each line trimmed.
+ */
 function bodyText(node: JsonNode): string {
-  return collectText(node).replace(/\s+/g, " ").trim();
+  return collectText(node)
+    .split("\n")
+    .map((line) => line.trim())
+    .join("\n")
+    .trim();
 }
 
 function collectText(node: JsonNode): string {
   if (node.type === "text") {
     return node.value ?? "";
   }
-  return (node.children ?? []).map(collectText).join(" ");
+  // Inline markup splits a line into several children; the line breaks are in the text values.
+  const inner = (node.children ?? []).map(collectText).join("");
+  // Each paragraph ends its line, so two paragraphs do not run together.
+  return node.type === "paragraph" ? inner + "\n" : inner;
 }

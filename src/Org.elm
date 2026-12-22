@@ -16,7 +16,7 @@ import Outline exposing (Item)
 
 
 {-| One headline as read from an org file. Tags and the raw keyword are not kept.
-`description` is the body text under the headline, joined into one line.
+`description` is the body text under the headline, with its line breaks kept.
 -}
 type alias Headline =
     { level : Int

@@ -23,6 +23,7 @@ type Command
     = Typed String
     | Backspace
     | Shift Int
+    | Vertical Int
     | LeaveInsert
     | Submit
     | Cancel
@@ -53,6 +54,12 @@ insertCommand key =
 
         "ArrowRight" ->
             Just (Shift 1)
+
+        "ArrowUp" ->
+            Just (Vertical -1)
+
+        "ArrowDown" ->
+            Just (Vertical 1)
 
         _ ->
             if isCharacter key then
@@ -210,6 +217,18 @@ motionKey key =
 
         "ArrowRight" ->
             Just Right
+
+        "ArrowUp" ->
+            Just Up
+
+        "ArrowDown" ->
+            Just Down
+
+        "j" ->
+            Just Down
+
+        "k" ->
+            Just Up
 
         "w" ->
             Just WordStart
