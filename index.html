@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mental log</title>
+  <link rel="stylesheet" href="vendor/ophelias-flowers/flowers.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <script src="dist/elm.js"></script>
+  <script>
+    Elm.Main.init();
+
+    // Dev only: reload the page when `devenv up` rebuilds dist/elm.js.
+    (function () {
+      let stamp = null;
+      setInterval(async () => {
+        try {
+          const res = await fetch("dist/elm.js", { method: "HEAD", cache: "no-store" });
+          const next = res.headers.get("last-modified");
+          if (stamp !== null && next !== stamp) location.reload();
+          stamp = next;
+        } catch (_) {
+          // Server is restarting; try again on the next tick.
+        }
+      }, 700);
+    })();
+  </script>
+</body>
+</html>

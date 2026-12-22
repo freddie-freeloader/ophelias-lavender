@@ -1,0 +1,104 @@
+/* Mental log: only the bits the shared sheet does not cover. */
+
+.app {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1rem 1.25rem 3rem;
+}
+
+.todo-panel {
+  margin-top: 1.25rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.todo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--color-line);
+}
+
+.todo-item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.6rem 0.5rem;
+  border-bottom: 1px solid var(--color-line);
+  font-family: var(--font-sans);
+}
+
+.todo-item.is-cursor {
+  background: var(--color-sheet);
+  box-shadow: inset 3px 0 0 var(--color-moss);
+}
+
+.todo-item.is-done .todo-text {
+  color: var(--color-ink-soft);
+  text-decoration: line-through;
+}
+
+.todo-mark {
+  font-family: ui-monospace, Menlo, monospace;
+  color: var(--color-moss);
+}
+
+.todo-input .field {
+  width: 100%;
+}
+
+.empty {
+  color: var(--color-ink-soft);
+  font-family: var(--font-sans);
+  margin: 1.5rem 0;
+}
+
+.statusbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  min-height: 2rem;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.9rem;
+}
+
+.mode-pill {
+  padding: 0.15rem 0.55rem;
+  border-radius: 4px;
+  background: var(--color-moss);
+  color: var(--color-on-moss);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.status-text {
+  color: var(--color-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.1rem;
+  margin-top: 1rem;
+  color: var(--color-ink-soft);
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+}
+
+.hint kbd {
+  font-family: ui-monospace, Menlo, monospace;
+  padding: 0.05rem 0.35rem;
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+}

@@ -1,0 +1,4 @@
+elm-stuff/
+dist/
+.devenv/
+.devenv.flake.nix
