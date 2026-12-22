@@ -1,0 +1,49 @@
+module StoreTest exposing (suite)
+
+import Expect
+import Json.Decode as Decode
+import Outline exposing (Item)
+import Store
+import Test exposing (Test, describe, test)
+
+
+sample : List Item
+sample =
+    [ { id = 1, text = "Project", done = False, level = 1 }
+    , { id = 2, text = "Research", done = True, level = 2 }
+    , { id = 5, text = "Alpha", done = True, level = 1 }
+    ]
+
+
+suite : Test
+suite =
+    describe "Store"
+        [ test "items survive encode then decode" <|
+            \_ ->
+                Decode.decodeValue Store.itemsDecoder (Store.encodeItems sample)
+                    |> Expect.equal (Ok sample)
+        , test "an empty list round trips" <|
+            \_ ->
+                Decode.decodeValue Store.itemsDecoder (Store.encodeItems [])
+                    |> Expect.equal (Ok [])
+        , test "nextIdAfter is one past the largest id" <|
+            \_ -> Store.nextIdAfter sample |> Expect.equal 6
+        , test "nextIdAfter starts at 1 for an empty list" <|
+            \_ -> Store.nextIdAfter [] |> Expect.equal 1
+        , test "debugDecoder reads the store state the glue reports" <|
+            \_ ->
+                Decode.decodeString Store.debugDecoder
+                    """{"opened":true,"path":"opfs://mental-log.duckdb","duckdbVersion":"v1.2.0","bundle":"mvp","rows":2,"columns":["id","text"],"table":[{"pos":0,"id":1,"text":"Project","done":false,"level":1},{"pos":1,"id":2,"text":"Research","done":true,"level":2}],"saves":3,"lastSaveAt":"2026-12-22T22:00:00.000Z","lastError":null,"files":[{"name":"mental-log.duckdb","size":12288}]}"""
+                    |> Result.map (\info -> { rows = info.rows, columns = info.columns, table = info.table, files = info.files })
+                    |> Expect.equal
+                        (Ok
+                            { rows = Just 2
+                            , columns = [ "id", "text" ]
+                            , table =
+                                [ { pos = 0, id = 1, text = "Project", done = False, level = 1 }
+                                , { pos = 1, id = 2, text = "Research", done = True, level = 2 }
+                                ]
+                            , files = [ { name = "mental-log.duckdb", size = 12288 } ]
+                            }
+                        )
+        ]

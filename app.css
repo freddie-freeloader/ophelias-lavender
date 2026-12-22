@@ -123,3 +123,101 @@
   color: var(--color-ink-soft);
   font-size: 0.85rem;
 }
+
+.debug-panel {
+  margin: 1rem 0;
+  padding: 0.9rem 1rem;
+  border: 1px dashed var(--color-ink-soft);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.85rem;
+}
+
+.debug-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.debug-title {
+  font-weight: 600;
+}
+
+.debug-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.debug-grid {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+
+.debug-grid dt {
+  color: var(--color-ink-soft);
+}
+
+.debug-grid dd {
+  margin: 0;
+  word-break: break-all;
+}
+
+.debug-accordion {
+  margin-top: 0.8rem;
+  border-top: 1px solid var(--color-ink-soft);
+  padding-top: 0.6rem;
+}
+
+.debug-accordion-summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.debug-table {
+  width: 100%;
+  margin-top: 0.5rem;
+  border-collapse: collapse;
+}
+
+.debug-table th,
+.debug-table td {
+  text-align: left;
+  padding: 0.2rem 0.6rem 0.2rem 0;
+  border-bottom: 1px solid var(--color-ink-soft);
+  vertical-align: top;
+}
+
+.debug-table td:last-child {
+  word-break: break-word;
+}
+
+.debug-empty {
+  margin: 0.5rem 0 0;
+  color: var(--color-ink-soft);
+}
+
+.vim-field {
+  white-space: pre-wrap;
+  min-height: 1.4em;
+  font-family: ui-monospace, Menlo, monospace;
+}
+
+.vim-block {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.vim-bar {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  background: var(--color-ink);
+  vertical-align: text-bottom;
+}
+
+.vim-placeholder {
+  color: var(--color-ink-soft);
+}

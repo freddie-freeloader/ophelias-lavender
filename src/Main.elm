@@ -16,25 +16,29 @@ port module Main exposing (main)
     :             command line (Esc cancels)
     ?             key help
 
-Insert mode: Enter adds the item and returns to normal mode, Esc leaves.
+Add and edit field: typing goes straight in. Esc moves to field normal mode, where
+h l w b e 0 $ move, i a I A insert, x D C delete, dw diw daw ciw dd cc operate,
+u undoes, and o O submit and open a new item. Enter saves from either mode, and Esc
+in field normal mode cancels.
 
 -}
 
 import Browser
-import Browser.Dom
 import Browser.Events
 import Flowers.Button as Button
 import Flowers.Choice as Choice
-import Flowers.Field as Field
 import Flowers.TopBar as TopBar
 import File exposing (File)
-import Html exposing (Html, div, input, kbd, label, li, p, span, text, ul)
+import Html exposing (Html, dd, details, div, dl, dt, input, kbd, label, li, p, section, span, summary, table, tbody, td, text, th, thead, tr, ul)
 import Html.Attributes as Attr
 import Html.Events as Events
 import Json.Decode as Decode
+import Json.Encode as Encode
 import Org
 import Outline exposing (Item)
-import Process
+import Buffer
+import FieldVim
+import Store
 import Task
 import Vim
 
@@ -54,6 +58,26 @@ port orgParsed : (Decode.Value -> msg) -> Sub msg
 port download : { name : String, content : String } -> Cmd msg
 
 
+{-| Save the whole outline to the browser's database.
+-}
+port saveItems : Encode.Value -> Cmd msg
+
+
+{-| The outline the database held when the page started.
+-}
+port itemsLoaded : (Decode.Value -> msg) -> Sub msg
+
+
+{-| Ask the glue for the store's state, for the debug panel.
+-}
+port requestDebug : () -> Cmd msg
+
+
+{-| The store's state, as the glue reports it after `requestDebug`.
+-}
+port debugLoaded : (Decode.Value -> msg) -> Sub msg
+
+
 type Filter
     = All
     | Open
@@ -67,30 +91,43 @@ type Mode
     | Command String
 
 
+{-| The debug panel: hidden, waiting for the glue, or showing the store's state.
+-}
+type DebugPanel
+    = Hidden
+    | Loading
+    | Shown Store.DebugInfo
+
+
 type alias Model =
     { items : List Item
     , nextId : Int
     , cursor : Int
     , mode : Mode
     , filter : Filter
-    , draft : String
+    , field : Buffer.Buffer
+    , fieldInsert : Bool
+    , fieldPending : List String
     , insertAt : Int
     , insertLevel : Int
     , pending : Maybe String
     , deleted : List (List Item)
     , status : String
+    , debug : DebugPanel
     }
 
 
 type Msg
     = KeyPressed String
-    | DraftChanged String
     | SetFilter Filter
     | ClickedNew
-    | Focused (Result Browser.Dom.Error ())
     | FileChosen File
     | FileRead String
     | OrgParsed Decode.Value
+    | ItemsLoaded Decode.Value
+    | DebugLoaded Decode.Value
+    | DebugRefresh
+    | DebugClosed
 
 
 main : Program () Model Msg
@@ -110,12 +147,15 @@ initialModel =
     , cursor = 0
     , mode = Normal
     , filter = All
-    , draft = ""
+    , field = Buffer.empty
+    , fieldInsert = True
+    , fieldPending = []
     , insertAt = 0
     , insertLevel = 1
     , pending = Nothing
     , deleted = []
     , status = "Press ? for help"
+    , debug = Hidden
     }
 
 
@@ -124,6 +164,8 @@ subscriptions _ =
     Sub.batch
         [ Browser.Events.onKeyDown (Decode.map KeyPressed (Decode.field "key" Decode.string))
         , orgParsed OrgParsed
+        , itemsLoaded ItemsLoaded
+        , debugLoaded DebugLoaded
         ]
 
 
@@ -131,23 +173,35 @@ subscriptions _ =
 -- UPDATE
 
 
+{-| Handle a message, and save the outline whenever its items change.
+-}
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
+    let
+        ( next, cmd ) =
+            step msg model
+    in
+    if next.items == model.items then
+        ( next, cmd )
+
+    else
+        ( next, Cmd.batch [ cmd, saveItems (Store.encodeItems next.items) ] )
+
+
+step : Msg -> Model -> ( Model, Cmd Msg )
+step msg model =
     case msg of
+        ItemsLoaded value ->
+            ( restoreItems value model, Cmd.none )
+
         KeyPressed key ->
             handleKey key model
-
-        DraftChanged value ->
-            ( { model | draft = value }, Cmd.none )
 
         SetFilter filter ->
             ( moveCursor 0 { model | filter = filter, cursor = 0 }, Cmd.none )
 
         ClickedNew ->
             addBelow model
-
-        Focused _ ->
-            ( model, Cmd.none )
 
         FileChosen file ->
             ( { model | status = "Reading " ++ File.name file ++ "..." }
@@ -160,6 +214,20 @@ update msg model =
         OrgParsed value ->
             ( openOrg value model, Cmd.none )
 
+        DebugLoaded value ->
+            case Decode.decodeValue Store.debugDecoder value of
+                Ok info ->
+                    ( { model | debug = Shown info, status = "Store state read" }, Cmd.none )
+
+                Err _ ->
+                    ( { model | debug = Hidden, status = "Could not read the store state" }, Cmd.none )
+
+        DebugRefresh ->
+            ( { model | debug = Loading }, requestDebug () )
+
+        DebugClosed ->
+            ( { model | debug = Hidden }, Cmd.none )
+
 
 handleKey : String -> Model -> ( Model, Cmd Msg )
 handleKey key model =
@@ -168,10 +236,10 @@ handleKey key model =
             normalKey key model
 
         Insert ->
-            insertKey key model
+            fieldKey key model
 
-        Editing todoId ->
-            editKey key todoId model
+        Editing _ ->
+            fieldKey key model
 
         Command line ->
             commandKey key line model
@@ -286,34 +354,109 @@ addSubtask model =
 
 startInsert : Int -> Int -> Model -> ( Model, Cmd Msg )
 startInsert position level model =
-    ( { model
-        | mode = Insert
-        , filter = All
-        , draft = ""
-        , insertAt = position
-        , insertLevel = level
-        , status = "-- INSERT -- Enter adds, Esc leaves"
-      }
-    , focusDraft
-    )
+    let
+        opened =
+            { model
+                | mode = Insert
+                , filter = All
+                , field = Buffer.empty
+                , fieldInsert = True
+                , fieldPending = []
+                , insertAt = position
+                , insertLevel = level
+            }
+    in
+    ( withStatus opened, Cmd.none )
 
 
-insertKey : String -> Model -> ( Model, Cmd Msg )
-insertKey key model =
-    case key of
-        "Escape" ->
+{-| Keys for the add and edit field: insert mode types, normal mode edits with vim keys.
+-}
+fieldKey : String -> Model -> ( Model, Cmd Msg )
+fieldKey key model =
+    if model.fieldInsert then
+        case FieldVim.insertCommand key of
+            Just command ->
+                applyField command model
+
+            Nothing ->
+                ( model, Cmd.none )
+
+    else
+        let
+            ( pending, command ) =
+                FieldVim.normalCommand model.fieldPending key
+
+            base =
+                { model | fieldPending = pending }
+        in
+        case command of
+            Just action ->
+                applyField action base
+
+            Nothing ->
+                ( base, Cmd.none )
+
+
+applyField : FieldVim.Command -> Model -> ( Model, Cmd Msg )
+applyField command model =
+    case command of
+        FieldVim.Typed typed ->
+            ( { model | field = Buffer.insert typed model.field }, Cmd.none )
+
+        FieldVim.Backspace ->
+            ( { model | field = Buffer.backspace model.field }, Cmd.none )
+
+        FieldVim.Shift delta ->
+            ( { model | field = Buffer.shift delta model.field }, Cmd.none )
+
+        FieldVim.LeaveInsert ->
+            ( withStatus { model | fieldInsert = False, field = Buffer.clampNormal model.field }, Cmd.none )
+
+        FieldVim.Submit ->
+            ( submitField model, Cmd.none )
+
+        FieldVim.Cancel ->
             ( leaveInsert model, Cmd.none )
 
-        "Enter" ->
-            let
-                trimmed =
-                    String.trim model.draft
+        FieldVim.Move motion ->
+            ( { model | field = Buffer.move motion model.field }, Cmd.none )
 
-                left =
-                    leaveInsert model
+        FieldVim.EnterInsert entry ->
+            ( withStatus { model | field = Buffer.enterInsert entry model.field, fieldInsert = True }, Cmd.none )
+
+        FieldVim.Operate operator target ->
+            let
+                ( edited, insertAfter ) =
+                    Buffer.operate operator target model.field
             in
+            ( withStatus { model | field = edited, fieldInsert = insertAfter }, Cmd.none )
+
+        FieldVim.Undo ->
+            ( { model | field = Buffer.clampNormal (Buffer.undo model.field) }, Cmd.none )
+
+        FieldVim.OpenBelow ->
+            addBelow (submitField model)
+
+        FieldVim.OpenAbove ->
+            addAbove (submitField model)
+
+
+{-| Save what the field holds: add a new item, or rename the one being edited.
+Empty text adds nothing.
+-}
+submitField : Model -> Model
+submitField model =
+    let
+        trimmed =
+            String.trim (Buffer.toString model.field)
+
+        left =
+            leaveInsert model
+    in
+    case model.mode of
+        Insert ->
             if String.isEmpty trimmed then
-                ( left, Cmd.none )
+                left
 
             else
                 let
@@ -323,22 +466,65 @@ insertKey key model =
                     items =
                         Outline.insertAt model.insertAt newItem model.items
                 in
-                ( selectById newItem.id
+                selectById newItem.id
                     { left
                         | items = items
                         , nextId = model.nextId + 1
                         , status = "Added: " ++ trimmed
                     }
-                , Cmd.none
-                )
+
+        Editing todoId ->
+            if String.isEmpty trimmed then
+                { left | status = "Edit cancelled: text was empty" }
+
+            else
+                let
+                    renamed item =
+                        if item.id == todoId then
+                            { item | text = trimmed }
+
+                        else
+                            item
+                in
+                { left | items = List.map renamed model.items, status = "Saved" }
 
         _ ->
-            ( model, Cmd.none )
+            model
+
+
+{-| The status line hint for the field's current vim mode.
+-}
+fieldStatus : Model -> String
+fieldStatus model =
+    case ( model.mode, model.fieldInsert ) of
+        ( Editing _, True ) ->
+            "-- EDIT -- Enter saves, Esc to field normal"
+
+        ( Editing _, False ) ->
+            "-- FIELD -- h l move, i a insert, dd cut, diw daw ciw, Enter saves, Esc cancels"
+
+        ( _, True ) ->
+            "-- INSERT -- Enter adds, Esc to field normal"
+
+        ( _, False ) ->
+            "-- FIELD -- h l move, i a insert, dd cut, diw daw ciw, Enter adds, Esc cancels"
+
+
+withStatus : Model -> Model
+withStatus model =
+    { model | status = fieldStatus model }
 
 
 leaveInsert : Model -> Model
 leaveInsert model =
-    moveCursor 0 { model | mode = Normal, draft = "", status = "" }
+    moveCursor 0
+        { model
+            | mode = Normal
+            , field = Buffer.empty
+            , fieldInsert = True
+            , fieldPending = []
+            , status = ""
+        }
 
 
 
@@ -352,53 +538,18 @@ startEdit model =
             ( { model | status = "Nothing to edit" }, Cmd.none )
 
         Just item ->
-            ( { model
-                | mode = Editing item.id
-                , draft = item.text
-                , status = "-- EDIT -- Enter saves, Esc cancels"
-              }
-            , focusDraft
-            )
-
-
-editKey : String -> Int -> Model -> ( Model, Cmd Msg )
-editKey key todoId model =
-    case key of
-        "Escape" ->
-            ( leaveInsert model, Cmd.none )
-
-        "Enter" ->
             let
-                trimmed =
-                    String.trim model.draft
-
-                renamed item =
-                    if item.id == todoId then
-                        { item | text = trimmed }
-
-                    else
-                        item
-
-                left =
-                    leaveInsert model
+                opened =
+                    { model
+                        | mode = Editing item.id
+                        , field = Buffer.fromString item.text
+                        , fieldInsert = True
+                        , fieldPending = []
+                    }
             in
-            if String.isEmpty trimmed then
-                ( { left | status = "Edit cancelled: text was empty" }, Cmd.none )
-
-            else
-                ( { left | items = List.map renamed model.items, status = "Saved" }, Cmd.none )
-
-        _ ->
-            ( model, Cmd.none )
+            ( withStatus opened, Cmd.none )
 
 
-{-| Focus the draft input once it has been rendered.
--}
-focusDraft : Cmd Msg
-focusDraft =
-    Process.sleep 10
-        |> Task.andThen (\_ -> Browser.Dom.focus "draft")
-        |> Task.attempt Focused
 
 
 
@@ -667,6 +818,9 @@ commandKey key line model =
                 , download { name = "mental-log.org", content = Org.toOrg model.items }
                 )
 
+            else if String.trim line == "debug" then
+                ( { left | debug = Loading, status = "Reading the store..." }, requestDebug () )
+
             else
                 ( runCommand (String.trim line) left, Cmd.none )
 
@@ -709,6 +863,32 @@ runCommand line model =
 
         _ ->
             { model | status = "Unknown command: :" ++ line }
+
+
+
+-- PERSISTENCE
+
+
+{-| Replace the outline with the items the database returned. An empty store keeps the new outline.
+-}
+restoreItems : Decode.Value -> Model -> Model
+restoreItems value model =
+    case Decode.decodeValue Store.itemsDecoder value of
+        Ok items ->
+            if List.isEmpty items then
+                model
+
+            else
+                moveCursor 0
+                    { model
+                        | items = items
+                        , nextId = Store.nextIdAfter items
+                        , cursor = 0
+                        , status = "Restored " ++ String.fromInt (List.length items) ++ " item(s)"
+                    }
+
+        Err _ ->
+            { model | status = "Could not read the saved outline" }
 
 
 
@@ -769,10 +949,115 @@ view model =
                 , filterChoices model
                 ]
             , viewList model
+            , viewDebug model
             , statusBar model
             , hints
             ]
         ]
+
+
+{-| The `:debug` panel: what the DuckDB store holds right now. Empty while hidden.
+-}
+viewDebug : Model -> Html Msg
+viewDebug model =
+    case model.debug of
+        Hidden ->
+            text ""
+
+        Loading ->
+            section [ Attr.class "debug-panel" ]
+                [ span [ Attr.class "debug-title" ] [ text "Debug: reading the DuckDB store..." ] ]
+
+        Shown info ->
+            section [ Attr.class "debug-panel" ]
+                [ div [ Attr.class "debug-head" ]
+                    [ span [ Attr.class "debug-title" ] [ text "Debug: DuckDB store" ]
+                    , div [ Attr.class "debug-actions" ]
+                        [ Button.view Button.Ghost [ Events.onClick DebugRefresh ] [ text "Refresh" ]
+                        , Button.view Button.Ghost [ Events.onClick DebugClosed ] [ text "Close" ]
+                        ]
+                    ]
+                , dl [ Attr.class "debug-grid" ]
+                    (List.concat
+                        [ debugRow "Open" (yesNo info.opened)
+                        , debugRow "Database" info.path
+                        , debugRow "DuckDB" (orDash info.duckdbVersion)
+                        , debugRow "Bundle" (orDash info.bundle)
+                        , debugRow "Rows in items" (orDash (Maybe.map String.fromInt info.rows))
+                        , debugRow "Columns" (orDash (listOrNothing info.columns))
+                        , debugRow "Saves this page" (String.fromInt info.saves)
+                        , debugRow "Last save" (orDash info.lastSaveAt)
+                        , debugRow "Last error" (orDash info.lastError)
+                        , debugRow "OPFS files" (orDash (listOrNothing (List.map storedFileLine info.files)))
+                        ]
+                    )
+                , viewTableAccordion info
+                ]
+
+
+{-| A closed-by-default accordion with the rows of the `items` table, in stored order.
+-}
+viewTableAccordion : Store.DebugInfo -> Html Msg
+viewTableAccordion info =
+    details [ Attr.class "debug-accordion" ]
+        [ summary [ Attr.class "debug-accordion-summary" ]
+            [ text ("Table items (" ++ String.fromInt (List.length info.table) ++ " rows)") ]
+        , if List.isEmpty info.table then
+            p [ Attr.class "debug-empty" ] [ text "No rows stored." ]
+
+          else
+            table [ Attr.class "debug-table" ]
+                [ thead []
+                    [ tr []
+                        (List.map (\heading -> th [] [ text heading ]) [ "pos", "id", "level", "done", "text" ])
+                    ]
+                , tbody [] (List.map tableRowView info.table)
+                ]
+        ]
+
+
+tableRowView : Store.TableRow -> Html Msg
+tableRowView row =
+    tr []
+        [ td [] [ text (String.fromInt row.pos) ]
+        , td [] [ text (String.fromInt row.id) ]
+        , td [] [ text (String.fromInt row.level) ]
+        , td [] [ text (yesNo row.done) ]
+        , td [] [ text row.text ]
+        ]
+
+
+debugRow : String -> String -> List (Html Msg)
+debugRow label value =
+    [ dt [] [ text label ], dd [] [ text value ] ]
+
+
+storedFileLine : Store.StoredFile -> String
+storedFileLine file =
+    file.name ++ " (" ++ String.fromInt file.size ++ " bytes)"
+
+
+yesNo : Bool -> String
+yesNo flag =
+    if flag then
+        "yes"
+
+    else
+        "no"
+
+
+orDash : Maybe String -> String
+orDash value =
+    Maybe.withDefault "-" value
+
+
+listOrNothing : List String -> Maybe String
+listOrNothing values =
+    if List.isEmpty values then
+        Nothing
+
+    else
+        Just (String.join ", " values)
 
 
 filterChoices : Model -> Html Msg
@@ -860,17 +1145,56 @@ progressBadge model item =
 inputRow : Model -> Html Msg
 inputRow model =
     li
-        [ Attr.class "todo-item todo-input"
+        [ Attr.classList
+            [ ( "todo-item", True )
+            , ( "todo-input", True )
+            , ( "is-normal", not model.fieldInsert )
+            ]
         , Attr.style "padding-left" (indent (max 1 (inputLevel model)))
         ]
-        [ Field.input
-            [ Attr.id "draft"
-            , Attr.value model.draft
-            , Attr.placeholder "What needs doing?"
-            , Attr.autocomplete False
-            , Events.onInput DraftChanged
+        [ fieldView model ]
+
+
+{-| The field's text with its cursor: a bar in insert mode, a block on the character in normal mode.
+-}
+fieldView : Model -> Html Msg
+fieldView model =
+    let
+        chars =
+            model.field.chars
+
+        cursor =
+            model.field.cursor
+
+        before =
+            String.fromList (List.take cursor chars)
+
+        rest =
+            String.fromList (List.drop cursor chars)
+
+        under =
+            List.drop cursor chars
+                |> List.head
+                |> Maybe.map String.fromChar
+                |> Maybe.withDefault " "
+    in
+    if model.fieldInsert then
+        div [ Attr.class "vim-field" ]
+            [ text before
+            , span [ Attr.class "vim-bar" ] []
+            , if List.isEmpty chars then
+                span [ Attr.class "vim-placeholder" ] [ text "What needs doing?" ]
+
+              else
+                text rest
             ]
-        ]
+
+    else
+        div [ Attr.class "vim-field" ]
+            [ text before
+            , span [ Attr.class "vim-block" ] [ text under ]
+            , text (String.fromList (List.drop (cursor + 1) chars))
+            ]
 
 
 {-| The level the input row is drawn at: the new level while adding, the item's own level while editing.
@@ -899,10 +1223,10 @@ statusBar model =
                     ( "NORMAL", model.status )
 
                 Insert ->
-                    ( "INSERT", model.status )
+                    ( if model.fieldInsert then "INSERT" else "FIELD", model.status )
 
                 Editing _ ->
-                    ( "EDIT", model.status )
+                    ( if model.fieldInsert then "EDIT" else "FIELD", model.status )
 
                 Command line ->
                     ( "COMMAND", ":" ++ line )

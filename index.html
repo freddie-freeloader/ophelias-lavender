@@ -10,11 +10,27 @@
 <body>
   <script src="dist/elm.js"></script>
   <script type="module">
-    // Glue between Elm's ports and the orgize WASM parser (built by `glue-build`).
+    // Glue between Elm's ports and the browser side: orgize (WASM) for org files,
+    // and DuckDB-WASM in OPFS for the saved outline. Built by `glue-build`.
     import { initOrgize, parseHeadlines } from "./glue/dist/orgize.js";
+    import { openStore, loadItems, saveItems, debugInfo } from "./glue/dist/store.bundle.js";
 
     await initOrgize();
+    await openStore("./glue/node_modules/@duckdb/duckdb-wasm/dist/");
     const app = Elm.Main.init();
+
+    // Elm sends the whole outline after each change; the store replaces its rows.
+    app.ports.saveItems.subscribe((items) => {
+      saveItems(items).catch((error) => console.error("could not save outline", error));
+    });
+
+    // The :debug panel asks for the store's state; answer with a fresh read each time.
+    app.ports.requestDebug.subscribe(() => {
+      debugInfo().then((info) => app.ports.debugLoaded.send(info));
+    });
+
+    // Restore what was saved before the page started.
+    app.ports.itemsLoaded.send(await loadItems());
 
     // Elm asks for a parse; the glue answers with the headlines as JSON.
     app.ports.parseOrg.subscribe((text) => {

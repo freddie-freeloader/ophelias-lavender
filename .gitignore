@@ -5,3 +5,4 @@ dist/
 glue/dist/
 glue/wasm/
 glue/rust/target/
+glue/node_modules/
