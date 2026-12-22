@@ -25,6 +25,7 @@ type Action
     | Bottom
     | Toggle
     | Delete
+    | Edit
     | Add Direction
     | CycleFilter
     | OpenCommand
@@ -79,6 +80,9 @@ single key =
 
         "Enter" ->
             ( Nothing, Just Toggle )
+
+        "e" ->
+            ( Nothing, Just Edit )
 
         "o" ->
             ( Nothing, Just (Add Below) )

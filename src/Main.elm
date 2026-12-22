@@ -4,13 +4,13 @@ module Main exposing (main)
 
     j / k         move down / up
     G / gg        last / first
-    o / O         new todo below / above
+    o / O         new todo below / above (Enter adds and returns to normal mode)
+    e             edit the selected todo (Enter saves, Esc cancels)
     x or Space    toggle done
     dd            delete
     f             cycle filter (all, open, done)
     :clear        remove done todos
     :             command line (Esc cancels)
-    i             insert mode (Enter adds, Enter on empty or Esc leaves)
 
 -}
 
@@ -46,6 +46,7 @@ type Filter
 type Mode
     = Normal
     | Insert
+    | Editing Int
     | Command String
 
 
@@ -131,6 +132,9 @@ handleKey key model =
         Insert ->
             insertKey key model
 
+        Editing todoId ->
+            editKey key todoId model
+
         Command line ->
             commandKey key line model
 
@@ -170,6 +174,9 @@ runAction action model =
         Vim.Delete ->
             ( deleteSelected model, Cmd.none )
 
+        Vim.Edit ->
+            startEdit model
+
         Vim.Add Vim.Below ->
             startInsert (selectedId model) model
 
@@ -193,12 +200,67 @@ startInsert anchor model =
         , filter = All
         , draft = ""
         , anchor = anchor
-        , status = "-- INSERT -- Enter adds, Enter on empty or Esc leaves"
+        , status = "-- INSERT -- Enter adds, Esc leaves"
       }
-    , Process.sleep 10
+    , focusDraft
+    )
+
+
+startEdit : Model -> ( Model, Cmd Msg )
+startEdit model =
+    case selected model of
+        Nothing ->
+            ( { model | status = "Nothing to edit" }, Cmd.none )
+
+        Just todo ->
+            ( { model
+                | mode = Editing todo.id
+                , draft = todo.text
+                , status = "-- EDIT -- Enter saves, Esc cancels"
+              }
+            , focusDraft
+            )
+
+
+{-| Focus the draft input once it has been rendered.
+-}
+focusDraft : Cmd Msg
+focusDraft =
+    Process.sleep 10
         |> Task.andThen (\_ -> Browser.Dom.focus "draft")
         |> Task.attempt Focused
-    )
+
+
+editKey : String -> Int -> Model -> ( Model, Cmd Msg )
+editKey key todoId model =
+    case key of
+        "Escape" ->
+            ( leaveInsert model, Cmd.none )
+
+        "Enter" ->
+            let
+                trimmed =
+                    String.trim model.draft
+
+                renamed t =
+                    if t.id == todoId then
+                        { t | text = trimmed }
+
+                    else
+                        t
+            in
+            let
+                left =
+                    leaveInsert model
+            in
+            if String.isEmpty trimmed then
+                ( { left | status = "Edit cancelled: text was empty" }, Cmd.none )
+
+            else
+                ( { left | todos = List.map renamed model.todos, status = "Saved" }, Cmd.none )
+
+        _ ->
+            ( model, Cmd.none )
 
 
 insertKey : String -> Model -> ( Model, Cmd Msg )
@@ -223,13 +285,15 @@ insertKey key model =
                     todos =
                         insertTodo model.anchor newTodo model.todos
                 in
-                ( { model
+                let
+                    left =
+                        leaveInsert model
+                in
+                ( { left
                     | todos = todos
                     , nextId = model.nextId + 1
-                    , draft = ""
-                    , anchor = Just newTodo.id
                     , cursor = indexOfId newTodo.id todos
-                    , status = "-- INSERT -- added, keep going"
+                    , status = "Added: " ++ trimmed
                   }
                 , Cmd.none
                 )
@@ -468,7 +532,7 @@ filterName filter =
 
 helpText : String
 helpText =
-    "j/k move  o/O add  x done  dd delete  f filter  : command  i insert  ? help"
+    "j/k move  o/O add  e edit  x done  dd delete  f filter  : command  ? help"
 
 
 
@@ -514,7 +578,7 @@ viewList model =
             visible model
 
         rows =
-            List.indexedMap (todoRow model) items
+            List.indexedMap (rowFor model) items
 
         withInput =
             case model.mode of
@@ -533,6 +597,22 @@ viewList model =
 
     else
         ul [ Attr.class "todo-list" ] withInput
+
+
+{-| The row for a todo: the input itself while that todo is being edited.
+-}
+rowFor : Model -> Int -> Todo -> Html Msg
+rowFor model index todo =
+    case model.mode of
+        Editing todoId ->
+            if todoId == todo.id then
+                inputRow model
+
+            else
+                todoRow model index todo
+
+        _ ->
+            todoRow model index todo
 
 
 todoRow : Model -> Int -> Todo -> Html Msg
@@ -572,6 +652,9 @@ statusBar model =
 
                 Insert ->
                     ( "INSERT", model.status )
+
+                Editing _ ->
+                    ( "EDIT", model.status )
 
                 Command line ->
                     ( "COMMAND", ":" ++ line )
