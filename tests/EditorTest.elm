@@ -1,0 +1,208 @@
+module EditorTest exposing (suite)
+
+import Editor
+import Expect
+import Fixtures exposing (item, modelWith, sample)
+import Model exposing (Mode(..), Model, Part(..))
+import Outline exposing (Item)
+import Test exposing (Test, describe, test)
+
+
+{-| Type each character of the text into the field.
+-}
+typeText : String -> Model -> Model
+typeText text model =
+    List.foldl Editor.fieldKey model (List.map String.fromChar (String.toList text))
+
+
+pressEnter : Model -> Model
+pressEnter =
+    Editor.fieldKey "Enter"
+
+
+find : Int -> List Item -> Maybe Item
+find id items =
+    List.filter (\x -> x.id == id) items |> List.head
+
+
+suite : Test
+suite =
+    describe "Editor"
+        [ describe "adding"
+            [ test "addBelow on an empty outline opens a top-level field" <|
+                \_ ->
+                    let
+                        model =
+                            Editor.addBelow (modelWith 0 [])
+                    in
+                    ( model.mode, model.insertAt, model.insertLevel ) |> Expect.equal ( Insert, 0, 1 )
+            , test "addBelow goes after the selected subtree, at its level" <|
+                \_ ->
+                    let
+                        model =
+                            Editor.addBelow (modelWith 1 sample)
+                    in
+                    ( model.insertAt, model.insertLevel ) |> Expect.equal ( 3, 2 )
+            , test "addAbove goes before the selected item, at its level" <|
+                \_ ->
+                    let
+                        model =
+                            Editor.addAbove (modelWith 1 sample)
+                    in
+                    ( model.insertAt, model.insertLevel ) |> Expect.equal ( 1, 2 )
+            , test "addSubtask goes at the end of the selected subtree, one level deeper" <|
+                \_ ->
+                    let
+                        model =
+                            Editor.addSubtask (modelWith 0 sample)
+                    in
+                    ( model.insertAt, model.insertLevel ) |> Expect.equal ( 4, 2 )
+            , test "submitting a title adds an item with an empty description" <|
+                \_ ->
+                    let
+                        model =
+                            Editor.addBelow (modelWith 0 sample)
+                                |> typeText "New thing"
+                                |> pressEnter
+                    in
+                    ( find 10 model.items, model.mode, model.nextId )
+                        |> Expect.equal
+                            ( Just { id = 10, title = "New thing", description = "", done = False, level = 1 }
+                            , Normal
+                            , 11
+                            )
+            , test "the new item is placed where the field was opened" <|
+                \_ ->
+                    let
+                        model =
+                            Editor.addBelow (modelWith 0 sample)
+                                |> typeText "New"
+                                |> pressEnter
+                    in
+                    List.map .id model.items |> Expect.equal [ 1, 2, 3, 4, 10, 5 ]
+            , test "an empty title adds nothing" <|
+                \_ ->
+                    let
+                        model =
+                            Editor.addBelow (modelWith 0 sample)
+                                |> typeText "   "
+                                |> pressEnter
+                    in
+                    ( List.length model.items, model.mode ) |> Expect.equal ( 5, Normal )
+            ]
+        , describe "editing the title"
+            [ test "startEdit TitlePart puts the title in the field" <|
+                \_ ->
+                    let
+                        model =
+                            Editor.startEdit TitlePart (modelWith 1 sample)
+                    in
+                    ( model.mode, model.field.chars ) |> Expect.equal ( Editing 2 TitlePart, String.toList "A1" )
+            , test "submitting saves the new title and keeps the description" <|
+                \_ ->
+                    let
+                        described =
+                            modelWith 0 [ { id = 1, title = "A", description = "notes", done = False, level = 1 } ]
+
+                        model =
+                            Editor.startEdit TitlePart described
+                                |> Editor.fieldKey "Backspace"
+                                |> typeText "Renamed"
+                                |> pressEnter
+                    in
+                    find 1 model.items
+                        |> Maybe.map (\x -> ( x.title, x.description ))
+                        |> Expect.equal (Just ( "Renamed", "notes" ))
+            , test "an empty title is not saved" <|
+                \_ ->
+                    let
+                        model =
+                            Editor.startEdit TitlePart (modelWith 0 sample)
+                                |> Editor.fieldKey "Backspace"
+                                |> pressEnter
+                    in
+                    find 1 model.items |> Maybe.map .title |> Expect.equal (Just "A")
+            ]
+        , describe "editing the description"
+            [ test "startEdit DescriptionPart puts the description in the field" <|
+                \_ ->
+                    let
+                        described =
+                            modelWith 0 [ { id = 1, title = "A", description = "notes", done = False, level = 1 } ]
+
+                        model =
+                            Editor.startEdit DescriptionPart described
+                    in
+                    ( model.mode, Editor.modeLabel model ) |> Expect.equal ( Editing 1 DescriptionPart, "DESCRIBE" )
+            , test "an empty description clears it" <|
+                \_ ->
+                    let
+                        described =
+                            modelWith 0 [ { id = 1, title = "A", description = "notes", done = False, level = 1 } ]
+
+                        model =
+                            Editor.startEdit DescriptionPart described
+                                |> Editor.fieldKey "Backspace"
+                                |> Editor.fieldKey "Backspace"
+                                |> Editor.fieldKey "Backspace"
+                                |> Editor.fieldKey "Backspace"
+                                |> Editor.fieldKey "Backspace"
+                                |> pressEnter
+                    in
+                    find 1 model.items |> Maybe.map .description |> Expect.equal (Just "")
+            , test "a description may be left empty when it was empty already" <|
+                \_ ->
+                    let
+                        model =
+                            Editor.startEdit DescriptionPart (modelWith 0 sample)
+                                |> pressEnter
+                    in
+                    find 1 model.items |> Maybe.map .description |> Expect.equal (Just "")
+            , test "a new description replaces the old one and leaves the title alone" <|
+                \_ ->
+                    let
+                        described =
+                            modelWith 0 [ { id = 1, title = "A", description = "old", done = False, level = 1 } ]
+
+                        model =
+                            Editor.startEdit DescriptionPart described
+                                |> Editor.fieldKey "Backspace"
+                                |> Editor.fieldKey "Backspace"
+                                |> Editor.fieldKey "Backspace"
+                                |> Editor.fieldKey "Backspace"
+                                |> typeText "new"
+                                |> pressEnter
+                    in
+                    find 1 model.items
+                        |> Maybe.map (\x -> ( x.title, x.description ))
+                        |> Expect.equal (Just ( "A", "new" ))
+            ]
+        , describe "field vim keys"
+            [ test "Escape leaves insert, and i goes back into it" <|
+                \_ ->
+                    let
+                        model =
+                            Editor.addBelow (modelWith 0 sample)
+                                |> typeText "ab"
+                                |> Editor.fieldKey "Escape"
+                    in
+                    ( model.fieldInsert, Editor.modeLabel model ) |> Expect.equal ( False, "FIELD" )
+            , test "dd in field normal mode clears the field" <|
+                \_ ->
+                    let
+                        model =
+                            Editor.addBelow (modelWith 0 sample)
+                                |> typeText "hello"
+                                |> Editor.fieldKey "Escape"
+                                |> Editor.fieldKey "d"
+                                |> Editor.fieldKey "d"
+                    in
+                    Editor.submitField model |> .items |> List.length |> Expect.equal 5
+            ]
+        , describe "modeLabel"
+            [ test "adding in insert is INSERT" <|
+                \_ -> Editor.modeLabel (Editor.addBelow (modelWith 0 sample)) |> Expect.equal "INSERT"
+            , test "editing a title in insert is EDIT" <|
+                \_ -> Editor.modeLabel (Editor.startEdit TitlePart (modelWith 0 sample)) |> Expect.equal "EDIT"
+            ]
+        ]

@@ -23,9 +23,13 @@ depth-first order, so the list reads like an org file.
 -}
 
 
+{-| One task. `title` is its headline; `description` is an optional line under it
+(empty when there is none).
+-}
 type alias Item =
     { id : Int
-    , text : String
+    , title : String
+    , description : String
     , done : Bool
     , level : Int
     }

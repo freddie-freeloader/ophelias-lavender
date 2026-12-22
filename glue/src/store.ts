@@ -3,38 +3,25 @@
 // The whole outline lives in one table, `items`, in list order (`pos`).
 // Each save replaces the table in one transaction, which is simple and fine
 // for a personal list. Saves run one after another, so they never interleave.
+//
+// Schema: id, title, description, done, level, pos. Older databases had the
+// title in a column called `text`; `openStore` renames it, and adds the
+// description column when it is missing.
 
 import * as duckdb from "@duckdb/duckdb-wasm";
 
-/** One outline row, as the app stores it. */
+/** One task, as the app stores it. */
 export interface StoredItem {
   readonly id: number;
-  readonly text: string;
+  readonly title: string;
+  readonly description: string;
   readonly done: boolean;
   readonly level: number;
 }
 
-const DATABASE_PATH = "opfs://mental-log.duckdb";
-
-let connection: duckdb.AsyncDuckDBConnection | undefined;
-let writes: Promise<void> = Promise.resolve();
-
-/** Facts the debug panel shows, counted from this page load. */
-const stats: {
-  bundle: string | null;
-  duckdbVersion: string | null;
-  saves: number;
-  lastSaveAt: string | null;
-  lastError: string | null;
-} = { bundle: null, duckdbVersion: null, saves: 0, lastSaveAt: null, lastError: null };
-
 /** One row of the `items` table, as stored, with its position. */
-export interface TableRow {
+export interface TableRow extends StoredItem {
   readonly pos: number;
-  readonly id: number;
-  readonly text: string;
-  readonly done: boolean;
-  readonly level: number;
 }
 
 /** The store's state, for the debug panel. `debugInfo` never throws. */
@@ -52,8 +39,22 @@ export interface DebugInfo {
   readonly files: readonly { readonly name: string; readonly size: number }[];
 }
 
+const DATABASE_PATH = "opfs://mental-log.duckdb";
+
+let connection: duckdb.AsyncDuckDBConnection | undefined;
+let writes: Promise<void> = Promise.resolve();
+
+/** Facts the debug panel shows, counted from this page load. */
+const stats: {
+  bundle: string | null;
+  duckdbVersion: string | null;
+  saves: number;
+  lastSaveAt: string | null;
+  lastError: string | null;
+} = { bundle: null, duckdbVersion: null, saves: 0, lastSaveAt: null, lastError: null };
+
 /**
- * Open the database and make sure the table exists.
+ * Open the database, bring its table up to date, and keep it open.
  *
  * `bundleDir` is the URL of the folder holding duckdb-mvp.wasm, duckdb-eh.wasm
  * and the two worker scripts. Calling it again does nothing.
@@ -94,25 +95,49 @@ export async function openStore(bundleDir: string): Promise<void> {
   await conn.query(
     `CREATE TABLE IF NOT EXISTS items (
        id INTEGER NOT NULL,
-       text VARCHAR NOT NULL,
+       title VARCHAR NOT NULL,
+       description VARCHAR,
        done BOOLEAN NOT NULL,
        level INTEGER NOT NULL,
        pos INTEGER NOT NULL
      )`,
   );
+  await migrate(conn);
   connection = conn;
+}
+
+/** Bring a table written by an older version up to the current schema. */
+async function migrate(conn: duckdb.AsyncDuckDBConnection): Promise<void> {
+  const names = new Set(
+    columnNames(await conn.query("SELECT column_name FROM information_schema.columns WHERE table_name = 'items'")),
+  );
+  if (names.has("text") && !names.has("title")) {
+    await conn.query("ALTER TABLE items RENAME COLUMN text TO title");
+  }
+  if (!names.has("description")) {
+    await conn.query("ALTER TABLE items ADD COLUMN description VARCHAR");
+  }
+}
+
+function columnNames(table: { toArray(): Record<string, unknown>[] }): string[] {
+  return table.toArray().map((row) => String(row.column_name));
 }
 
 /** Read the outline back, in its saved order. Call after `openStore`. */
 export async function loadItems(): Promise<StoredItem[]> {
   const conn = requireConnection();
-  const table = await conn.query("SELECT id, text, done, level FROM items ORDER BY pos");
-  return table.toArray().map((row) => ({
+  const table = await conn.query("SELECT id, title, description, done, level FROM items ORDER BY pos");
+  return table.toArray().map(toStoredItem);
+}
+
+function toStoredItem(row: Record<string, unknown>): StoredItem {
+  return {
     id: Number(row.id),
-    text: String(row.text),
+    title: String(row.title),
+    description: row.description === null || row.description === undefined ? "" : String(row.description),
     done: Boolean(row.done),
     level: Number(row.level),
-  }));
+  };
 }
 
 /**
@@ -130,10 +155,12 @@ async function write(items: readonly StoredItem[]): Promise<void> {
   try {
     await conn.query("DELETE FROM items");
     if (items.length > 0) {
-      const insert = await conn.prepare("INSERT INTO items VALUES (?, ?, ?, ?, ?)");
+      const insert = await conn.prepare(
+        "INSERT INTO items (id, title, description, done, level, pos) VALUES (?, ?, ?, ?, ?, ?)",
+      );
       try {
         for (const [pos, item] of items.entries()) {
-          await insert.query(item.id, item.text, item.done, item.level, pos);
+          await insert.query(item.id, item.title, item.description, item.done, item.level, pos);
         }
       } finally {
         await insert.close();
@@ -173,19 +200,15 @@ export async function debugInfo(): Promise<DebugInfo> {
     const columns = await connection.query(
       "SELECT column_name AS name FROM information_schema.columns WHERE table_name = 'items' ORDER BY ordinal_position",
     );
-    const table = await connection.query("SELECT pos, id, text, done, level FROM items ORDER BY pos");
+    const table = await connection.query(
+      "SELECT pos, id, title, description, done, level FROM items ORDER BY pos",
+    );
     return {
       ...base,
       opened: true,
       rows: Number(count.toArray()[0]?.n ?? 0),
       columns: columns.toArray().map((row) => String(row.name)),
-      table: table.toArray().map((row) => ({
-        pos: Number(row.pos),
-        id: Number(row.id),
-        text: String(row.text),
-        done: Boolean(row.done),
-        level: Number(row.level),
-      })),
+      table: table.toArray().map((row) => ({ ...toStoredItem(row), pos: Number(row.pos) })),
     };
   } catch (error) {
     return { ...base, opened: true, rows: null, columns: [], table: [], lastError: messageOf(error) };

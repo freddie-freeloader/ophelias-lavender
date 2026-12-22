@@ -26,6 +26,7 @@ type Action
     | Toggle
     | Delete
     | Edit
+    | EditDescription
     | Subtask
     | Paste
     | PasteAbove
@@ -85,6 +86,9 @@ single key =
 
         "e" ->
             ( Nothing, Just Edit )
+
+        "E" ->
+            ( Nothing, Just EditDescription )
 
         "s" ->
             ( Nothing, Just Subtask )

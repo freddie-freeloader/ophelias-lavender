@@ -1,7 +1,8 @@
 // Glue between the app and the orgize WASM build.
 //
 // orgize parses org-mode text; this module turns its tree into a flat list of
-// headlines that match the outline in the app: level, TODO keyword, title, tags.
+// headlines that match the outline in the app: level, TODO keyword, title,
+// description (the body text under the headline), tags.
 // The WASM bindings come from the generated `wasm/org_wasm.js` (see README).
 
 import init, { Org } from "../wasm/org_wasm.js";
@@ -14,6 +15,8 @@ export interface Headline {
   readonly keyword: string | null;
   /** The title text, without stars, keyword or tags. */
   readonly title: string;
+  /** The body text under the headline, with its line breaks turned into spaces. */
+  readonly description: string;
   /** Tags on the headline, without the colons. */
   readonly tags: readonly string[];
   /** True when the keyword is "DONE". */
@@ -26,6 +29,7 @@ interface JsonNode {
   readonly level?: number;
   readonly keyword?: string | null;
   readonly raw?: string;
+  readonly value?: string;
   readonly tags?: readonly string[];
   readonly children?: readonly JsonNode[];
 }
@@ -63,11 +67,13 @@ function collectHeadlines(node: JsonNode, out: Headline[]): void {
   for (const child of node.children ?? []) {
     if (child.type === "headline") {
       const title = (child.children ?? []).find((c) => c.type === "title");
+      const section = (child.children ?? []).find((c) => c.type === "section");
       const keyword = title?.keyword ?? null;
       out.push({
         level: child.level ?? title?.level ?? 1,
         keyword,
         title: title?.raw ?? "",
+        description: section === undefined ? "" : bodyText(section),
         tags: title?.tags ?? [],
         done: keyword === "DONE",
       });
@@ -75,4 +81,16 @@ function collectHeadlines(node: JsonNode, out: Headline[]): void {
     // Headlines nest inside their parent's children, so keep walking.
     collectHeadlines(child, out);
   }
+}
+
+/** The text of a section, paragraph by paragraph, on one line. */
+function bodyText(node: JsonNode): string {
+  return collectText(node).replace(/\s+/g, " ").trim();
+}
+
+function collectText(node: JsonNode): string {
+  if (node.type === "text") {
+    return node.value ?? "";
+  }
+  return (node.children ?? []).map(collectText).join(" ");
 }

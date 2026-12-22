@@ -5,7 +5,8 @@ module Store exposing (DebugInfo, StoredFile, TableRow, debugDecoder, encodeItem
 The browser side (glue/src/store.ts) keeps the rows in DuckDB-WASM, which is
 persisted in OPFS. Elm only needs the JSON shape.
 
-@docs encodeItems, itemsDecoder, nextIdAfter
+@docs encodeItems, itemsDecoder, nextIdAfter, debugDecoder
+@docs DebugInfo, TableRow, StoredFile
 
 -}
 
@@ -25,7 +26,8 @@ encodeItem : Item -> Encode.Value
 encodeItem item =
     Encode.object
         [ ( "id", Encode.int item.id )
-        , ( "text", Encode.string item.text )
+        , ( "title", Encode.string item.title )
+        , ( "description", Encode.string item.description )
         , ( "done", Encode.bool item.done )
         , ( "level", Encode.int item.level )
         ]
@@ -40,9 +42,10 @@ itemsDecoder =
 
 itemDecoder : Decoder Item
 itemDecoder =
-    Decode.map4 Item
+    Decode.map5 Item
         (Decode.field "id" Decode.int)
-        (Decode.field "text" Decode.string)
+        (Decode.field "title" Decode.string)
+        (Decode.field "description" Decode.string)
         (Decode.field "done" Decode.bool)
         (Decode.field "level" Decode.int)
 
@@ -76,7 +79,8 @@ type alias DebugInfo =
 type alias TableRow =
     { pos : Int
     , id : Int
-    , text : String
+    , title : String
+    , description : String
     , done : Bool
     , level : Int
     }
@@ -108,10 +112,11 @@ debugDecoder =
 
 tableRowDecoder : Decoder TableRow
 tableRowDecoder =
-    Decode.map5 TableRow
+    Decode.map6 TableRow
         (Decode.field "pos" Decode.int)
         (Decode.field "id" Decode.int)
-        (Decode.field "text" Decode.string)
+        (Decode.field "title" Decode.string)
+        (Decode.field "description" Decode.string)
         (Decode.field "done" Decode.bool)
         (Decode.field "level" Decode.int)
 

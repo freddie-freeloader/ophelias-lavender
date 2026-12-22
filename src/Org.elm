@@ -2,10 +2,10 @@ module Org exposing (Headline, headlinesDecoder, toItems, toOrg)
 
 {-| Reading and writing org-mode text for the outline.
 
-The outline in the app is already an org structure: each item has a level,
-and TODO/DONE is its state. So writing org is a plain function here. Reading
-org text is done by the orgize glue (see glue/src/orgize.ts), which sends the
-headlines back as JSON, and `headlinesDecoder` turns that into `Headline`s.
+A task is an org headline; its description is the body text under it, one line.
+Writing org is a plain function here. Reading org text is done by the orgize
+glue (see glue/src/orgize.ts), which sends the headlines back as JSON, and
+`headlinesDecoder` turns that into `Headline`s.
 
 @docs Headline, headlinesDecoder, toItems, toOrg
 
@@ -16,10 +16,12 @@ import Outline exposing (Item)
 
 
 {-| One headline as read from an org file. Tags and the raw keyword are not kept.
+`description` is the body text under the headline, joined into one line.
 -}
 type alias Headline =
     { level : Int
     , title : String
+    , description : String
     , done : Bool
     }
 
@@ -29,9 +31,10 @@ type alias Headline =
 headlinesDecoder : Decoder (List Headline)
 headlinesDecoder =
     Decode.list
-        (Decode.map3 Headline
+        (Decode.map4 Headline
             (Decode.field "level" Decode.int)
             (Decode.field "title" Decode.string)
+            (Decode.field "description" Decode.string)
             (Decode.field "done" Decode.bool)
         )
 
@@ -46,7 +49,8 @@ toItems firstId headlines =
             List.indexedMap
                 (\offset found ->
                     { id = firstId + offset
-                    , text = found.title
+                    , title = found.title
+                    , description = found.description
                     , done = found.done
                     , level = found.level
                     }
@@ -56,7 +60,7 @@ toItems firstId headlines =
     ( items, firstId + List.length headlines )
 
 
-{-| Write the outline as org-mode text, one headline per line.
+{-| Write the outline as org-mode text: each headline, then its description on the next line when there is one.
 -}
 toOrg : List Item -> String
 toOrg items =
@@ -71,5 +75,6 @@ headline item =
         ++ " "
         ++ (if item.done then "DONE" else "TODO")
         ++ " "
-        ++ item.text
+        ++ item.title
         ++ "\n"
+        ++ (if String.isEmpty item.description then "" else item.description ++ "\n")

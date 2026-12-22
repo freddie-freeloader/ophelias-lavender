@@ -6,8 +6,8 @@ import Test exposing (Test, describe, test)
 
 
 item : Int -> Int -> String -> Item
-item id level text =
-    { id = id, text = text, done = False, level = level }
+item id level title =
+    { id = id, title = title, description = "", done = False, level = level }
 
 
 {-| Org-style outline:
