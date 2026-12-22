@@ -9,9 +9,29 @@
 </head>
 <body>
   <script src="dist/elm.js"></script>
-  <script>
-    Elm.Main.init();
+  <script type="module">
+    // Glue between Elm's ports and the orgize WASM parser (built by `glue-build`).
+    import { initOrgize, parseHeadlines } from "./glue/dist/orgize.js";
 
+    await initOrgize();
+    const app = Elm.Main.init();
+
+    // Elm asks for a parse; the glue answers with the headlines as JSON.
+    app.ports.parseOrg.subscribe((text) => {
+      app.ports.orgParsed.send(parseHeadlines(text));
+    });
+
+    // Elm asks for a file; save it through a temporary link.
+    app.ports.download.subscribe(({ name, content }) => {
+      const url = URL.createObjectURL(new Blob([content], { type: "text/plain" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+  </script>
+  <script>
     // Dev only: reload the page when `devenv up` rebuilds dist/elm.js.
     (function () {
       let stamp = null;

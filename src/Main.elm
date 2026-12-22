@@ -1,4 +1,4 @@
-module Main exposing (main)
+port module Main exposing (main)
 
 {-| Mental log: an org-mode style outline you drive with vim keys.
 
@@ -27,14 +27,31 @@ import Flowers.Button as Button
 import Flowers.Choice as Choice
 import Flowers.Field as Field
 import Flowers.TopBar as TopBar
-import Html exposing (Html, div, kbd, li, p, span, text, ul)
+import File exposing (File)
+import Html exposing (Html, div, input, kbd, label, li, p, span, text, ul)
 import Html.Attributes as Attr
 import Html.Events as Events
 import Json.Decode as Decode
+import Org
 import Outline exposing (Item)
 import Process
 import Task
 import Vim
+
+
+{-| Hand the text to the orgize glue; it answers on `orgParsed`.
+-}
+port parseOrg : String -> Cmd msg
+
+
+{-| The glue's answer: the headlines of the text that was sent to `parseOrg`.
+-}
+port orgParsed : (Decode.Value -> msg) -> Sub msg
+
+
+{-| Ask the page to download a file.
+-}
+port download : { name : String, content : String } -> Cmd msg
 
 
 type Filter
@@ -71,6 +88,9 @@ type Msg
     | SetFilter Filter
     | ClickedNew
     | Focused (Result Browser.Dom.Error ())
+    | FileChosen File
+    | FileRead String
+    | OrgParsed Decode.Value
 
 
 main : Program () Model Msg
@@ -101,7 +121,10 @@ initialModel =
 
 subscriptions : Model -> Sub Msg
 subscriptions _ =
-    Browser.Events.onKeyDown (Decode.map KeyPressed (Decode.field "key" Decode.string))
+    Sub.batch
+        [ Browser.Events.onKeyDown (Decode.map KeyPressed (Decode.field "key" Decode.string))
+        , orgParsed OrgParsed
+        ]
 
 
 
@@ -125,6 +148,17 @@ update msg model =
 
         Focused _ ->
             ( model, Cmd.none )
+
+        FileChosen file ->
+            ( { model | status = "Reading " ++ File.name file ++ "..." }
+            , Task.perform FileRead (File.toString file)
+            )
+
+        FileRead contents ->
+            ( model, parseOrg contents )
+
+        OrgParsed value ->
+            ( openOrg value model, Cmd.none )
 
 
 handleKey : String -> Model -> ( Model, Cmd Msg )
@@ -624,7 +658,17 @@ commandKey key line model =
             ( { model | mode = Normal }, Cmd.none )
 
         "Enter" ->
-            ( runCommand (String.trim line) { model | mode = Normal }, Cmd.none )
+            let
+                left =
+                    { model | mode = Normal }
+            in
+            if String.trim line == "w" then
+                ( { left | status = "Saved mental-log.org" }
+                , download { name = "mental-log.org", content = Org.toOrg model.items }
+                )
+
+            else
+                ( runCommand (String.trim line) left, Cmd.none )
 
         "Backspace" ->
             ( { model | mode = Command (String.dropRight 1 line) }, Cmd.none )
@@ -642,9 +686,6 @@ runCommand line model =
     case line of
         "" ->
             model
-
-        "w" ->
-            { model | status = "Nothing to save yet: items live in memory." }
 
         "q" ->
             { model | status = "Nothing to quit here. Close the tab when you're done." }
@@ -671,6 +712,33 @@ runCommand line model =
 
 
 
+-- IMPORT
+
+
+{-| Replace the outline with the headlines the glue read.
+-}
+openOrg : Decode.Value -> Model -> Model
+openOrg value model =
+    case Decode.decodeValue Org.headlinesDecoder value of
+        Ok headlines ->
+            let
+                ( items, nextId ) =
+                    Org.toItems model.nextId headlines
+            in
+            moveCursor 0
+                { model
+                    | items = items
+                    , nextId = nextId
+                    , cursor = 0
+                    , filter = All
+                    , status = "Opened " ++ String.fromInt (List.length items) ++ " item(s)"
+                }
+
+        Err _ ->
+            { model | status = "Could not read that org file" }
+
+
+
 -- VIEW
 
 
@@ -688,6 +756,16 @@ view model =
         , Html.main_ [ Attr.class "todo-panel" ]
             [ div [ Attr.class "toolbar" ]
                 [ Button.view Button.Primary [ Events.onClick ClickedNew ] [ text "New item" ]
+                , label [ Attr.class "btn btn-plain file-pick" ]
+                    [ text "Open .org"
+                    , input
+                        [ Attr.type_ "file"
+                        , Attr.accept ".org"
+                        , Attr.class "file-input"
+                        , Events.on "change" (Decode.map FileChosen (Decode.at [ "target", "files", "0" ] File.decoder))
+                        ]
+                        []
+                    ]
                 , filterChoices model
                 ]
             , viewList model

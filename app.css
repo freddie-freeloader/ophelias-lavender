@@ -103,6 +103,14 @@
   border-radius: 4px;
 }
 
+.file-pick {
+  cursor: pointer;
+}
+
+.file-input {
+  display: none;
+}
+
 .todo-stars {
   font-family: ui-monospace, Menlo, monospace;
   color: var(--color-ink-soft);
