@@ -8,6 +8,7 @@ import Files
 import Fixtures exposing (modelWith, sample, typeText)
 import Main
 import Model exposing (Mode(..), Model, Msg(..))
+import View
 import Test exposing (Test, describe, test)
 import Time
 import Timestamp
@@ -35,7 +36,8 @@ lateUtc =
 suite : Test
 suite =
     describe "Capture"
-        [ describe "localDate"
+        [ typingSuite
+        , describe "localDate"
             [ test "gives the date in the zone given, not in UTC" <|
                 \_ ->
                     Timestamp.localDate (Time.customZone 60 []) (Time.millisToPosix (946684800000 - 1800000))
@@ -203,4 +205,18 @@ suite =
                     in
                     ( typing.draftText, stopped.mode, stopped.draftText ) |> Expect.equal ( "half", Normal, "" )
             ]
+        ]
+
+
+typingSuite : Test
+typingSuite =
+    describe "The toolbar and hints step aside while typing"
+        [ test "typing in a field hides them" <|
+            \_ -> View.typing { unnamed | mode = Insert } |> Expect.equal True
+        , test "editing an existing thought hides them" <|
+            \_ -> View.typing { unnamed | mode = Editing 1 Model.TitlePart } |> Expect.equal True
+        , test "the command line hides them" <|
+            \_ -> View.typing { unnamed | mode = Command "" } |> Expect.equal True
+        , test "normal mode shows them" <|
+            \_ -> View.typing { unnamed | mode = Normal } |> Expect.equal False
         ]

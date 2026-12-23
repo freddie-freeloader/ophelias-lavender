@@ -61,6 +61,13 @@ is read-only and the vim keys above act on it. The field is labelled for screen
 
 The command line (`:`) is a real field too, so a phone keyboard can type a command. Esc cancels it, Enter runs it.
 
+## Starting
+
+The app opens on an empty page, ready for typing, even when saved files exist.
+Your first thought names the page with today's local date, for example
+`2026-12-23 thoughts.org`; a second page that day gets ` 2`. An empty page is
+never saved. While you type, the toolbar and key hints step aside.
+
 Typing a new thought on the capture page (the page you start on, and the one
 named from your first thought) keeps going: `Enter` saves the thought and opens
 a fresh line below it, an empty `Enter` adds nothing, and `Esc` saves what is

@@ -266,7 +266,7 @@ unique within one file: two files can both send `"1"`.
 
 ## OML0025: Capture: start on a new, empty page
 
-**Type:** Feature · **Phase:** 2 · **Status:** In progress
+**Type:** Feature · **Phase:** 2 · **Status:** Done
 
 The app opens the first saved file by name. It should open an empty page, ready for typing.
 
@@ -281,7 +281,7 @@ The app opens the first saved file by name. It should open an empty page, ready 
 
 **Done so far:** the app starts on an empty "new page"; the first thought names it with the local date (a second page that day gets ` 2`); an empty page is not saved, and `:jmap` and `:w` say so; the page is in the file list after it is named. Tests in `tests/CaptureTest.elm`; checked in the browser.
 
-**Still open:** the toolbar and key hints do not hide while typing; decided: a named page syncs straight away, with no separate "keep" step. Still open: closing an unnamed page with a choice is not built.
+**Done:** the toolbar and key hints step aside while typing (`View.typing`, tested in `tests/CaptureTest.elm`). Decided: a named page syncs straight away, with no separate "keep" step. Closing a page with a choice is covered by the rest screen (OML0035): an unnamed page with content cannot exist, because the first thought names it and an empty page is never saved.
 
 **Files:** `index.html`, `src/Main.elm`, `src/Model.elm`, `src/Files.elm`, `src/Timestamp.elm` (UTC only today), `src/Store.elm`, `src/View.elm`, `glue/src/store.ts`, `README.md`
 

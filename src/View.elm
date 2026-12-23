@@ -1,4 +1,4 @@
-module View exposing (view)
+module View exposing (typing, view)
 
 {-| Drawing the app: toolbar, the outline, the add and edit field, the debug panel, the status line.
 
@@ -37,6 +37,13 @@ view model =
         , if model.resting then
             Html.main_ [ Attr.class "todo-panel" ] [ restView model, statusBar model ]
 
+          else if typing model then
+            Html.main_ [ Attr.class "todo-panel" ]
+                [ viewList model
+                , DebugView.view model
+                , statusBar model
+                ]
+
           else
             Html.main_ [ Attr.class "todo-panel" ]
                 [ toolbar model
@@ -46,6 +53,25 @@ view model =
                 , hints
                 ]
         ]
+
+
+{-| True while a field or the command line is open for typing. The toolbar and the key
+hints step aside then, so the page is just the thoughts and the place to type.
+-}
+typing : Model -> Bool
+typing model =
+    case model.mode of
+        Insert ->
+            True
+
+        Editing _ _ ->
+            True
+
+        Command _ ->
+            True
+
+        Normal ->
+            False
 
 
 {-| The calm stop: this page's thoughts, and three choices for them. The page is already saved.
