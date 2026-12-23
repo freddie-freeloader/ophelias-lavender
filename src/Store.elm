@@ -1,12 +1,12 @@
-module Store exposing (DebugInfo, StoredFile, TableRow, debugDecoder, encodeItems, itemsDecoder, nextIdAfter)
+module Store exposing (DebugInfo, Stored, StoredFile, TableRow, debugDecoder, encodeItems, encodeSave, itemsDecoder, nextIdAfter, storedDecoder)
 
 {-| Turning the outline into JSON for the DuckDB store, and back.
 
 The browser side (glue/src/store.ts) keeps the rows in DuckDB-WASM, which is
 persisted in OPFS. Elm only needs the JSON shape.
 
-@docs encodeItems, itemsDecoder, nextIdAfter, debugDecoder
-@docs DebugInfo, TableRow, StoredFile
+@docs encodeItems, encodeSave, itemsDecoder, storedDecoder, nextIdAfter, debugDecoder
+@docs DebugInfo, Stored, TableRow, StoredFile
 
 -}
 
@@ -53,6 +53,36 @@ itemDecoder =
 keywordDecoder : Decoder Keyword
 keywordDecoder =
     Decode.map keywordFromName Decode.string
+
+
+{-| What a save sends: the file name and its items.
+-}
+encodeSave : String -> List Item -> Encode.Value
+encodeSave file items =
+    Encode.object
+        [ ( "file", Encode.string file )
+        , ( "items", encodeItems items )
+        ]
+
+
+{-| A file's saved outline. `savedAt` is null when the file has never been saved,
+and otherwise the time in milliseconds since the epoch.
+-}
+type alias Stored =
+    { file : String
+    , savedAt : Maybe Int
+    , items : List Item
+    }
+
+
+{-| Decode what the page sends after a `loadItems` call.
+-}
+storedDecoder : Decoder Stored
+storedDecoder =
+    Decode.map3 Stored
+        (Decode.field "file" Decode.string)
+        (Decode.field "savedAt" (Decode.nullable Decode.int))
+        (Decode.field "items" itemsDecoder)
 
 
 {-| The id to use for the next new item, so that it does not clash with the loaded ones.

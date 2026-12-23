@@ -2,6 +2,7 @@ port module Ports exposing
     ( debugLoaded
     , download
     , itemsLoaded
+    , loadStored
     , orgParsed
     , parseOrg
     , requestDebug
@@ -13,7 +14,7 @@ port module Ports exposing
 The glue in index.html answers each request: org parsing (orgize), the saved
 outline (DuckDB in OPFS), and the store's state for the debug panel.
 
-@docs parseOrg, orgParsed, download, saveItems, itemsLoaded, requestDebug, debugLoaded
+@docs parseOrg, orgParsed, download, saveItems, loadStored, itemsLoaded, requestDebug, debugLoaded
 
 -}
 
@@ -36,14 +37,21 @@ port orgParsed : (Decode.Value -> msg) -> Sub msg
 port download : { name : String, content : String } -> Cmd msg
 
 
-{-| Save the whole outline to the browser's database.
+{-| Save the whole outline of a file to the browser's database. The value holds
+`file` (the file name) and `items`.
 -}
 port saveItems : Encode.Value -> Cmd msg
 
 
-{-| The outline the database held when the page started.
+{-| A saved outline, with its file name and the time it was saved: the one the
+database held when the page started, or the one asked for with `loadStored`.
 -}
 port itemsLoaded : (Decode.Value -> msg) -> Sub msg
+
+
+{-| Ask the database for the saved outline of a file name. It answers on `itemsLoaded`.
+-}
+port loadStored : String -> Cmd msg
 
 
 {-| Ask the glue for the store's state, for the debug panel.

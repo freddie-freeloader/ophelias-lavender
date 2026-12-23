@@ -7,27 +7,28 @@ import Json.Encode as Encode
 import Load
 import Model exposing (Filter(..))
 import Outline
+import Store
 import Test exposing (Test, describe, test)
 
 
-suite : Test
-suite =
+fromSuite : Test
+fromSuite =
     describe "Load"
         [ describe "fromStore"
             [ test "restores the saved items, with the next id after them" <|
                 \_ ->
                     let
                         saved =
-                            """[{"id":3,"title":"Kept","description":"notes","keyword":"DONE","level":1},{"id":7,"title":"Next","description":"","keyword":"TODO","level":2}]"""
+                            """{"file":"mental-log.org","savedAt":1700000000000,"items":[{"id":3,"title":"Kept","description":"notes","keyword":"DONE","level":1},{"id":7,"title":"Next","description":"","keyword":"TODO","level":2}]}"""
 
                         model =
                             Load.fromStore (decodeJson saved) (modelWith 0 [])
                     in
                     ( List.map .title model.items, model.nextId, model.status )
-                        |> Expect.equal ( [ "Kept", "Next" ], 8, "Restored 2 item(s)" )
+                        |> Expect.equal ( [ "Kept", "Next" ], 8, "Restored 2 item(s) from mental-log.org" )
             , test "an empty store keeps the outline that is already there" <|
                 \_ ->
-                    (Load.fromStore (decodeJson "[]") (modelWith 0 sample)).items
+                    (Load.fromStore (decodeJson """{"file":"mental-log.org","savedAt":null,"items":[]}""") (modelWith 0 sample)).items
                         |> Expect.equal sample
             , test "a store that cannot be read says so and keeps the outline" <|
                 \_ ->
@@ -77,3 +78,25 @@ decodeJson text =
 
         Err _ ->
             Encode.null
+
+
+savedCopy : Maybe Int -> Store.Stored
+savedCopy savedAt =
+    { file = "notes.org", savedAt = savedAt, items = [] }
+
+
+newerSuite : Test
+newerSuite =
+    describe "Load.savedIsNewer"
+        [ test "a copy saved after the file was changed is newer" <|
+            \_ -> Load.savedIsNewer (savedCopy (Just 2000)) 1000 |> Expect.equal True
+        , test "a copy saved before the file was changed is older" <|
+            \_ -> Load.savedIsNewer (savedCopy (Just 500)) 1000 |> Expect.equal False
+        , test "a file with no saved copy is never older than the file" <|
+            \_ -> Load.savedIsNewer (savedCopy Nothing) 1000 |> Expect.equal False
+        ]
+
+
+suite : Test
+suite =
+    describe "load" [ fromSuite, newerSuite ]

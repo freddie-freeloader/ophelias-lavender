@@ -1,21 +1,35 @@
-//! A stub JMAP server for trying the app's Task/get client.
+//! A small JMAP server for trying the app's task client, backed by DuckDB.
 //!
-//! It serves fixed data only: the session at `/.well-known/jmap`, and
-//! `Task/get` at `/jmap`. Any other method is answered with `unknownMethod`.
-//! Listens on 127.0.0.1:8090, with CORS open so the app on another port can call it.
+//! It serves the session at `/.well-known/jmap`, and `Task/get` and `Task/set`
+//! at `/jmap`. The tasks live in `data/tasks.duckdb`, which is created with
+//! three example tasks on the first run only. Any other method is answered
+//! with `unknownMethod`. It listens on 127.0.0.1:8090 (or JMAP_STUB_ADDRESS), with CORS open so the
+//! app on another port can call it.
+
+mod store;
+mod tasks;
 
 use axum::{
-    extract::Json,
+    extract::{Json, State},
     routing::{get, post},
     Router,
 };
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
+use std::sync::{Arc, Mutex};
+use store::{Store, Task};
 use tower_http::cors::CorsLayer;
 
 const ACCOUNT_ID: &str = "A13824";
-const ADDRESS: &str = "127.0.0.1:8090";
+/// Where to listen. `JMAP_STUB_ADDRESS` overrides the default, for running a second copy.
+fn address() -> String {
+    std::env::var("JMAP_STUB_ADDRESS").unwrap_or_else(|_| "127.0.0.1:8090".to_string())
+}
+const DATABASE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/data/tasks.duckdb");
+
+type Shared = Arc<Mutex<Store>>;
 
 async fn session() -> Json<Value> {
+    let base = format!("http://{}", address());
     Json(json!({
         "capabilities": {
             "urn:ietf:params:jmap:core": {},
@@ -31,80 +45,202 @@ async fn session() -> Json<Value> {
         },
         "primaryAccounts": { "urn:ietf:params:jmap:tasks": ACCOUNT_ID },
         "username": "stub",
-        "apiUrl": format!("http://{ADDRESS}/jmap"),
-        "downloadUrl": format!("http://{ADDRESS}/download/{{accountId}}/{{blobId}}/{{name}}"),
-        "uploadUrl": format!("http://{ADDRESS}/upload/{{accountId}}"),
-        "eventSourceUrl": format!("http://{ADDRESS}/events"),
+        "apiUrl": format!("{base}/jmap"),
+        "downloadUrl": format!("{base}/download/{{accountId}}/{{blobId}}/{{name}}"),
+        "uploadUrl": format!("{base}/upload/{{accountId}}"),
+        "eventSourceUrl": format!("{base}/events"),
         "state": "s1"
     }))
 }
 
-fn stub_tasks() -> Value {
-    json!([
-        {
-            "id": "t1",
-            "title": "Water the plants",
-            "description": "the ferns too",
-            "progress": "in-process",
-            "percentComplete": 40,
-            "due": "2026-12-24T09:00:00"
-        },
-        {
-            "id": "t2",
-            "title": "Renew passport",
-            "progress": "needs-action"
-        },
-        {
-            "id": "t3",
-            "title": "File the tax return",
-            "description": "receipts in the blue folder",
-            "progress": "completed",
-            "percentComplete": 100
-        }
-    ])
+/// A method-level error object, such as `unknownMethod`.
+fn method_error(kind: &str, description: impl Into<String>) -> Value {
+    json!({ "type": kind, "description": description.into() })
 }
 
-/// Answer each method call in the request, in order.
-async fn api(Json(request): Json<Value>) -> Json<Value> {
+/// A database failure, reported to the client as `serverFail`.
+fn fail(error: duckdb::Error) -> Value {
+    method_error("serverFail", error.to_string())
+}
+
+fn check_account(args: &Value) -> Result<(), Value> {
+    match args.get("accountId").and_then(Value::as_str) {
+        Some(ACCOUNT_ID) => Ok(()),
+        _ => Err(method_error("accountNotFound", "unknown accountId")),
+    }
+}
+
+fn state_string(store: &Store) -> Result<String, Value> {
+    Ok(format!("n{}", store.state().map_err(fail)?))
+}
+
+fn task_get(store: &Store, args: &Value) -> Result<Value, Value> {
+    check_account(args)?;
+    let wanted: Option<Vec<String>> = match args.get("ids") {
+        None | Some(Value::Null) => None,
+        Some(Value::Array(ids)) => Some(ids.iter().filter_map(|id| id.as_str().map(str::to_string)).collect()),
+        Some(_) => return Err(method_error("invalidArguments", "ids must be a list or null")),
+    };
+
+    let all = store.list().map_err(fail)?;
+    let (list, not_found): (Vec<Task>, Vec<String>) = match &wanted {
+        None => (all, Vec::new()),
+        Some(ids) => {
+            let found: Vec<Task> = all.into_iter().filter(|task| ids.contains(&task.id)).collect();
+            let missing: Vec<String> = ids
+                .iter()
+                .filter(|id| !found.iter().any(|task| &task.id == *id))
+                .cloned()
+                .collect();
+            (found, missing)
+        }
+    };
+
+    Ok(json!({
+        "accountId": ACCOUNT_ID,
+        "state": state_string(store)?,
+        "list": list.iter().map(tasks::to_json).collect::<Vec<_>>(),
+        "notFound": not_found
+    }))
+}
+
+/// Create one task from a `create` entry. A title is required.
+fn create_one(store: &mut Store, object: &Value) -> Result<Task, Value> {
+    let patch = object
+        .as_object()
+        .ok_or_else(|| tasks::invalid_properties(Vec::new()))?;
+    if !patch.contains_key("title") {
+        return Err(tasks::invalid_properties(vec!["title".to_string()]));
+    }
+    let mut draft = tasks::blank();
+    tasks::apply_patch(&mut draft, patch).map_err(tasks::invalid_properties)?;
+    store.create(&draft).map_err(fail)
+}
+
+/// Change one task from an `update` entry.
+fn update_one(store: &mut Store, id: &str, patch: &Value) -> Result<(), Value> {
+    let patch = patch
+        .as_object()
+        .ok_or_else(|| tasks::invalid_properties(Vec::new()))?;
+    let mut task = store
+        .get(id)
+        .map_err(fail)?
+        .ok_or_else(|| method_error("notFound", "no such task"))?;
+    tasks::apply_patch(&mut task, patch).map_err(tasks::invalid_properties)?;
+    store.replace(&task).map_err(fail)?;
+    Ok(())
+}
+
+fn task_set(store: &mut Store, args: &Value) -> Result<Value, Value> {
+    check_account(args)?;
+    let old_state = state_string(store)?;
+    if let Some(expected) = args.get("ifInState").and_then(Value::as_str) {
+        if expected != old_state {
+            return Err(method_error("stateMismatch", "the tasks changed since that state"));
+        }
+    }
+
+    let mut created = Map::new();
+    let mut not_created = Map::new();
+    let mut updated = Map::new();
+    let mut not_updated = Map::new();
+    let mut destroyed: Vec<Value> = Vec::new();
+    let mut not_destroyed = Map::new();
+
+    if let Some(creates) = args.get("create").and_then(Value::as_object) {
+        for (client_id, object) in creates {
+            match create_one(store, object) {
+                Ok(task) => {
+                    created.insert(client_id.clone(), json!({ "id": task.id }));
+                }
+                Err(error) => {
+                    not_created.insert(client_id.clone(), error);
+                }
+            }
+        }
+    }
+
+    if let Some(changes) = args.get("update").and_then(Value::as_object) {
+        for (id, patch) in changes {
+            match update_one(store, id, patch) {
+                Ok(()) => {
+                    updated.insert(id.clone(), Value::Null);
+                }
+                Err(error) => {
+                    not_updated.insert(id.clone(), error);
+                }
+            }
+        }
+    }
+
+    if let Some(ids) = args.get("destroy").and_then(Value::as_array) {
+        for id in ids.iter().filter_map(Value::as_str) {
+            if store.delete(id).map_err(fail)? {
+                destroyed.push(json!(id));
+            } else {
+                not_destroyed.insert(id.to_string(), method_error("notFound", "no such task"));
+            }
+        }
+    }
+
+    Ok(json!({
+        "accountId": ACCOUNT_ID,
+        "oldState": old_state,
+        "newState": state_string(store)?,
+        "created": created,
+        "notCreated": not_created,
+        "updated": updated,
+        "notUpdated": not_updated,
+        "destroyed": destroyed,
+        "notDestroyed": not_destroyed
+    }))
+}
+
+/// Run one method call and build its response triple: name, result, call id.
+fn dispatch(store: &mut Store, call: &Value) -> Value {
+    let name = call.get(0).and_then(Value::as_str).unwrap_or("");
+    let args = call.get(1).cloned().unwrap_or(Value::Null);
+    let call_id = call.get(2).cloned().unwrap_or(Value::Null);
+    let outcome = match name {
+        "Task/get" => task_get(store, &args),
+        "Task/set" => task_set(store, &args),
+        other => Err(method_error("unknownMethod", format!("the stub does not implement {other}"))),
+    };
+    match outcome {
+        Ok(body) => json!([name, body, call_id]),
+        Err(error) => json!(["error", error, call_id]),
+    }
+}
+
+async fn api(State(shared): State<Shared>, Json(request): Json<Value>) -> Json<Value> {
     let calls = request
         .get("methodCalls")
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
-
-    let responses: Vec<Value> = calls
-        .iter()
-        .map(|call| {
-            let name = call.get(0).and_then(Value::as_str).unwrap_or("");
-            let call_id = call.get(2).cloned().unwrap_or(Value::Null);
-            match name {
-                "Task/get" => json!(["Task/get", {
-                    "accountId": ACCOUNT_ID,
-                    "state": "n1",
-                    "list": stub_tasks(),
-                    "notFound": []
-                }, call_id]),
-                other => json!(["error", {
-                    "type": "unknownMethod",
-                    "description": format!("the stub does not implement {other}")
-                }, call_id]),
-            }
-        })
-        .collect();
-
+    let mut store = shared.lock().expect("the store lock was poisoned");
+    let responses: Vec<Value> = calls.iter().map(|call| dispatch(&mut store, call)).collect();
     Json(json!({ "methodResponses": responses, "sessionState": "s1" }))
 }
 
 #[tokio::main]
 async fn main() {
+    let path = std::path::Path::new(DATABASE);
+    std::fs::create_dir_all(path.parent().expect("the database has a folder"))
+        .expect("could not create the data folder");
+    let store = Store::open(path).expect("could not open the DuckDB database");
+    let shared: Shared = Arc::new(Mutex::new(store));
+
     let app = Router::new()
         .route("/.well-known/jmap", get(session))
         .route("/jmap", post(api))
-        .layer(CorsLayer::permissive());
+        .layer(CorsLayer::permissive())
+        .with_state(shared);
 
-    let listener = tokio::net::TcpListener::bind(ADDRESS)
+    let address = address();
+    let listener = tokio::net::TcpListener::bind(&address)
         .await
-        .expect("could not bind 127.0.0.1:8090");
-    println!("jmap stub listening on http://{ADDRESS}");
+        .unwrap_or_else(|error| panic!("could not bind {address}: {error}"));
+    println!("jmap stub listening on http://{address}, tasks in {DATABASE}");
     axum::serve(listener, app).await.expect("server stopped");
 }

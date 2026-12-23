@@ -43,6 +43,7 @@ import Ports
 import Selection exposing (moveCursor, visible)
 import Store
 import Task
+import Time
 import Vim
 import View
 
@@ -78,11 +79,24 @@ update msg model =
         next =
             track msg model stepped
     in
-    if next.items == model.items then
-        ( next, cmd )
+    if needsSave msg model next then
+        ( next, Cmd.batch [ cmd, Ports.saveItems (Store.encodeSave next.fileName next.items) ] )
 
     else
-        ( next, Cmd.batch [ cmd, Ports.saveItems (Store.encodeItems next.items) ] )
+        ( next, cmd )
+
+
+{-| A change to the outline, or to the file name, is saved. A saved copy that
+was just read is not: it is already saved.
+-}
+needsSave : Msg -> Model -> Model -> Bool
+needsSave msg before after =
+    case msg of
+        ItemsLoaded _ ->
+            False
+
+        _ ->
+            after.items /= before.items || after.fileName /= before.fileName
 
 
 {-| Keep the undo history: a change to the outline is recorded, an undo or redo
@@ -127,7 +141,7 @@ step : Msg -> Model -> ( Model, Cmd Msg )
 step msg model =
     case msg of
         ItemsLoaded value ->
-            ( Load.fromStore value model, Cmd.none )
+            loadedSaved value model
 
         KeyPressed key ->
             handleKey key model
@@ -139,15 +153,31 @@ step msg model =
             ( Editor.addBelow model, Cmd.none )
 
         FileChosen file ->
-            ( { model | status = "Reading " ++ File.name file ++ "..." }
-            , Task.perform FileRead (File.toString file)
+            let
+                name =
+                    File.name file
+
+                opening =
+                    { file = file, name = name, modified = Time.posixToMillis (File.lastModified file) }
+            in
+            ( { model | pendingOpen = Just opening, status = "Checking the saved copy of " ++ name ++ "..." }
+            , Ports.loadStored name
             )
 
         FileRead contents ->
             ( model, Ports.parseOrg contents )
 
         OrgParsed value ->
-            ( Load.fromOrg value model, Cmd.none )
+            let
+                loaded =
+                    Load.fromOrg value model
+            in
+            ( { loaded
+                | fileName = openedName model
+                , pendingOpen = Nothing
+              }
+            , Cmd.none
+            )
 
         DebugLoaded value ->
             case Decode.decodeValue Store.debugDecoder value of
@@ -282,8 +312,8 @@ commandKey key line model =
             in
             case Commands.parse line of
                 Commands.Save ->
-                    ( { left | status = "Saved mental-log.org" }
-                    , Ports.download { name = "mental-log.org", content = Org.toOrg model.items }
+                    ( { left | status = "Saved " ++ model.fileName }
+                    , Ports.download { name = model.fileName, content = Org.toOrg model.items }
                     )
 
                 Commands.ShowDebug ->
@@ -322,3 +352,47 @@ keyDecoder =
         )
         (Decode.field "ctrlKey" Decode.bool)
         (Decode.field "key" Decode.string)
+
+
+{-| The saved outline that the database sent. If it is for the file being
+opened, the newer of it and the file is used. Otherwise it is the outline of
+the default file, sent when the page started.
+-}
+loadedSaved : Decode.Value -> Model -> ( Model, Cmd Msg )
+loadedSaved value model =
+    case ( model.pendingOpen, Decode.decodeValue Store.storedDecoder value ) of
+        ( Just opening, Ok stored ) ->
+            if stored.file /= opening.name then
+                ( Load.fromStore value model, Cmd.none )
+
+            else if Load.savedIsNewer stored opening.modified then
+                let
+                    restored =
+                        Load.useSaved stored { model | pendingOpen = Nothing }
+                in
+                ( { restored | status = "Opened the saved copy of " ++ opening.name ++ ", newer than the file" }
+                , Cmd.none
+                )
+
+            else
+                ( model, Task.perform FileRead (File.toString opening.file) )
+
+        ( Just opening, Err _ ) ->
+            ( { model | status = "Could not read the saved copy, opening the file" }
+            , Task.perform FileRead (File.toString opening.file)
+            )
+
+        ( Nothing, _ ) ->
+            ( Load.fromStore value model, Cmd.none )
+
+
+{-| The name of the file being opened, or the current name when none is.
+-}
+openedName : Model -> String
+openedName model =
+    case model.pendingOpen of
+        Just opening ->
+            opening.name
+
+        Nothing ->
+            model.fileName

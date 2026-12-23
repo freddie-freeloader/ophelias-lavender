@@ -1,13 +1,14 @@
 // The outline's persistent store: DuckDB-WASM, kept in the browser's OPFS.
 //
-// The whole outline lives in one table, `items`, in list order (`pos`).
-// Each save replaces the table in one transaction, which is simple and fine
-// for a personal list. Saves run one after another, so they never interleave.
+// Two tables, both keyed by file name:
+//   outlines: the tasks of each file, in list order (`pos`).
+//   files:    one row per file name, with the time it was last saved, in
+//             milliseconds since the epoch. It is kept even when the outline is
+//             empty, so the time is never lost.
 //
-// Schema: id, title, description, keyword, level, pos. The keyword is the org TODO
-// word: TODO, DOING or DONE. Older databases had the title in a column called
-// `text` and a boolean `done` column; `openStore` renames, adds and converts
-// them to the current schema.
+// Saving a file replaces its rows in one transaction. Saves run one after
+// another, so they never interleave. Earlier versions kept one outline in an
+// `items` table; it is no longer read or written, and is left as it was.
 
 import * as duckdb from "@duckdb/duckdb-wasm";
 
@@ -20,9 +21,17 @@ export interface StoredItem {
   readonly level: number;
 }
 
-/** One row of the `items` table, as stored, with its position. */
+/** One row of the `outlines` table, as stored, with its position and file. */
 export interface TableRow extends StoredItem {
+  readonly file: string;
   readonly pos: number;
+}
+
+/** A file's saved outline. `savedAt` is null when the file has never been saved. */
+export interface StoredOutline {
+  readonly file: string;
+  readonly savedAt: number | null;
+  readonly items: StoredItem[];
 }
 
 /** The store's state, for the debug panel. `debugInfo` never throws. */
@@ -55,7 +64,7 @@ const stats: {
 } = { bundle: null, duckdbVersion: null, saves: 0, lastSaveAt: null, lastError: null };
 
 /**
- * Open the database, bring its table up to date, and keep it open.
+ * Open the database, create its tables if needed, and keep it open.
  *
  * `bundleDir` is the URL of the folder holding duckdb-mvp.wasm, duckdb-eh.wasm
  * and the two worker scripts. Calling it again does nothing.
@@ -94,51 +103,51 @@ export async function openStore(bundleDir: string): Promise<void> {
 
   const conn = await db.connect();
   await conn.query(
-    `CREATE TABLE IF NOT EXISTS items (
+    `CREATE TABLE IF NOT EXISTS outlines (
+       file VARCHAR NOT NULL,
+       pos INTEGER NOT NULL,
        id INTEGER NOT NULL,
        title VARCHAR NOT NULL,
        description VARCHAR,
        keyword VARCHAR NOT NULL,
-       level INTEGER NOT NULL,
-       pos INTEGER NOT NULL
+       level INTEGER NOT NULL
      )`,
   );
-  await migrate(conn);
+  await conn.query(
+    `CREATE TABLE IF NOT EXISTS files (
+       name VARCHAR PRIMARY KEY,
+       saved_at DOUBLE NOT NULL
+     )`,
+  );
   connection = conn;
 }
 
-/** Bring a table written by an older version up to the current schema. */
-async function migrate(conn: duckdb.AsyncDuckDBConnection): Promise<void> {
-  const names = new Set(
-    columnNames(await conn.query("SELECT column_name FROM information_schema.columns WHERE table_name = 'items'")),
-  );
-  if (names.has("text") && !names.has("title")) {
-    await conn.query("ALTER TABLE items RENAME COLUMN text TO title");
-  }
-  if (!names.has("description")) {
-    await conn.query("ALTER TABLE items ADD COLUMN description VARCHAR");
-  }
-  if (!names.has("keyword")) {
-    // Before keywords, a task was either done or not. Keep that as TODO or DONE.
-    await conn.query("ALTER TABLE items ADD COLUMN keyword VARCHAR");
-    if (names.has("done")) {
-      await conn.query("UPDATE items SET keyword = CASE WHEN done THEN 'DONE' ELSE 'TODO' END");
-      await conn.query("ALTER TABLE items DROP COLUMN done");
-    } else {
-      await conn.query("UPDATE items SET keyword = 'TODO'");
-    }
-  }
-}
-
-function columnNames(table: { toArray(): Record<string, unknown>[] }): string[] {
-  return table.toArray().map((row) => String(row.column_name));
-}
-
-/** Read the outline back, in its saved order. Call after `openStore`. */
-export async function loadItems(): Promise<StoredItem[]> {
+/** The saved outline of a file, in its saved order. Call after `openStore`. */
+export async function loadItems(file: string): Promise<StoredOutline> {
   const conn = requireConnection();
-  const table = await conn.query("SELECT id, title, description, keyword, level FROM items ORDER BY pos");
-  return table.toArray().map(toStoredItem);
+
+  const saved = await conn.prepare("SELECT saved_at FROM files WHERE name = ?");
+  let savedAt: number | null = null;
+  try {
+    const rows = (await saved.query(file)).toArray();
+    if (rows.length > 0) {
+      savedAt = Number(rows[0]?.saved_at);
+    }
+  } finally {
+    await saved.close();
+  }
+
+  const outline = await conn.prepare(
+    "SELECT id, title, description, keyword, level FROM outlines WHERE file = ? ORDER BY pos",
+  );
+  let items: StoredItem[];
+  try {
+    items = (await outline.query(file)).toArray().map(toStoredItem);
+  } finally {
+    await outline.close();
+  }
+
+  return { file, savedAt, items };
 }
 
 function toStoredItem(row: Record<string, unknown>): StoredItem {
@@ -152,31 +161,51 @@ function toStoredItem(row: Record<string, unknown>): StoredItem {
 }
 
 /**
- * Replace the stored outline with `items`. Resolves once it is written.
- * A failed save does not block later saves.
+ * Replace the saved outline of `file` with `items`, and stamp it with the
+ * current time. Resolves once it is written. A failed save does not block later saves.
  */
-export function saveItems(items: readonly StoredItem[]): Promise<void> {
-  writes = writes.catch(() => undefined).then(() => write(items));
+export function saveItems(file: string, items: readonly StoredItem[]): Promise<void> {
+  writes = writes.catch(() => undefined).then(() => write(file, items));
   return writes;
 }
 
-async function write(items: readonly StoredItem[]): Promise<void> {
+async function write(file: string, items: readonly StoredItem[]): Promise<void> {
   const conn = requireConnection();
   await conn.query("BEGIN TRANSACTION");
   try {
-    await conn.query("DELETE FROM items");
+    const removeRows = await conn.prepare("DELETE FROM outlines WHERE file = ?");
+    try {
+      await removeRows.query(file);
+    } finally {
+      await removeRows.close();
+    }
+
     if (items.length > 0) {
       const insert = await conn.prepare(
-        "INSERT INTO items (id, title, description, keyword, level, pos) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO outlines (file, pos, id, title, description, keyword, level) VALUES (?, ?, ?, ?, ?, ?, ?)",
       );
       try {
         for (const [pos, item] of items.entries()) {
-          await insert.query(item.id, item.title, item.description, item.keyword, item.level, pos);
+          await insert.query(file, pos, item.id, item.title, item.description, item.keyword, item.level);
         }
       } finally {
         await insert.close();
       }
     }
+
+    const removeTime = await conn.prepare("DELETE FROM files WHERE name = ?");
+    try {
+      await removeTime.query(file);
+    } finally {
+      await removeTime.close();
+    }
+    const addTime = await conn.prepare("INSERT INTO files (name, saved_at) VALUES (?, ?)");
+    try {
+      await addTime.query(file, Date.now());
+    } finally {
+      await addTime.close();
+    }
+
     await conn.query("COMMIT");
     // Flush the write-ahead log into the database file now, so the save survives
     // the page being closed or reloaded right after it.
@@ -207,19 +236,21 @@ export async function debugInfo(): Promise<DebugInfo> {
     return { ...base, opened: false, rows: null, columns: [], table: [] };
   }
   try {
-    const count = await connection.query("SELECT count(*) AS n FROM items");
+    const count = await connection.query("SELECT count(*) AS n FROM outlines");
     const columns = await connection.query(
-      "SELECT column_name AS name FROM information_schema.columns WHERE table_name = 'items' ORDER BY ordinal_position",
+      "SELECT column_name AS name FROM information_schema.columns WHERE table_name = 'outlines' ORDER BY ordinal_position",
     );
     const table = await connection.query(
-      "SELECT pos, id, title, description, keyword, level FROM items ORDER BY pos",
+      "SELECT file, pos, id, title, description, keyword, level FROM outlines ORDER BY file, pos",
     );
     return {
       ...base,
       opened: true,
       rows: Number(count.toArray()[0]?.n ?? 0),
       columns: columns.toArray().map((row) => String(row.name)),
-      table: table.toArray().map((row) => ({ ...toStoredItem(row), pos: Number(row.pos) })),
+      table: table
+        .toArray()
+        .map((row) => ({ ...toStoredItem(row), file: String(row.file), pos: Number(row.pos) })),
     };
   } catch (error) {
     return { ...base, opened: true, rows: null, columns: [], table: [], lastError: messageOf(error) };

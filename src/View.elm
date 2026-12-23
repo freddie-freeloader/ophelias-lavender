@@ -56,6 +56,7 @@ toolbar model =
                 ]
                 []
             ]
+        , span [ Attr.class "file-name" ] [ text model.fileName ]
         , filterChoices model
         ]
 

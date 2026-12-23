@@ -236,3 +236,9 @@
 .vim-placeholder {
   color: var(--color-ink-soft);
 }
+
+/* The file this outline belongs to: its name, which is also the save key. */
+.file-name {
+  font-family: ui-monospace, Menlo, monospace;
+  color: var(--color-ink-soft);
+}

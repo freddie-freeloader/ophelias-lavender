@@ -19,9 +19,16 @@
     await openStore("./glue/node_modules/@duckdb/duckdb-wasm/dist/");
     const app = Elm.Main.init();
 
-    // Elm sends the whole outline after each change; the store replaces its rows.
-    app.ports.saveItems.subscribe((items) => {
-      saveItems(items).catch((error) => console.error("could not save outline", error));
+    // Elm sends the whole outline of a file after each change; the store replaces that file's rows.
+    app.ports.saveItems.subscribe(({ file, items }) => {
+      saveItems(file, items).catch((error) => console.error("could not save outline", error));
+    });
+
+    // Elm asks for the saved outline of a file it is about to open.
+    app.ports.loadStored.subscribe((file) => {
+      loadItems(file)
+        .then((outline) => app.ports.itemsLoaded.send(outline))
+        .catch((error) => console.error("could not read the saved outline", error));
     });
 
     // The :debug panel asks for the store's state; answer with a fresh read each time.
@@ -29,8 +36,8 @@
       debugInfo().then((info) => app.ports.debugLoaded.send(info));
     });
 
-    // Restore what was saved before the page started.
-    app.ports.itemsLoaded.send(await loadItems());
+    // Restore the default file's outline, as it was saved before the page started.
+    app.ports.itemsLoaded.send(await loadItems("mental-log.org"));
 
     // Elm asks for a parse; the glue answers with the headlines as JSON.
     app.ports.parseOrg.subscribe((text) => {

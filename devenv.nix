@@ -19,9 +19,10 @@
     enable = true;
   };
 
-  # `devenv up` starts both processes:
+  # `devenv up` starts three processes:
   #   elm: rebuilds dist/elm.js whenever the app or the flowers sources change
   #   web: serves the project on http://127.0.0.1:8000
+  #   jmap-stub: the fixed-data JMAP server on http://127.0.0.1:8090
   # The page reloads itself when dist/elm.js is rebuilt.
   processes = {
     elm.exec = ''
@@ -32,6 +33,12 @@
     '';
 
     web.exec = "exec miniserve --interfaces 127.0.0.1 --port 8000 .";
+
+    # The JMAP stub (jmap-stub/): fixed data for trying the :jmap command, on port 8090.
+    jmap-stub.exec = ''
+      cd jmap-stub
+      exec cargo run --quiet
+    '';
   };
 
   scripts.build.exec = ''

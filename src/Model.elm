@@ -1,6 +1,7 @@
 module Model exposing
     ( DebugPanel(..)
     , Filter(..)
+    , Opening
     , Snapshot
     , Step(..)
     , Mode(..)
@@ -12,7 +13,7 @@ module Model exposing
 
 {-| The app's state and the messages that change it.
 
-@docs Filter, Mode, Part, DebugPanel, Step, Snapshot, Model, Msg, initialModel
+@docs Filter, Mode, Part, DebugPanel, Step, Snapshot, Opening, Model, Msg, initialModel
 
 -}
 
@@ -50,6 +51,16 @@ type Mode
 type Part
     = TitlePart
     | DescriptionPart
+
+
+{-| An org file the user chose, while its saved copy is being checked: its name,
+and when it was last changed (milliseconds since the epoch).
+-}
+type alias Opening =
+    { file : File
+    , name : String
+    , modified : Int
+    }
 
 
 {-| The outline and cursor as they were before a change, for undo and redo.
@@ -93,6 +104,8 @@ type alias Model =
     , tabStep : Step
     , undo : List Snapshot
     , redo : List Snapshot
+    , fileName : String
+    , pendingOpen : Maybe Opening
     }
 
 
@@ -129,4 +142,6 @@ initialModel =
     , tabStep = Increment
     , undo = []
     , redo = []
+    , fileName = "mental-log.org"
+    , pendingOpen = Nothing
     }

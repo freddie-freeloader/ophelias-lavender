@@ -1,10 +1,10 @@
-module Load exposing (fromJmap, fromOrg, fromStore)
+module Load exposing (fromJmap, fromOrg, fromStore, savedIsNewer, useSaved)
 
 {-| Putting the outline back from the two sources the app reads: the saved
 database on page start, and an org file the user opened. Tasks from a JMAP
 server are added to the end of the outline.
 
-@docs fromStore, fromOrg, fromJmap
+@docs fromStore, useSaved, savedIsNewer, fromOrg, fromJmap
 
 -}
 
@@ -17,26 +17,47 @@ import Selection
 import Store
 
 
-{-| Replace the outline with the saved items. An empty store keeps the current outline.
+{-| The saved outline of the default file, when the page starts. An empty copy keeps the current outline.
 -}
 fromStore : Decode.Value -> Model -> Model
 fromStore value model =
-    case Decode.decodeValue Store.itemsDecoder value of
-        Ok items ->
-            if List.isEmpty items then
-                model
+    case Decode.decodeValue Store.storedDecoder value of
+        Ok stored ->
+            if List.isEmpty stored.items then
+                { model | fileName = stored.file }
 
             else
-                Selection.moveCursor 0
-                    { model
-                        | items = items
-                        , nextId = Store.nextIdAfter items
-                        , cursor = 0
-                        , status = "Restored " ++ String.fromInt (List.length items) ++ " item(s)"
-                    }
+                useSaved stored model
 
         Err _ ->
             { model | status = "Could not read the saved outline" }
+
+
+{-| Take the outline and file name from a saved copy.
+-}
+useSaved : Store.Stored -> Model -> Model
+useSaved stored model =
+    Selection.moveCursor 0
+        { model
+            | items = stored.items
+            , nextId = Store.nextIdAfter stored.items
+            , cursor = 0
+            , fileName = stored.file
+            , status = "Restored " ++ String.fromInt (List.length stored.items) ++ " item(s) from " ++ stored.file
+        }
+
+
+{-| Whether the saved copy of a file was saved after the file was last changed.
+The times are milliseconds since the epoch. A file that was never saved is not newer.
+-}
+savedIsNewer : Store.Stored -> Int -> Bool
+savedIsNewer stored modified =
+    case stored.savedAt of
+        Just saved ->
+            saved > modified
+
+        Nothing ->
+            False
 
 
 {-| Replace the outline with the headlines the glue read from an org file.
