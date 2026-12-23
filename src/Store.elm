@@ -32,6 +32,10 @@ encodeItem item =
         , ( "description", Encode.string item.description )
         , ( "keyword", Encode.string (keywordName item.keyword) )
         , ( "level", Encode.int item.level )
+        , ( "tags", Encode.string item.tags )
+        , ( "keep", Encode.string item.keep )
+        , ( "word", Encode.string item.word )
+        , ( "orgId", Encode.string item.orgId )
         ]
 
 
@@ -44,12 +48,23 @@ itemsDecoder =
 
 itemDecoder : Decoder Item
 itemDecoder =
-    Decode.map5 Item
-        (Decode.field "id" Decode.int)
-        (Decode.field "title" Decode.string)
-        (Decode.field "description" Decode.string)
-        (Decode.field "keyword" keywordDecoder)
-        (Decode.field "level" Decode.int)
+    Decode.succeed Item
+        |> andMap (Decode.field "id" Decode.int)
+        |> andMap (Decode.field "title" Decode.string)
+        |> andMap (Decode.field "description" Decode.string)
+        |> andMap (Decode.field "keyword" keywordDecoder)
+        |> andMap (Decode.field "level" Decode.int)
+        |> andMap (optionalString "tags")
+        |> andMap (optionalString "keep")
+        |> andMap (optionalString "word")
+        |> andMap (optionalString "orgId")
+
+
+{-| A text field that a row saved before it existed does not have: it reads as empty.
+-}
+optionalString : String -> Decoder String
+optionalString name =
+    Decode.oneOf [ Decode.field name Decode.string, Decode.succeed "" ]
 
 
 keywordDecoder : Decoder Keyword
@@ -59,10 +74,11 @@ keywordDecoder =
 
 {-| What a save sends: the file name, its items, and the link of each item to the server.
 -}
-encodeSave : String -> List Item -> Dict Int Link -> Encode.Value
-encodeSave file items links =
+encodeSave : String -> String -> List Item -> Dict Int Link -> Encode.Value
+encodeSave file preamble items links =
     Encode.object
         [ ( "file", Encode.string file )
+        , ( "preamble", Encode.string preamble )
         , ( "items", encodeItems items )
         , ( "links", Encode.list encodeLink (Dict.toList links) )
         ]
@@ -105,6 +121,7 @@ type alias Stored =
     , savedAt : Maybe Int
     , items : List Item
     , links : Dict Int Link
+    , preamble : String
     }
 
 
@@ -112,11 +129,12 @@ type alias Stored =
 -}
 storedDecoder : Decoder Stored
 storedDecoder =
-    Decode.map4 Stored
+    Decode.map5 Stored
         (Decode.field "file" Decode.string)
         (Decode.field "savedAt" (Decode.nullable Decode.int))
         (Decode.field "items" itemsDecoder)
         linksDecoder
+        (optionalString "preamble")
 
 
 {-| The id to use for the next new item, so that it does not clash with the loaded ones.

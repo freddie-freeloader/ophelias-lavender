@@ -3,8 +3,9 @@
 // Two tables, both keyed by file name:
 //   outlines: the tasks of each file, in list order (`pos`).
 //   files:    one row per file name, with the time it was last saved, in
-//             milliseconds since the epoch. It is kept even when the outline is
-//             empty, so the time is never lost.
+//             milliseconds since the epoch, and the file's text before its first
+//             headline (`preamble`). It is kept even when the outline is empty,
+//             so the time is never lost.
 //
 // Saving a file replaces its rows in one transaction. Saves run one after
 // another, so they never interleave. Earlier versions kept one outline in an
@@ -19,6 +20,14 @@ export interface StoredItem {
   readonly description: string;
   readonly keyword: string;
   readonly level: number;
+  /** Tags of the headline, without the colons (`work:home`), or "". */
+  readonly tags: string;
+  /** Raw lines under the headline that are not description (planning, drawers), each ending in a newline. */
+  readonly keep: string;
+  /** The keyword as written when it is not TODO, DOING or DONE, or "". */
+  readonly word: string;
+  /** The thought's lasting org id (`:ID:`), unique across files, or "" until one is given. */
+  readonly orgId: string;
 }
 
 /** One row of the `outlines` table, as stored, with its position and file. */
@@ -41,6 +50,7 @@ export interface StoredOutline {
   readonly savedAt: number | null;
   readonly items: StoredItem[];
   readonly links: StoredLink[];
+  readonly preamble: string;
 }
 
 /** The store's state, for the debug panel. `debugInfo` never throws. */
@@ -122,6 +132,10 @@ export async function openStore(bundleDir: string): Promise<void> {
        level INTEGER NOT NULL
      )`,
   );
+  await conn.query("ALTER TABLE outlines ADD COLUMN IF NOT EXISTS tags VARCHAR DEFAULT ''");
+  await conn.query("ALTER TABLE outlines ADD COLUMN IF NOT EXISTS keep VARCHAR DEFAULT ''");
+  await conn.query("ALTER TABLE outlines ADD COLUMN IF NOT EXISTS word VARCHAR DEFAULT ''");
+  await conn.query("ALTER TABLE outlines ADD COLUMN IF NOT EXISTS org_id VARCHAR DEFAULT ''");
   await conn.query(
     `CREATE TABLE IF NOT EXISTS links (
        file VARCHAR NOT NULL,
@@ -137,6 +151,7 @@ export async function openStore(bundleDir: string): Promise<void> {
        saved_at DOUBLE NOT NULL
      )`,
   );
+  await conn.query("ALTER TABLE files ADD COLUMN IF NOT EXISTS preamble VARCHAR DEFAULT ''");
   connection = conn;
 }
 
@@ -144,19 +159,21 @@ export async function openStore(bundleDir: string): Promise<void> {
 export async function loadItems(file: string): Promise<StoredOutline> {
   const conn = requireConnection();
 
-  const saved = await conn.prepare("SELECT saved_at FROM files WHERE name = ?");
+  const saved = await conn.prepare("SELECT saved_at, preamble FROM files WHERE name = ?");
   let savedAt: number | null = null;
+  let preamble = "";
   try {
     const rows = (await saved.query(file)).toArray();
     if (rows.length > 0) {
       savedAt = Number(rows[0]?.saved_at);
+      preamble = String(rows[0]?.preamble ?? "");
     }
   } finally {
     await saved.close();
   }
 
   const outline = await conn.prepare(
-    "SELECT id, title, description, keyword, level FROM outlines WHERE file = ? ORDER BY pos",
+    "SELECT id, title, description, keyword, level, tags, keep, word, org_id FROM outlines WHERE file = ? ORDER BY pos",
   );
   let items: StoredItem[];
   try {
@@ -175,7 +192,7 @@ export async function loadItems(file: string): Promise<StoredOutline> {
     await linkRows.close();
   }
 
-  return { file, savedAt, items, links };
+  return { file, savedAt, items, links, preamble };
 }
 
 function toStoredLink(row: Record<string, unknown>): StoredLink {
@@ -194,6 +211,10 @@ function toStoredItem(row: Record<string, unknown>): StoredItem {
     description: row.description === null || row.description === undefined ? "" : String(row.description),
     keyword: String(row.keyword ?? "TODO"),
     level: Number(row.level),
+    tags: row.tags === null || row.tags === undefined ? "" : String(row.tags),
+    keep: row.keep === null || row.keep === undefined ? "" : String(row.keep),
+    word: row.word === null || row.word === undefined ? "" : String(row.word),
+    orgId: row.org_id === null || row.org_id === undefined ? "" : String(row.org_id),
   };
 }
 
@@ -203,15 +224,17 @@ function toStoredItem(row: Record<string, unknown>): StoredItem {
  */
 export function saveItems(
   file: string,
+  preamble: string,
   items: readonly StoredItem[],
   links: readonly StoredLink[],
 ): Promise<void> {
-  writes = writes.catch(() => undefined).then(() => write(file, items, links));
+  writes = writes.catch(() => undefined).then(() => write(file, preamble, items, links));
   return writes;
 }
 
 async function write(
   file: string,
+  preamble: string,
   items: readonly StoredItem[],
   links: readonly StoredLink[],
 ): Promise<void> {
@@ -227,11 +250,23 @@ async function write(
 
     if (items.length > 0) {
       const insert = await conn.prepare(
-        "INSERT INTO outlines (file, pos, id, title, description, keyword, level) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO outlines (file, pos, id, title, description, keyword, level, tags, keep, word, org_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       );
       try {
         for (const [pos, item] of items.entries()) {
-          await insert.query(file, pos, item.id, item.title, item.description, item.keyword, item.level);
+          await insert.query(
+            file,
+            pos,
+            item.id,
+            item.title,
+            item.description,
+            item.keyword,
+            item.level,
+            item.tags,
+            item.keep,
+            item.word,
+            item.orgId,
+          );
         }
       } finally {
         await insert.close();
@@ -263,9 +298,9 @@ async function write(
     } finally {
       await removeTime.close();
     }
-    const addTime = await conn.prepare("INSERT INTO files (name, saved_at) VALUES (?, ?)");
+    const addTime = await conn.prepare("INSERT INTO files (name, saved_at, preamble) VALUES (?, ?, ?)");
     try {
-      await addTime.query(file, Date.now());
+      await addTime.query(file, Date.now(), preamble);
     } finally {
       await addTime.close();
     }
@@ -305,7 +340,7 @@ export async function debugInfo(): Promise<DebugInfo> {
       "SELECT column_name AS name FROM information_schema.columns WHERE table_name = 'outlines' ORDER BY ordinal_position",
     );
     const table = await connection.query(
-      "SELECT file, pos, id, title, description, keyword, level FROM outlines ORDER BY file, pos",
+      "SELECT file, pos, id, title, description, keyword, level, tags, keep, word, org_id FROM outlines ORDER BY file, pos",
     );
     return {
       ...base,

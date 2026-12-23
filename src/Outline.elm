@@ -15,6 +15,7 @@ module Outline exposing
     , rebase
     , subtreeEnd
     , visibleBy
+    , giveIds
     )
 
 {-| An org-mode style outline, stored as a flat list.
@@ -24,7 +25,7 @@ items right after it whose level is deeper. Items are kept in that
 depth-first order, so the list reads like an org file.
 
 @docs Item, Keyword, isDone, keywordName, keywordFromName, nextKeyword
-@docs subtreeEnd, insertAt, deleteSubtree, demote, promote, cycle, progress, visibleBy
+@docs subtreeEnd, insertAt, deleteSubtree, demote, promote, cycle, progress, visibleBy, giveIds
 
 -}
 
@@ -38,8 +39,16 @@ type Keyword
     | Done
 
 
-{-| One task. `title` is its headline; `description` is an optional line under it
+{-| One task. `title` is its headline; `description` is the text under it
 (empty when there is none).
+
+The other fields keep what the app does not show, so that a file comes back
+as it was read: `tags` are the headline's tags without the colons around them
+(`work:home`, or empty), `keep` are the raw lines under the headline that are
+not description (planning dates and property drawers, each ending in a newline),
+and `word` is the keyword as written when it is not TODO, DOING or DONE
+(empty otherwise). `orgId` is the thought's lasting id, written as `:ID:` in its
+property drawer; it is empty until `giveIds` gives one.
 -}
 type alias Item =
     { id : Int
@@ -47,7 +56,36 @@ type alias Item =
     , description : String
     , keyword : Keyword
     , level : Int
+    , tags : String
+    , keep : String
+    , word : String
+    , orgId : String
     }
+
+
+{-| Give every item without an org id one, made from the time in milliseconds
+and the item's own number. Ids already there are kept.
+-}
+giveIds : Int -> List Item -> List Item
+giveIds millis items =
+    List.map
+        (\item ->
+            if String.isEmpty item.orgId then
+                { item | orgId = "ml-" ++ toBase36 millis ++ "-" ++ toBase36 item.id }
+
+            else
+                item
+        )
+        items
+
+
+toBase36 : Int -> String
+toBase36 number =
+    if number < 36 then
+        String.slice number (number + 1) "0123456789abcdefghijklmnopqrstuvwxyz"
+
+    else
+        toBase36 (number // 36) ++ toBase36 (modBy 36 number)
 
 
 {-| The org-mode spelling of a keyword, as written in a file.
@@ -195,7 +233,7 @@ cycle index items =
                 keyword =
                     nextKeyword current.keyword
             in
-            mapRange index (subtreeEnd index items) (\x -> { x | keyword = keyword }) items
+            mapRange index (subtreeEnd index items) (\x -> { x | keyword = keyword, word = "" }) items
 
         [] ->
             items

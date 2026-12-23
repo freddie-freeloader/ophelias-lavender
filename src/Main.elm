@@ -1,4 +1,4 @@
-module Main exposing (main)
+module Main exposing (main, update)
 
 {-| Mental log: an org-mode style outline you drive with vim keys.
 
@@ -29,6 +29,7 @@ the outline is saved whenever its items change.
 import Actions
 import Browser
 import Browser.Events
+import Dict
 import Commands
 import Editor
 import History
@@ -66,7 +67,6 @@ subscriptions : Model -> Sub Msg
 subscriptions _ =
     Sub.batch
         [ Browser.Events.onKeyDown (Decode.map KeyPressed keyDecoder)
-        , Ports.orgParsed OrgParsed
         , Ports.itemsLoaded ItemsLoaded
         , Ports.debugLoaded DebugLoaded
         , Ports.filesLoaded FilesLoaded
@@ -78,6 +78,39 @@ subscriptions _ =
 -}
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
+    if blockedBySync msg model then
+        ( { model | status = "Syncing... edits wait until it is done" }, Cmd.none )
+
+    else
+        let
+            ( next, cmd ) =
+                updateNow msg model
+        in
+        -- Every thought gets its lasting org id as soon as it exists, whatever made it.
+        ( { next | items = Outline.giveIds next.nowMillis next.items }, cmd )
+
+
+{-| While a sync runs, the file's outline must not change under it, so edits and
+file loads wait. Switching files is allowed; the sync then notices and stops.
+-}
+blockedBySync : Msg -> Model -> Bool
+blockedBySync msg model =
+    case ( model.syncing, msg ) of
+        ( Just _, KeyPressed _ ) ->
+            True
+
+        ( Just _, ClickedNew ) ->
+            True
+
+        ( Just _, FileChosen _ ) ->
+            True
+
+        _ ->
+            False
+
+
+updateNow : Msg -> Model -> ( Model, Cmd Msg )
+updateNow msg model =
     let
         ( stepped, cmd ) =
             step msg model
@@ -93,7 +126,7 @@ update msg model =
                 recorded
     in
     if needsSave msg model next then
-        ( next, Cmd.batch [ cmd, Ports.saveItems (Store.encodeSave next.fileName next.items next.links) ] )
+        ( next, Cmd.batch [ cmd, Ports.saveItems (Store.encodeSave next.fileName next.preamble next.items next.links) ] )
 
     else
         ( next, cmd )
@@ -137,7 +170,7 @@ track msg before after =
         ItemsLoaded _ ->
             History.clear after
 
-        OrgParsed _ ->
+        FileRead _ ->
             History.clear after
 
         KeyPressed key ->
@@ -145,10 +178,10 @@ track msg before after =
                 after
 
             else
-                recordIfChanged before after
+                History.recordChange before after
 
         ClickedNew ->
-            recordIfChanged before after
+            History.recordChange before after
 
         SyncFetched _ ->
             History.clear after
@@ -158,15 +191,6 @@ track msg before after =
 
         _ ->
             after
-
-
-recordIfChanged : Model -> Model -> Model
-recordIfChanged before after =
-    if after.items == before.items then
-        after
-
-    else
-        History.record before after
 
 
 step : Msg -> Model -> ( Model, Cmd Msg )
@@ -200,19 +224,11 @@ step msg model =
             )
 
         FileRead contents ->
-            ( model, Ports.parseOrg contents )
-
-        OrgParsed value ->
             let
                 loaded =
-                    Load.fromOrg value model
+                    Load.fromOrgText contents model
             in
-            ( { loaded
-                | fileName = openedName model
-                , pendingOpen = Nothing
-              }
-            , Cmd.none
-            )
+            ( { loaded | fileName = openedName model, pendingOpen = Nothing }, Cmd.none )
 
         DebugLoaded value ->
             case Decode.decodeValue Store.debugDecoder value of
@@ -246,33 +262,46 @@ step msg model =
                 )
 
         Tick posix ->
-            ( { model | clock = Timestamp.fromPosix posix }, Cmd.none )
+            ( { model | clock = Timestamp.fromPosix posix, nowMillis = Time.posixToMillis posix }, Cmd.none )
 
         SyncFetched result ->
             case result of
                 Ok ( session, response ) ->
-                    let
-                        plan =
-                            Sync.plan { nextId = model.nextId } model.items model.links response.tasks
-                    in
-                    if List.isEmpty plan.writes then
-                        ( finishSync plan Nothing model, Cmd.none )
+                    if not (syncingHere model) then
+                        ( { model | syncing = Nothing, status = "Sync stopped: you switched files, so nothing was sent" }, Cmd.none )
 
                     else
-                        ( { model | status = "Sending " ++ String.fromInt (List.length plan.writes) ++ " change(s) to the JMAP stub..." }
-                        , Task.attempt (SyncWritten plan) (Jmap.Client.setTasks session plan.writes)
-                        )
+                        let
+                            plan =
+                                Sync.plan { nextId = model.nextId, listId = Jmap.Client.listIdOf model.fileName } model.items model.links response.tasks
+                        in
+                        if List.isEmpty plan.writes then
+                            ( finishSync plan Nothing model, Cmd.none )
+
+                        else
+                            ( { model | status = "Sending " ++ String.fromInt (List.length plan.writes) ++ " change(s) to the JMAP stub..." }
+                            , Task.attempt (SyncWritten plan) (Jmap.Client.setTasks session plan.writes)
+                            )
 
                 Err error ->
-                    ( { model | status = "JMAP: " ++ Jmap.Client.describeError error }, Cmd.none )
+                    ( { model | syncing = Nothing, status = "JMAP: " ++ Jmap.Client.describeError error }, Cmd.none )
 
         SyncWritten plan result ->
             case result of
                 Ok written ->
-                    ( finishSync plan (Just written) model, Cmd.none )
+                    if syncingHere model then
+                        ( finishSync plan (Just written) model, Cmd.none )
+
+                    else
+                        ( { model
+                            | syncing = Nothing
+                            , status = "Changes were sent, but you switched files before they were recorded. Run :jmap in that file again."
+                          }
+                        , Cmd.none
+                        )
 
                 Err error ->
-                    ( { model | status = "JMAP: " ++ Jmap.Client.describeError error ++ " (nothing changed here)" }, Cmd.none )
+                    ( { model | syncing = Nothing, status = "JMAP: " ++ Jmap.Client.describeError error ++ " (nothing changed here)" }, Cmd.none )
 
 
 handleKey : String -> Model -> ( Model, Cmd Msg )
@@ -386,15 +415,15 @@ commandKey key line model =
             case Commands.parse line of
                 Commands.Save ->
                     ( { left | status = "Saved " ++ model.fileName }
-                    , Ports.download { name = model.fileName, content = Org.toOrg model.items }
+                    , Ports.download { name = model.fileName, content = Org.toOrg (Sync.filePreamble model.links model.items model.preamble) (Sync.fileItems model.links model.items) }
                     )
 
                 Commands.ShowDebug ->
                     ( { left | debug = Loading, status = "Reading the store..." }, Ports.requestDebug () )
 
                 Commands.Jmap ->
-                    ( { left | status = "Syncing tasks with the JMAP stub..." }
-                    , Task.attempt SyncFetched (syncRequest Jmap.Client.stubUrl)
+                    ( { left | status = "Syncing tasks with the JMAP stub...", syncing = Just model.fileName }
+                    , Task.attempt SyncFetched (syncRequest Jmap.Client.stubUrl model.fileName (Dict.values model.links |> List.filterMap .remoteId))
                     )
 
                 command ->
@@ -471,17 +500,44 @@ openedName model =
             model.fileName
 
 
-{-| Connect to the server, then read its tasks. The session goes with the tasks,
-so that the writes can be sent to the same account.
+{-| Connect to the server, then read the file's task list, and the tasks it
+already links to (which may be in another list). The session goes with the
+tasks, so that the writes can be sent to the same account.
 -}
-syncRequest : String -> Task.Task Http.Error ( Jmap.Client.Session, TaskGet )
-syncRequest base =
+syncRequest : String -> String -> List String -> Task.Task Http.Error ( Jmap.Client.Session, TaskGet )
+syncRequest base file linkedIds =
     Jmap.Client.connect base
         |> Task.andThen
-            (\session ->
-                Jmap.Client.getTasks session
-                    |> Task.map (\response -> ( session, response ))
+            (\connected ->
+                let
+                    session =
+                        Jmap.Client.inTaskList (Jmap.Client.listIdOf file) connected
+
+                    linked =
+                        if List.isEmpty linkedIds then
+                            Task.succeed []
+
+                        else
+                            Jmap.Client.getTasksByIds session linkedIds |> Task.map .tasks
+                in
+                Task.map2
+                    (\listed known ->
+                        ( session
+                        , { listed
+                            | tasks = listed.tasks ++ List.filter (\task -> not (List.any (\seen -> seen.id == task.id) listed.tasks)) known
+                          }
+                        )
+                    )
+                    (Jmap.Client.getTasks session)
+                    linked
             )
+
+
+{-| Whether the file being edited is the one the running sync started on.
+-}
+syncingHere : Model -> Bool
+syncingHere model =
+    model.syncing == Just model.fileName
 
 
 {-| Apply a sync plan to the model, with the server's answer to its writes if
@@ -493,7 +549,7 @@ finishSync plan written model =
         links =
             case written of
                 Just result ->
-                    Sync.applyResult result plan.links
+                    Sync.applyResult plan.creates result plan.links
 
                 Nothing ->
                     plan.links
@@ -516,6 +572,7 @@ finishSync plan written model =
             | items = plan.items
             , links = links
             , nextId = plan.nextId
+            , syncing = Nothing
             , status =
                 "Synced: " ++ String.fromInt sent ++ " sent, " ++ String.fromInt plan.pulled ++ " pulled, " ++ String.fromInt plan.dropped ++ " removed" ++ note
         }

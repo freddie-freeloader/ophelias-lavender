@@ -27,8 +27,8 @@ suite =
                 \_ ->
                     let
                         items =
-                            [ { id = 1, title = "Done", description = "", keyword = Outline.Done, level = 1 }
-                            , { id = 2, title = "Open", description = "", keyword = Outline.Todo, level = 1 }
+                            [ { id = 1, title = "Done", description = "", keyword = Outline.Done, level = 1, tags = "", keep = "", word = "", orgId = "" }
+                            , { id = 2, title = "Open", description = "", keyword = Outline.Todo, level = 1, tags = "", keep = "", word = "", orgId = "" }
                             ]
 
                         model =

@@ -55,6 +55,7 @@ create raw model =
                 , links = Dict.empty
                 , nextId = 1
                 , cursor = 0
+                , preamble = ""
                 , pendingOpen = Nothing
                 , files = Load.addFile name model.files
                 , status = "Created " ++ name

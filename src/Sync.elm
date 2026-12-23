@@ -1,4 +1,4 @@
-module Sync exposing (Link, Plan, applyResult, keywordOfProgress, plan, progressOf, touch)
+module Sync exposing (Link, Plan, applyResult, clientIdOf, fileItems, filePreamble, keywordOfProgress, linksOf, plan, progressOf, touch, tombstonesOf)
 
 {-| Two-way sync of the outline with a JMAP task server.
 
@@ -15,10 +15,12 @@ server are removed here, unless they were changed here since, in which case
 the local item is sent again as a new task.
 
 @docs Link, Plan, touch, plan, applyResult, progressOf, keywordOfProgress
+@docs fileItems, linksOf, filePreamble, tombstonesOf
 
 -}
 
 import Dict exposing (Dict)
+import Org
 import Jmap.Client as Client exposing (SetResult, Write(..))
 import Jmap.Task exposing (Task)
 import Outline exposing (Item, Keyword(..))
@@ -45,7 +47,129 @@ type alias Plan =
     , nextId : Int
     , pulled : Int
     , dropped : Int
+    , creates : Dict String Int
     }
+
+
+{-| The client id of a create: the same for every retry of it, and different
+for every other item, in any file. It is made from the file's list and the
+item's id. A retry that finds its task already made updates that task.
+-}
+clientIdOf : String -> Int -> String
+clientIdOf listId itemId =
+    "create-" ++ Client.safeId (listId ++ " " ++ String.fromInt itemId)
+
+
+{-| The properties that keep a link in an `.org` file, next to the item's `:ID:`:
+the server's id of the task, when the server stored it, and when it was modified.
+-}
+linkProperties : Maybe Link -> List ( String, String )
+linkProperties link =
+    case link of
+        Just found ->
+            case found.remoteId of
+                Just remoteId ->
+                    [ ( "JMAP_ID", remoteId )
+                    , ( "JMAP_UPDATED", found.remoteUpdated )
+                    , ( "JMAP_MODIFIED", found.modified )
+                    ]
+
+                Nothing ->
+                    noLinkProperties
+
+        Nothing ->
+            noLinkProperties
+
+
+noLinkProperties : List ( String, String )
+noLinkProperties =
+    [ ( "JMAP_ID", "" ), ( "JMAP_UPDATED", "" ), ( "JMAP_MODIFIED", "" ) ]
+
+
+{-| The items as they are written to a file: each linked item carries its link
+in its property drawer, and an item with no link carries none.
+-}
+fileItems : Dict Int Link -> List Item -> List Item
+fileItems links items =
+    List.map
+        (\item ->
+            { item | keep = Org.setProperties (linkProperties (Dict.get item.id links)) item.keep }
+        )
+        items
+
+
+{-| The preamble of a file, with a `#+JMAP_DELETED:` line for each task that was
+removed here and not yet destroyed on the server: its id and the time it was removed.
+The line is a comment to Emacs, so the file stays valid org.
+-}
+filePreamble : Dict Int Link -> List Item -> String -> String
+filePreamble links items preamble =
+    let
+        itemIds =
+            Set.fromList (List.map .id items)
+
+        removed =
+            Dict.toList links
+                |> List.filter (\( id, _ ) -> not (Set.member id itemIds))
+                |> List.filterMap
+                    (\( _, link ) ->
+                        link.remoteId
+                            |> Maybe.map (\remoteId -> String.trim (remoteId ++ " " ++ link.modified))
+                    )
+    in
+    Org.setPreambleKeyword "#+JMAP_DELETED:" removed preamble
+
+
+{-| The removed tasks a file's preamble remembers, as links with negative ids,
+so that they never clash with the items' ids.
+-}
+tombstonesOf : String -> Dict Int Link
+tombstonesOf preamble =
+    Org.preambleKeywordValues "#+JMAP_DELETED:" preamble
+        |> List.indexedMap
+            (\offset value ->
+                case String.words value of
+                    remoteId :: rest ->
+                        Just
+                            ( -(offset + 1)
+                            , { modified = String.join " " rest
+                              , remoteId = Just remoteId
+                              , remoteUpdated = ""
+                              }
+                            )
+
+                    [] ->
+                        Nothing
+            )
+        |> List.filterMap identity
+        |> Dict.fromList
+
+
+{-| The links that a file's items carry in their property drawers. Items with no
+server id have no link.
+-}
+linksOf : List Item -> Dict Int Link
+linksOf items =
+    items
+        |> List.filterMap
+            (\item ->
+                Org.propertyOf "JMAP_ID" item.keep
+                    |> Maybe.andThen
+                        (\remoteId ->
+                            if String.isEmpty remoteId then
+                                Nothing
+
+                            else
+                                Just
+                                    ( item.id
+                                    , { modified = Maybe.withDefault "" (Org.propertyOf "JMAP_MODIFIED" item.keep)
+                                      , remoteId = Just remoteId
+                                      , remoteUpdated = Maybe.withDefault "" (Org.propertyOf "JMAP_UPDATED" item.keep)
+                                      }
+                                    )
+                        )
+            )
+        |> Dict.fromList
 
 
 unlinked : Link
@@ -62,6 +186,9 @@ touch now before after links =
         previous =
             Dict.fromList (List.map (\item -> ( item.id, item )) before)
 
+        afterIds =
+            Set.fromList (List.map .id after)
+
         changed =
             List.filter (\item -> Dict.get item.id previous /= Just item) after
 
@@ -71,14 +198,27 @@ touch now before after links =
                     Dict.get item.id acc |> Maybe.withDefault unlinked
             in
             Dict.insert item.id { link | modified = now } acc
+
+        -- A linked item that was removed keeps its link, stamped with the time of
+        -- removal, so that the sync can tell whether the server changed it since.
+        markRemoved item acc =
+            case Dict.get item.id acc of
+                Just link ->
+                    Dict.insert item.id { link | modified = now } acc
+
+                Nothing ->
+                    acc
+
+        removed =
+            List.filter (\item -> not (Set.member item.id afterIds)) before
     in
-    List.foldl stamp links changed
+    List.foldl markRemoved (List.foldl stamp links changed) removed
 
 
 {-| The sync plan for the outline against the server's tasks. `nextId` is the
 first free id in the outline; tasks that come in from the server take the ids after it.
 -}
-plan : { nextId : Int } -> List Item -> Dict Int Link -> List Task -> Plan
+plan : { nextId : Int, listId : String } -> List Item -> Dict Int Link -> List Task -> Plan
 plan config items links remote =
     let
         itemIds =
@@ -90,8 +230,23 @@ plan config items links remote =
         orphans =
             Dict.filter (\id _ -> not (Set.member id itemIds)) links
 
+        -- A removed item's task is destroyed, unless the server changed it after the
+        -- removal: then the newer server version wins and the task comes back as an item.
         destroyedIds =
-            Dict.values orphans |> List.filterMap .remoteId
+            Dict.values orphans
+                |> List.filterMap
+                    (\link ->
+                        case link.remoteId of
+                            Just remoteId ->
+                                if serverChangedAfter link (Dict.get remoteId remoteById) then
+                                    Nothing
+
+                                else
+                                    Just remoteId
+
+                            Nothing ->
+                                Nothing
+                    )
 
         excluded =
             Set.fromList destroyedIds
@@ -102,10 +257,11 @@ plan config items links remote =
             , links = Dict.filter (\id _ -> Set.member id itemIds) links
             , pulled = 0
             , dropped = 0
+            , creates = Dict.empty
             }
 
         local =
-            List.foldl (syncItem remoteById) start items
+            List.foldl (syncItem remoteById config.listId) start items
 
         linked =
             Dict.values local.links |> List.filterMap .remoteId |> Set.fromList
@@ -124,6 +280,10 @@ plan config items links remote =
                     , description = task.description
                     , keyword = keywordOfProgress task.progress
                     , level = 1
+                    , tags = ""
+                    , keep = ""
+                    , word = ""
+                    , orgId = ""
                     }
                 )
                 fresh
@@ -141,15 +301,17 @@ plan config items links remote =
     , nextId = base + List.length newItems
     , pulled = local.pulled + List.length newItems
     , dropped = local.dropped
+    , creates = local.creates
     }
 
 
 syncItem :
     Dict String Task
+    -> String
     -> Item
-    -> { items : List Item, writes : List Write, links : Dict Int Link, pulled : Int, dropped : Int }
-    -> { items : List Item, writes : List Write, links : Dict Int Link, pulled : Int, dropped : Int }
-syncItem remoteById item acc =
+    -> { items : List Item, writes : List Write, links : Dict Int Link, pulled : Int, dropped : Int, creates : Dict String Int }
+    -> { items : List Item, writes : List Write, links : Dict Int Link, pulled : Int, dropped : Int, creates : Dict String Int }
+syncItem remoteById listId item acc =
     let
         link =
             Dict.get item.id acc.links |> Maybe.withDefault unlinked
@@ -157,10 +319,14 @@ syncItem remoteById item acc =
         fields =
             { title = item.title, description = item.description, progress = progressOf item.keyword }
 
+        clientId =
+            clientIdOf listId item.id
+
         createItem =
             { acc
                 | items = item :: acc.items
-                , writes = Create (String.fromInt item.id) fields :: acc.writes
+                , writes = Create clientId fields :: acc.writes
+                , creates = Dict.insert clientId item.id acc.creates
             }
     in
     case link.remoteId of
@@ -191,6 +357,16 @@ syncItem remoteById item acc =
                         { acc | items = item :: acc.items }
 
 
+serverChangedAfter : Link -> Maybe Task -> Bool
+serverChangedAfter link maybeTask =
+    case maybeTask of
+        Just task ->
+            task.updated > link.modified
+
+        Nothing ->
+            False
+
+
 localChanged : Link -> Bool
 localChanged link =
     link.modified > link.remoteUpdated
@@ -213,16 +389,24 @@ pulledItem item task =
 {-| Record what the server stored: the ids and times of created tasks, and the
 new times of updated ones.
 -}
-applyResult : SetResult -> Dict Int Link -> Dict Int Link
-applyResult result links =
+applyResult : Dict String Int -> SetResult -> Dict Int Link -> Dict Int Link
+applyResult creates result links =
     let
         withCreated =
             Dict.foldl
                 (\key stamped acc ->
-                    case String.toInt key of
+                    case Dict.get key creates of
                         Just id ->
+                            -- A new item has no link yet; the server's reply makes one. Its change
+                            -- time stays empty: what was sent is what the server now has.
                             Dict.update id
-                                (Maybe.map (\link -> { link | remoteId = Just stamped.id, remoteUpdated = stamped.updated }))
+                                (\found ->
+                                    let
+                                        link =
+                                            Maybe.withDefault unlinked found
+                                    in
+                                    Just { link | remoteId = Just stamped.id, remoteUpdated = stamped.updated }
+                                )
                                 acc
 
                         Nothing ->

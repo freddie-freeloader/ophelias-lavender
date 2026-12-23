@@ -7,6 +7,10 @@ module Jmap.Client exposing
     , connect
     , describeError
     , getTasks
+    , getTasksByIds
+    , inTaskList
+    , listIdOf
+    , safeId
     , setTasks
     , stubUrl
     )
@@ -15,7 +19,7 @@ module Jmap.Client exposing
 and the API URL), `Task/get` to read the tasks, and `Task/set` to create,
 change and destroy them.
 
-@docs stubUrl, Session, connect, getTasks, Write, Fields, setTasks, SetResult, Stamped, describeError
+@docs stubUrl, Session, connect, inTaskList, listIdOf, safeId, getTasks, getTasksByIds, Write, Fields, setTasks, SetResult, Stamped, describeError
 
 -}
 
@@ -44,7 +48,53 @@ tasksCapability =
 type alias Session =
     { accountId : String
     , apiUrl : String
+    , listId : String
     }
+
+
+{-| The session, set to work on one task list: its tasks are read, and creates go there.
+-}
+inTaskList : String -> Session -> Session
+inTaskList listId session =
+    { session | listId = listId }
+
+
+{-| The JMAP task list of a file, as an id the server accepts: letters and digits
+are kept, and every other character becomes `_` and its code point in hex. Two
+different file names never give the same id.
+-}
+listIdOf : String -> String
+listIdOf file =
+    "list-" ++ safeId file
+
+
+{-| Any text as an id the server accepts, one that is never the same for two different texts.
+-}
+safeId : String -> String
+safeId text =
+    String.concat (List.map escapeChar (String.toList text))
+
+
+escapeChar : Char -> String
+escapeChar char =
+    let
+        code =
+            Char.toCode char
+    in
+    if code < 128 && Char.isAlphaNum char then
+        String.fromChar char
+
+    else
+        "_" ++ String.padLeft 6 '0' (toHex code)
+
+
+toHex : Int -> String
+toHex number =
+    if number < 16 then
+        String.slice number (number + 1) "0123456789abcdef"
+
+    else
+        toHex (number // 16) ++ toHex (modBy 16 number)
 
 
 {-| The properties of a task that the app writes.
@@ -102,14 +152,24 @@ connect base =
 -}
 getTasks : Session -> Task.Task Http.Error TaskGet
 getTasks session =
+    readTasks session
+        [ ( "ids", Encode.null )
+        , ( "filter", Encode.object [ ( "taskListId", Encode.string session.listId ) ] )
+        ]
+
+
+{-| Read the tasks with these server ids, whatever their list. A file asks for
+the tasks it already links to this way, so tasks saved before task lists still sync.
+-}
+getTasksByIds : Session -> List String -> Task.Task Http.Error TaskGet
+getTasksByIds session ids =
+    readTasks session [ ( "ids", Encode.list Encode.string ids ) ]
+
+
+readTasks : Session -> List ( String, Encode.Value ) -> Task.Task Http.Error TaskGet
+readTasks session arguments =
     post session.apiUrl
-        (request "Task/get"
-            (Encode.object
-                [ ( "accountId", Encode.string session.accountId )
-                , ( "ids", Encode.null )
-                ]
-            )
-        )
+        (request "Task/get" (Encode.object (( "accountId", Encode.string session.accountId ) :: arguments)))
         taskGetResponse
 
 
@@ -121,26 +181,26 @@ setTasks session writes =
         (request "Task/set"
             (Encode.object
                 ([ ( "accountId", Encode.string session.accountId ) ]
-                    ++ setArguments writes
+                    ++ setArguments session.listId writes
                 )
             )
         )
         setResponse
 
 
-setArguments : List Write -> List ( String, Encode.Value )
-setArguments writes =
-    [ ( "create", Encode.object (List.filterMap createEntry writes) )
+setArguments : String -> List Write -> List ( String, Encode.Value )
+setArguments listId writes =
+    [ ( "create", Encode.object (List.filterMap (createEntry listId) writes) )
     , ( "update", Encode.object (List.filterMap updateEntry writes) )
     , ( "destroy", Encode.list Encode.string (List.filterMap destroyId writes) )
     ]
 
 
-createEntry : Write -> Maybe ( String, Encode.Value )
-createEntry write =
+createEntry : String -> Write -> Maybe ( String, Encode.Value )
+createEntry listId write =
     case write of
         Create clientId fields ->
-            Just ( clientId, fieldsJson fields )
+            Just ( clientId, Encode.object (( "taskListId", Encode.string listId ) :: fieldsList fields) )
 
         _ ->
             Nothing
@@ -168,11 +228,15 @@ destroyId write =
 
 fieldsJson : Fields -> Encode.Value
 fieldsJson fields =
-    Encode.object
-        [ ( "title", Encode.string fields.title )
-        , ( "description", Encode.string fields.description )
-        , ( "progress", Encode.string fields.progress )
-        ]
+    Encode.object (fieldsList fields)
+
+
+fieldsList : Fields -> List ( String, Encode.Value )
+fieldsList fields =
+    [ ( "title", Encode.string fields.title )
+    , ( "description", Encode.string fields.description )
+    , ( "progress", Encode.string fields.progress )
+    ]
 
 
 {-| A JMAP request with one method call.
@@ -266,7 +330,8 @@ describeError error =
 
 sessionDecoder : Decoder Session
 sessionDecoder =
-    Decode.map2 Session
+    Decode.map2
+        (\accountId apiUrl -> { accountId = accountId, apiUrl = apiUrl, listId = "" })
         (Decode.at [ "primaryAccounts", tasksCapability ] Decode.string)
         (Decode.field "apiUrl" Decode.string)
 

@@ -222,6 +222,10 @@ submitField model =
                         , description = ""
                         , keyword = Outline.Todo
                         , level = model.insertLevel
+                        , tags = ""
+                        , keep = ""
+                        , word = ""
+                        , orgId = ""
                         }
 
                     items =

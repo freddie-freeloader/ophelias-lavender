@@ -18,6 +18,8 @@ pub struct Task {
     pub progress: String,
     pub percent_complete: Option<i32>,
     pub due: Option<String>,
+    /// The task list the task belongs to (JMAP `taskListId`). Empty when it has none.
+    pub list: String,
     /// When the task last changed, as a UTC timestamp. The server sets it on every write.
     pub updated: String,
 }
@@ -42,7 +44,9 @@ impl Store {
                  seq BIGINT NOT NULL,
                  updated VARCHAR
              );
-             ALTER TABLE tasks ADD COLUMN IF NOT EXISTS updated VARCHAR;",
+             ALTER TABLE tasks ADD COLUMN IF NOT EXISTS updated VARCHAR;
+             ALTER TABLE tasks ADD COLUMN IF NOT EXISTS list VARCHAR DEFAULT '';
+             ALTER TABLE tasks ADD COLUMN IF NOT EXISTS client_id VARCHAR;",
         )?;
         let store = Store { conn };
         if !store.meta_exists("state")? {
@@ -60,7 +64,7 @@ impl Store {
     /// Every task, in creation order.
     pub fn list(&self) -> duckdb::Result<Vec<Task>> {
         let mut statement = self.conn.prepare(
-            "SELECT id, title, description, progress, percent_complete, due, COALESCE(updated, '1970-01-01T00:00:00.000Z') FROM tasks ORDER BY seq",
+            "SELECT id, title, description, progress, percent_complete, due, COALESCE(updated, '1970-01-01T00:00:00.000Z'), COALESCE(list, '') FROM tasks ORDER BY seq",
         )?;
         let rows = statement.query_map(params![], read_task)?;
         rows.collect()
@@ -69,7 +73,7 @@ impl Store {
     /// One task by id, or None.
     pub fn get(&self, id: &str) -> duckdb::Result<Option<Task>> {
         match self.conn.query_row(
-            "SELECT id, title, description, progress, percent_complete, due, COALESCE(updated, '1970-01-01T00:00:00.000Z') FROM tasks WHERE id = ?",
+            "SELECT id, title, description, progress, percent_complete, due, COALESCE(updated, '1970-01-01T00:00:00.000Z'), COALESCE(list, '') FROM tasks WHERE id = ?",
             params![id],
             read_task,
         ) {
@@ -79,12 +83,24 @@ impl Store {
         }
     }
 
-    /// Store a new task. Its id is made from the new state, so ids are never reused.
-    pub fn create(&mut self, task: &Task) -> duckdb::Result<Task> {
+    /// Store a new task, remembering the client id it was created under. Its id is made
+    /// from the new state, so ids are never reused.
+    pub fn create(&mut self, task: &Task, client_id: &str) -> duckdb::Result<Task> {
         let seq = self.bump_state()?;
         let stored = Task { id: format!("t{seq}"), ..task.clone() };
-        self.insert_with_seq(&stored, seq)?;
+        self.insert_with_seq(&stored, seq, client_id)?;
         Ok(stored)
+    }
+
+    /// The task that was created under this client id, if any. A retried create finds it here.
+    pub fn find_by_client_id(&self, client_id: &str) -> duckdb::Result<Option<Task>> {
+        match self.conn.query_row("SELECT id FROM tasks WHERE client_id = ?", params![client_id], |row| {
+            row.get::<_, String>(0)
+        }) {
+            Ok(id) => self.get(&id),
+            Err(duckdb::Error::QueryReturnedNoRows) => Ok(None),
+            Err(error) => Err(error),
+        }
     }
 
     /// Replace the stored values of a task that exists. Returns false when it does not.
@@ -108,9 +124,9 @@ impl Store {
         Ok(removed > 0)
     }
 
-    fn insert_with_seq(&self, task: &Task, seq: i64) -> duckdb::Result<()> {
+    fn insert_with_seq(&self, task: &Task, seq: i64, client_id: &str) -> duckdb::Result<()> {
         self.conn.execute(
-            "INSERT INTO tasks (id, title, description, progress, percent_complete, due, seq, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO tasks (id, title, description, progress, percent_complete, due, seq, updated, list, client_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             params![
                 task.id,
                 task.title,
@@ -119,7 +135,9 @@ impl Store {
                 task.percent_complete,
                 task.due,
                 seq,
-                now_utc()
+                now_utc(),
+                task.list,
+                client_id
             ],
         )?;
         Ok(())
@@ -149,6 +167,7 @@ fn read_task(row: &Row) -> duckdb::Result<Task> {
         percent_complete: row.get(4)?,
         due: row.get(5)?,
         updated: row.get(6)?,
+        list: row.get(7)?,
     })
 }
 

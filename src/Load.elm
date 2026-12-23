@@ -1,15 +1,17 @@
-module Load exposing (addFile, fromOrg, fromStore, savedIsNewer, useSaved)
+module Load exposing (addFile, fromOrgText, fromStore, savedIsNewer, useSaved)
 
 {-| Putting the outline back from the two sources the app reads: the saved
 database on page start, and an org file the user opened.
 
-@docs fromStore, useSaved, savedIsNewer, fromOrg, addFile
+@docs fromStore, useSaved, savedIsNewer, fromOrgText, addFile
 
 -}
 
+import Dict
 import Json.Decode as Decode
 import Model exposing (Model)
 import Org
+import Sync
 import Selection
 import Store
 
@@ -36,6 +38,7 @@ useSaved stored model =
             | items = stored.items
             , nextId = Store.nextIdAfter stored.items
             , links = stored.links
+            , preamble = stored.preamble
             , cursor = 0
             , fileName = stored.file
             , status = "Restored " ++ String.fromInt (List.length stored.items) ++ " item(s) from " ++ stored.file
@@ -55,27 +58,25 @@ savedIsNewer stored modified =
             False
 
 
-{-| Replace the outline with the headlines the glue read from an org file.
+{-| Replace the outline with the items of an org file. The file's text before
+its first headline is kept, so that saving writes it back.
 -}
-fromOrg : Decode.Value -> Model -> Model
-fromOrg value model =
-    case Decode.decodeValue Org.headlinesDecoder value of
-        Ok headlines ->
-            let
-                ( items, nextId ) =
-                    Org.toItems model.nextId headlines
-            in
-            Selection.moveCursor 0
-                { model
-                    | items = items
-                    , nextId = nextId
-                    , cursor = 0
-                    , filter = Model.All
-                    , status = "Opened " ++ String.fromInt (List.length items) ++ " item(s)"
-                }
-
-        Err _ ->
-            { model | status = "Could not read that org file" }
+fromOrgText : String -> Model -> Model
+fromOrgText text model =
+    let
+        parsed =
+            Org.parse model.nextId text
+    in
+    Selection.moveCursor 0
+        { model
+            | items = parsed.items
+            , nextId = parsed.nextId
+            , preamble = parsed.preamble
+            , links = Dict.union (Sync.linksOf parsed.items) (Sync.tombstonesOf parsed.preamble)
+            , cursor = 0
+            , filter = Model.All
+            , status = "Opened " ++ String.fromInt (List.length parsed.items) ++ " item(s)"
+        }
 
 
 

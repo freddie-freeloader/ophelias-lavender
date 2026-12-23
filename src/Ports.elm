@@ -4,33 +4,21 @@ port module Ports exposing
     , itemsLoaded
     , filesLoaded
     , loadStored
-    , orgParsed
-    , parseOrg
     , requestDebug
     , saveItems
     )
 
 {-| Everything the app sends to or receives from the page's JavaScript.
 
-The glue in index.html answers each request: org parsing (orgize), the saved
-outline (DuckDB in OPFS), and the store's state for the debug panel.
+The glue in index.html answers each request: the saved outline (DuckDB in OPFS),
+and the store's state for the debug panel. Org files are read in Elm (see Org).
 
-@docs parseOrg, orgParsed, download, saveItems, loadStored, itemsLoaded, filesLoaded, requestDebug, debugLoaded
+@docs download, saveItems, loadStored, itemsLoaded, filesLoaded, requestDebug, debugLoaded
 
 -}
 
 import Json.Decode as Decode
 import Json.Encode as Encode
-
-
-{-| Hand the text to the orgize glue; it answers on `orgParsed`.
--}
-port parseOrg : String -> Cmd msg
-
-
-{-| The glue's answer: the headlines of the text that was sent to `parseOrg`.
--}
-port orgParsed : (Decode.Value -> msg) -> Sub msg
 
 
 {-| Ask the page to download a file.

@@ -1,4 +1,4 @@
-module History exposing (clear, record, redo, undo)
+module History exposing (clear, record, recordChange, redo, undo)
 
 {-| Undo and redo for the outline.
 
@@ -9,7 +9,7 @@ A new change clears the redo stack, as in any editor.
 Snapshots are plain data, so this is not Elm's time-travelling debugger, which
 replays messages and only works in debug builds.
 
-@docs record, undo, redo, clear
+@docs record, recordChange, undo, redo, clear
 
 -}
 
@@ -32,6 +32,22 @@ record before after =
         | undo = List.take limit (snapshot before :: before.undo)
         , redo = []
     }
+
+
+{-| Record a change the user made. A change of file starts a new history, so
+undo cannot bring back the tasks of another file. A change that left the items
+as they were is not recorded.
+-}
+recordChange : Model -> Model -> Model
+recordChange before after =
+    if before.fileName /= after.fileName then
+        clear after
+
+    else if after.items == before.items then
+        after
+
+    else
+        record before after
 
 
 {-| Go back to the state before the latest change.

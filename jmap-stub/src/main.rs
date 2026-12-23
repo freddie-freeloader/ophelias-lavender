@@ -86,7 +86,18 @@ fn task_get(store: &Store, args: &Value) -> Result<Value, Value> {
         Some(_) => return Err(method_error("invalidArguments", "ids must be a list or null")),
     };
 
-    let all = store.list().map_err(fail)?;
+    // A filter by taskListId keeps only the tasks of that list. Without one, every task is returned.
+    let wanted_list: Option<String> = args
+        .get("filter")
+        .and_then(|filter| filter.get("taskListId"))
+        .and_then(Value::as_str)
+        .map(str::to_string);
+    let all: Vec<Task> = store
+        .list()
+        .map_err(fail)?
+        .into_iter()
+        .filter(|task| wanted_list.as_ref().map_or(true, |list| &task.list == list))
+        .collect();
     let (list, not_found): (Vec<Task>, Vec<String>) = match &wanted {
         None => (all, Vec::new()),
         Some(ids) => {
@@ -108,17 +119,31 @@ fn task_get(store: &Store, args: &Value) -> Result<Value, Value> {
     }))
 }
 
-/// Create one task from a `create` entry. A title is required.
-fn create_one(store: &mut Store, object: &Value) -> Result<Task, Value> {
+/// Create one task from a `create` entry. A title is required. A create whose client id
+/// was used before changes the task made then instead, so a retry never makes a second one.
+fn create_one(store: &mut Store, client_id: &str, object: &Value) -> Result<Task, Value> {
     let patch = object
         .as_object()
         .ok_or_else(|| tasks::invalid_properties(Vec::new()))?;
     if !patch.contains_key("title") {
         return Err(tasks::invalid_properties(vec!["title".to_string()]));
     }
+    // The task list is set once, here; it is not a property an update may change.
+    let mut fields = patch.clone();
     let mut draft = tasks::blank();
-    tasks::apply_patch(&mut draft, patch).map_err(tasks::invalid_properties)?;
-    let id = store.create(&draft).map_err(fail)?.id;
+    if let Some(list) = fields.remove("taskListId") {
+        draft.list = list
+            .as_str()
+            .ok_or_else(|| tasks::invalid_properties(vec!["taskListId".to_string()]))?
+            .to_string();
+    }
+    tasks::apply_patch(&mut draft, &fields).map_err(tasks::invalid_properties)?;
+    if let Some(existing) = store.find_by_client_id(client_id).map_err(fail)? {
+        draft.id = existing.id.clone();
+        store.replace(&draft).map_err(fail)?;
+        return stored(store, &existing.id);
+    }
+    let id = store.create(&draft, client_id).map_err(fail)?.id;
     stored(store, &id)
 }
 
@@ -162,7 +187,7 @@ fn task_set(store: &mut Store, args: &Value) -> Result<Value, Value> {
 
     if let Some(creates) = args.get("create").and_then(Value::as_object) {
         for (client_id, object) in creates {
-            match create_one(store, object) {
+            match create_one(store, client_id, object) {
                 Ok(task) => {
                     created.insert(client_id.clone(), json!({ "id": task.id, "updated": task.updated }));
                 }
@@ -258,4 +283,38 @@ async fn main() {
         .unwrap_or_else(|error| panic!("could not bind {address}: {error}"));
     println!("jmap stub listening on http://{address}, tasks in {database}");
     axum::serve(listener, app).await.expect("server stopped");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// A database file of its own, so tests never share tasks.
+    fn scratch_store(name: &str) -> Store {
+        let path = std::env::temp_dir().join(format!("jmap-stub-{}-{name}.duckdb", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        Store::open(&path).expect("open a scratch database")
+    }
+
+    #[test]
+    fn a_repeated_create_with_the_same_id_makes_one_task() {
+        let mut store = scratch_store("repeat");
+        let first = create_one(&mut store, "create-1", &json!({"title": "Once", "taskListId": "list-x"})).unwrap();
+        let second = create_one(&mut store, "create-1", &json!({"title": "Edited", "taskListId": "list-x"})).unwrap();
+
+        assert_eq!(first.id, second.id);
+        assert_eq!(second.title, "Edited");
+        assert_eq!(store.list().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn creates_with_different_ids_make_different_tasks() {
+        let mut store = scratch_store("different");
+        let a = create_one(&mut store, "create-1", &json!({"title": "A", "taskListId": "list-x"})).unwrap();
+        let b = create_one(&mut store, "create-2", &json!({"title": "B", "taskListId": "list-x"})).unwrap();
+
+        assert_ne!(a.id, b.id);
+        assert_eq!(store.list().unwrap().len(), 2);
+    }
 }

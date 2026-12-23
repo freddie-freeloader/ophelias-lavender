@@ -7,6 +7,15 @@ import Model exposing (Model)
 import Test exposing (Test, describe, test)
 
 
+withFile : String -> Model
+withFile name =
+    let
+        base =
+            modelWith 0 sample
+    in
+    { base | fileName = name }
+
+
 {-| The model after a change that keeps only the first two items and moves the cursor to the second.
 -}
 changed : Model -> Model
@@ -65,7 +74,32 @@ suite =
                     newer.redo |> Expect.equal []
             ]
         , describe "clear"
-            [ test "forgets the history, so there is nothing to undo" <|
+            [ describe "recordChange"
+                [ test "a change to the same file can be undone" <|
+                    \_ ->
+                        let
+                            start =
+                                withFile "a.org"
+
+                            after =
+                                History.recordChange start (changed start)
+                        in
+                        ( (History.undo after).items, after.fileName ) |> Expect.equal ( sample, "a.org" )
+                , test "a change of file starts a new history, so undo cannot bring back the other file" <|
+                    \_ ->
+                        let
+                            start =
+                                withFile "a.org"
+
+                            switched =
+                                { start | fileName = "b.org", items = [], cursor = 0 }
+
+                            after =
+                                History.recordChange start switched
+                        in
+                        ( (History.undo after).status, (History.undo after).items ) |> Expect.equal ( "Nothing to undo", [] )
+                ]
+            , test "forgets the history, so there is nothing to undo" <|
                 \_ ->
                     History.clear recorded
                         |> History.undo

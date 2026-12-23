@@ -11,7 +11,7 @@ import Test exposing (Test, describe, test)
 
 item : Int -> String -> Keyword -> Item
 item id title keyword =
-    { id = id, title = title, description = "", keyword = keyword, level = 1 }
+    { id = id, title = title, description = "", keyword = keyword, level = 1, tags = "", keep = "", word = "", orgId = "" }
 
 
 remote : String -> String -> String -> String -> Task
@@ -33,7 +33,7 @@ link modified updated remoteId =
 
 run : List Item -> List (Int, Link) -> List Task -> Sync.Plan
 run items links tasks =
-    plan { nextId = 1 } items (Dict.fromList links) tasks
+    plan { nextId = 1, listId = "list-a" } items (Dict.fromList links) tasks
 
 
 suite : Test
@@ -55,10 +55,10 @@ suite =
                     Dict.keys links |> Expect.equal [ 2, 3 ]
             ]
         , describe "plan"
-            [ test "an item never sent is created, under its own id" <|
+            [ test "an item never sent is created, under a client id" <|
                 \_ ->
                     (run [ item 1 "Local" Todo ] [] []).writes
-                        |> Expect.equal [ Create "1" { title = "Local", description = "", progress = "needs-action" } ]
+                        |> Expect.equal [ Create (Sync.clientIdOf "list-a" 1) { title = "Local", description = "", progress = "needs-action" } ]
             , test "a local change newer than the server's copy is sent as an update" <|
                 \_ ->
                     (run [ item 1 "Changed here" Todo ] [ ( 1, link "2026-02-01T00:00:00.000Z" "2026-01-01T00:00:00.000Z" (Just "t1") ) ] [ remote "t1" "Old" "needs-action" "2026-01-01T00:00:00.000Z" ]).writes
@@ -113,7 +113,21 @@ suite =
             , test "a server task removed on the server but changed here is sent again as new" <|
                 \_ ->
                     (run [ item 1 "Changed" Todo ] [ ( 1, link "2026-02-01T00:00:00.000Z" "2026-01-01T00:00:00.000Z" (Just "t1") ) ] []).writes
-                        |> Expect.equal [ Create "1" { title = "Changed", description = "", progress = "needs-action" } ]
+                        |> Expect.equal [ Create (Sync.clientIdOf "list-a" 1) { title = "Changed", description = "", progress = "needs-action" } ]
+            ]
+        , describe "client ids"
+            [ test "a retry of a create sends the same client id, even after the item changed" <|
+                \_ ->
+                    case (run [ item 1 "Changed again" Todo ] [] []).writes of
+                        [ Create clientId _ ] ->
+                            Expect.equal (Sync.clientIdOf "list-a" 1) clientId
+
+                        _ ->
+                            Expect.fail "expected one create"
+            , test "the same item in another file gets another client id" <|
+                \_ ->
+                    (plan { nextId = 1, listId = "list-b" } [ item 1 "Local" Todo ] Dict.empty []).writes
+                        |> Expect.notEqual (run [ item 1 "Local" Todo ] [] []).writes
             ]
         , describe "applyResult"
             [ test "a created task gets its server id and time; an updated one its new time" <|
@@ -121,14 +135,14 @@ suite =
                     let
                         result : SetResult
                         result =
-                            { created = Dict.fromList [ ( "7", { id = "t42", updated = "2026-05-01T00:00:00.000Z" } ) ]
+                            { created = Dict.fromList [ ( "c7", { id = "t42", updated = "2026-05-01T00:00:00.000Z" } ) ]
                             , updated = Dict.fromList [ ( "t1", "2026-05-02T00:00:00.000Z" ) ]
                             , destroyed = []
                             , refused = 0
                             }
 
                         links =
-                            Sync.applyResult result
+                            Sync.applyResult (Dict.fromList [ ( "c7", 7 ) ]) result
                                 (Dict.fromList
                                     [ ( 7, link "2026-04-01T00:00:00.000Z" "" Nothing )
                                     , ( 1, link "2026-04-01T00:00:00.000Z" "2026-01-01T00:00:00.000Z" (Just "t1") )
@@ -140,5 +154,65 @@ suite =
                             [ ( 1, link "2026-04-01T00:00:00.000Z" "2026-05-02T00:00:00.000Z" (Just "t1") )
                             , ( 7, link "2026-04-01T00:00:00.000Z" "2026-05-01T00:00:00.000Z" (Just "t42") )
                             ]
+            ]
+        , describe "lost replies, deletes and files"
+            [ test "a create whose reply was lost is sent again under the same id, so the server can match it" <|
+                \_ ->
+                    let
+                        first =
+                            run [ item 1 "Local" Todo ] [] []
+
+                        retry =
+                            run [ item 1 "Local" Todo ] [] []
+                    in
+                    retry.writes |> Expect.equal first.writes
+            , test "a retried create whose reply arrives links the task it made" <|
+                \_ ->
+                    let
+                        first =
+                            run [ item 1 "Local" Todo ] [] []
+
+                        result : SetResult
+                        result =
+                            { created = Dict.fromList [ ( Sync.clientIdOf "list-a" 1, { id = "t9", updated = "2026-05-01T00:00:00.000Z" } ) ]
+                            , updated = Dict.empty
+                            , destroyed = []
+                            , refused = 0
+                            }
+
+                        links =
+                            Sync.applyResult first.creates result Dict.empty
+                    in
+                    Dict.get 1 links |> Maybe.andThen .remoteId |> Expect.equal (Just "t9")
+            , test "an item deleted here before the server changed its task is restored from the server, not destroyed" <|
+                \_ ->
+                    let
+                        result =
+                            run [] [ ( 1, link "2026-01-01T00:00:00.000Z" "2026-01-01T00:00:00.000Z" (Just "t1") ) ] [ remote "t1" "Changed there" "completed" "2026-02-01T00:00:00.000Z" ]
+                    in
+                    ( result.writes, List.map .title result.items ) |> Expect.equal ( [], [ "Changed there" ] )
+            , test "an item deleted here after the server last changed its task destroys that task" <|
+                \_ ->
+                    let
+                        result =
+                            run [] [ ( 1, link "2026-03-01T00:00:00.000Z" "2026-01-01T00:00:00.000Z" (Just "t1") ) ] [ remote "t1" "Old" "needs-action" "2026-02-01T00:00:00.000Z" ]
+                    in
+                    result.writes |> Expect.equal [ Destroy "t1" ]
+            , test "removing a linked item stamps its link with the time of removal" <|
+                \_ ->
+                    Sync.touch "2026-05-01T00:00:00.000Z" [ item 1 "Gone" Todo ] [] (Dict.fromList [ ( 1, link "2026-01-01T00:00:00.000Z" "2026-01-01T00:00:00.000Z" (Just "t1") ) ])
+                        |> Dict.get 1
+                        |> Maybe.map .modified
+                        |> Expect.equal (Just "2026-05-01T00:00:00.000Z")
+            , test "two files that share an item's number never share a create id" <|
+                \_ ->
+                    let
+                        inA =
+                            plan { nextId = 1, listId = "list-a" } [ item 1 "Same" Todo ] Dict.empty []
+
+                        inB =
+                            plan { nextId = 1, listId = "list-b" } [ item 1 "Same" Todo ] Dict.empty []
+                    in
+                    inA.writes |> Expect.notEqual inB.writes
             ]
         ]

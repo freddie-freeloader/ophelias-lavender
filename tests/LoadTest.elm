@@ -39,34 +39,42 @@ fromSuite =
                     in
                     ( model.items, model.status ) |> Expect.equal ( sample, "Could not read the saved outline" )
             ]
-        , describe "fromOrg"
+        , describe "fromOrgText"
             [ test "replaces the outline with the headlines, titles and descriptions" <|
                 \_ ->
                     let
-                        org =
-                            """[{"level":1,"title":"Project","description":"the plan","keyword":null},{"level":2,"title":"Step","description":"","keyword":"DONE"}]"""
-
                         base =
                             modelWith 0 sample
 
                         model =
-                            Load.fromOrg (decodeJson org) { base | filter = Done }
+                            Load.fromOrgText "* Project\nthe plan\n** DONE Step\n" { base | filter = Done }
                     in
                     ( model.items, model.nextId, model.filter )
                         |> Expect.equal
-                            ( [ { id = 10, title = "Project", description = "the plan", keyword = Outline.Todo, level = 1 }
-                              , { id = 11, title = "Step", description = "", keyword = Outline.Done, level = 2 }
+                            ( [ { id = 10, title = "Project", description = "the plan", keyword = Outline.Todo, level = 1, tags = "", keep = "", word = "", orgId = "" }
+                              , { id = 11, title = "Step", description = "", keyword = Outline.Done, level = 2, tags = "", keep = "", word = "", orgId = "" }
                               ]
                             , 12
                             , All
                             )
-            , test "a file that cannot be read says so and keeps the outline" <|
+            , test "keeps the text before the first headline as the preamble" <|
+                \_ ->
+                    (Load.fromOrgText "#+TITLE: Work\n\n* A\n" (modelWith 0 sample)).preamble
+                        |> Expect.equal "#+TITLE: Work\n\n"
+            , test "forgets the server links of the outline it replaces, so no server task is destroyed" <|
                 \_ ->
                     let
-                        model =
-                            Load.fromOrg (decodeJson "42") (modelWith 0 sample)
+                        base =
+                            let
+                                outline =
+                                    modelWith 0 sample
+                            in
+                            { outline
+                                | links = Dict.fromList [ ( 1, { modified = "", remoteId = Just "t1", remoteUpdated = "" } ) ]
+                            }
                     in
-                    ( model.items, model.status ) |> Expect.equal ( sample, "Could not read that org file" )
+                    (Load.fromOrgText "* Fresh\n" base).links
+                        |> Expect.equal Dict.empty
             ]
         ]
 
@@ -83,7 +91,7 @@ decodeJson text =
 
 savedCopy : Maybe Int -> Store.Stored
 savedCopy savedAt =
-    { file = "notes.org", savedAt = savedAt, items = [], links = Dict.empty }
+    { file = "notes.org", savedAt = savedAt, items = [], links = Dict.empty, preamble = "" }
 
 
 newerSuite : Test

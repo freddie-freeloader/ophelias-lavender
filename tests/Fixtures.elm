@@ -18,7 +18,7 @@ import Outline exposing (Item)
 
 item : Int -> Int -> String -> Item
 item id level title =
-    { id = id, title = title, description = "", keyword = Outline.Todo, level = level }
+    { id = id, title = title, description = "", keyword = Outline.Todo, level = level, tags = "", keep = "", word = "", orgId = "" }
 
 
 sample : List Item

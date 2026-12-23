@@ -113,6 +113,9 @@ type alias Model =
     , files : List String
     , fileName : String
     , pendingOpen : Maybe Opening
+    , syncing : Maybe String
+    , preamble : String
+    , nowMillis : Int
     }
 
 
@@ -123,7 +126,6 @@ type Msg
     | ClickedNewFile
     | FileChosen File
     | FileRead String
-    | OrgParsed Decode.Value
     | ItemsLoaded Decode.Value
     | DebugLoaded Decode.Value
     | DebugRefresh
@@ -159,4 +161,7 @@ initialModel =
     , files = []
     , fileName = "mental-log.org"
     , pendingOpen = Nothing
+    , syncing = Nothing
+    , preamble = ""
+    , nowMillis = 0
     }

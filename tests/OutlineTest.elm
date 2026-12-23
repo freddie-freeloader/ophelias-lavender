@@ -7,7 +7,7 @@ import Test exposing (Test, describe, test)
 
 item : Int -> Int -> String -> Item
 item id level title =
-    { id = id, title = title, description = "", keyword = Outline.Todo, level = level }
+    { id = id, title = title, description = "", keyword = Outline.Todo, level = level, tags = "", keep = "", word = "", orgId = "" }
 
 
 {-| Org-style outline:
