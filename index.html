@@ -12,7 +12,7 @@
   <script type="module">
     // Glue between Elm's ports and the browser side: DuckDB-WASM in OPFS for the
     // saved outline. Built by `glue-build`.
-    import { openStore, listFiles, loadItems, saveItems, deleteFile, saveDraft, flushDrafts, loadDraft, debugInfo } from "./glue/dist/store.bundle.js";
+    import { openStore, listFiles, loadItems, saveItems, deleteFile, searchAll, saveDraft, flushDrafts, loadDraft, debugInfo } from "./glue/dist/store.bundle.js";
 
     await openStore("./glue/node_modules/@duckdb/duckdb-wasm/dist/");
     const app = Elm.Main.init();
@@ -20,6 +20,11 @@
     // Elm sends the whole outline of a file after each change; the store replaces that file's rows.
     // Elm keeps the thought being typed; the glue keeps it in the store, so a reload finds it.
     app.ports.saveDraft.subscribe(({ file, text }) => saveDraft(file, text));
+    app.ports.searchAll.subscribe((text) => {
+      searchAll(text)
+        .then((hits) => app.ports.searchResults.send(hits))
+        .catch((error) => console.error("could not search", error));
+    });
     app.ports.deleteFile.subscribe((file) => deleteFile(file).catch((error) => console.error("could not delete the file", error)));
 
     // Put the caret in the field where the model has it, and focus it when a field opens.
@@ -48,8 +53,8 @@
         .catch((error) => console.error("could not read the draft", error));
     });
 
-    app.ports.saveItems.subscribe(({ file, preamble, items, links }) => {
-      saveItems(file, preamble, items, links).catch((error) => console.error("could not save outline", error));
+    app.ports.saveItems.subscribe(({ file, preamble, folded, items, links }) => {
+      saveItems(file, preamble, folded, items, links).catch((error) => console.error("could not save outline", error));
     });
 
     // Elm asks for the saved outline of a file it is about to open.

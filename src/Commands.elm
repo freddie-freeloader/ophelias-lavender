@@ -24,6 +24,9 @@ type Command
     | Append String
     | Keep String
     | Rename String
+    | Delete
+    | Search String
+    | Find String
     | Quit
     | Unknown String
     | Empty
@@ -62,11 +65,20 @@ parse line =
         "rename" ->
             Rename ""
 
+        "delete" ->
+            Delete
+
+        "find" ->
+            Find ""
+
         "q" ->
             Quit
 
         other ->
-            if String.startsWith "new " other then
+            if String.startsWith "/" other then
+                Search (String.dropLeft 1 other |> String.trim)
+
+            else if String.startsWith "new " other then
                 New (String.dropLeft 4 other |> String.trim)
 
             else if String.startsWith "append " other then
@@ -74,6 +86,9 @@ parse line =
 
             else if String.startsWith "keep " other then
                 Keep (String.dropLeft 5 other |> String.trim)
+
+            else if String.startsWith "find " other then
+                Find (String.dropLeft 5 other |> String.trim)
 
             else if String.startsWith "rename " other then
                 Rename (String.dropLeft 7 other |> String.trim)
@@ -111,7 +126,19 @@ run command model =
             model
 
         Rename _ ->
-            -- Changes the saved file's name, so the app does it (see Main.renameFile).
+            -- Changes the saved file's name, so the app does it (see Main.renameFileTo).
+            model
+
+        Delete ->
+            -- Asks first, and removes the file, so the app does it (see Main.askDelete).
+            model
+
+        Search _ ->
+            -- Moves the cursor, so the app does it (see Main.searchFor).
+            model
+
+        Find _ ->
+            -- Searches every file, so the app does it (see Main.findAcross).
             model
 
         Clear ->
@@ -140,5 +167,5 @@ run command model =
 
 helpText : String
 helpText =
-    "j/k move  o/O add  s subtask  > < indent  e title  E description  Enter state  u undo  Ctrl-r redo  x delete  p/P paste  f filter  :new name  new file  :append name  add this page to a file  :keep name  keep this page as a file  :rename name  rename this file  : command"
+    "j/k move  o/O add  s subtask  > < indent  e title  E description  Enter state  u undo  Ctrl-r redo  x delete  p/P paste  f filter  :new name  new file  :append name  add this page to a file  :keep name  keep this page as a file  / text  search this file  :find text  search every file  n N next and previous match  :rename name  rename this file  :delete  delete this file, after asking  : command"
 

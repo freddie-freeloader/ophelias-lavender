@@ -5,6 +5,8 @@ port module Ports exposing
     , filesLoaded
     , draftLoaded
     , deleteFile
+    , searchAll
+    , searchResults
     , fieldCursor
     , loadDraft
     , loadStored
@@ -53,6 +55,16 @@ port loadStored : String -> Cmd msg
 `focus` is set (on entering insert mode). The page sets it after the view is drawn.
 -}
 port fieldCursor : { caret : Int, focus : Bool } -> Cmd msg
+
+
+{-| Search every saved file for a text. The hits come back on `searchResults`.
+-}
+port searchAll : String -> Cmd msg
+
+
+{-| The hits of a search over every saved file, as the glue reports them.
+-}
+port searchResults : (Decode.Value -> msg) -> Sub msg
 
 
 {-| Remove a file's saved outline, its drafts and its place in the list, from the browser's database.

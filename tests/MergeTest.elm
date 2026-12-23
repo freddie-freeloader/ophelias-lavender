@@ -20,6 +20,7 @@ saved =
     , items = [ item 1 1 "Existing", item 2 2 "Under it" ]
     , links = Dict.empty
     , preamble = "#+TITLE: Work\n"
+    , folded = []
     }
 
 
@@ -87,6 +88,10 @@ appendSuite =
             \_ ->
                 Commands.parse "rename shopping"
                     |> Expect.equal (Commands.Rename "shopping")
+        , test ":delete asks for the file" <|
+            \_ ->
+                Commands.parse "delete"
+                    |> Expect.equal Commands.Delete
         , test "taking back an append puts the page back as it was" <|
             \_ ->
                 let

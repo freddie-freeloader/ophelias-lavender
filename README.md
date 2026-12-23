@@ -47,6 +47,9 @@ Normal mode:
 | `x` or `dd` | delete the task and its subtree (it goes on a paste stack) |
 | `p` / `P` | paste the most recently deleted subtree below / above the selected task |
 | `f` | cycle the filter: all, open, done |
+| `/` | search this file: type text and Enter. Matching tasks are highlighted and the cursor goes to the first. `n` / `N` move to the next / previous match; Esc clears the search. |
+| `z` | fold or open the selected branch. A folded branch shows only its title; what is folded is remembered for each file. |
+| `Z` | zoom into the selected branch, which fills the page. Esc, or the "Whole file" button, goes back. Saving still saves the whole file. |
 | `:` | command line (Esc cancels) |
 | `?` | key help |
 
@@ -106,9 +109,11 @@ Type `:` then one of:
 | --- | --- |
 | `:w` | save the current file as a download (named after the current file) |
 | `:new name` | start a new, empty file. `.org` is added when missing; an existing name is refused. |
+| `:delete` | delete the open file from this browser, after asking. `y` deletes; any other key keeps it. Its tasks on the server are kept, not deleted. The next file in the list opens, or the page is empty when none is left. |
 | `:rename name` | give the saved file a new name, keeping its thoughts, links and order. A name that already exists is refused. |
 | `:keep name` | keep this page as `name.org`, with all its thoughts. The dated page leaves the file list. A name that already exists is refused, and `:append` is suggested. |
 | `:append name` | add this page's thoughts to the end of a saved file, in order, and open that file. The thoughts get new ids and lose their sync links, so they are sent to that file's list as new tasks. The page leaves the file list. `u` takes them back out and brings the page back, as long as nothing else has changed the file. An unknown name changes nothing. |
+| `:find text` | search every saved file, and list each match with its file name. Choosing one opens its file with that task selected. |
 | `:jmap` | sync tasks with the JMAP stub (see below) |
 | `:clear` | remove finished subtrees |
 | `:debug` | show the state of the DuckDB store |

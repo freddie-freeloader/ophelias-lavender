@@ -14,6 +14,7 @@ import Outline
 import Org
 import Sync
 import Selection
+import Set
 import Store
 
 
@@ -40,6 +41,8 @@ useSaved stored model =
             , nextId = Store.nextIdAfter stored.items
             , links = stored.links
             , preamble = stored.preamble
+            , folded = Set.fromList stored.folded
+            , zoomed = Nothing
             , capturing = False
             , cursor = 0
             , fileName = stored.file
@@ -105,6 +108,7 @@ appendedFrom stored model =
     , targetItems = stored.items
     , targetLinks = stored.links
     , targetPreamble = stored.preamble
+    , targetFolded = stored.folded
     , pageName = model.fileName
     , pageItems = model.items
     , pageLinks = model.links
@@ -127,6 +131,8 @@ takeBack record model =
         , cursor = 0
         , mode = Normal
         , appended = Nothing
+        , folded = Set.empty
+        , zoomed = Nothing
         , files = addFile record.pageName model.files
         , status = "Took the thoughts out of " ++ record.target ++ "; the page is back"
     }

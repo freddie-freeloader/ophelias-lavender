@@ -53,6 +53,8 @@ export interface StoredOutline {
   readonly items: StoredItem[];
   readonly links: StoredLink[];
   readonly preamble: string;
+  /** Ids of the items whose branches are folded (closed). */
+  readonly folded: number[];
 }
 
 /** The store's state, for the debug panel. `debugInfo` never throws. */
@@ -154,6 +156,7 @@ export async function openStore(bundleDir: string): Promise<void> {
      )`,
   );
   await conn.query("ALTER TABLE files ADD COLUMN IF NOT EXISTS preamble VARCHAR DEFAULT ''");
+  await conn.query("ALTER TABLE files ADD COLUMN IF NOT EXISTS folded VARCHAR DEFAULT ''");
   await conn.query(
     `CREATE TABLE IF NOT EXISTS drafts (
        file VARCHAR PRIMARY KEY,
@@ -167,14 +170,16 @@ export async function openStore(bundleDir: string): Promise<void> {
 export async function loadItems(file: string): Promise<StoredOutline> {
   const conn = requireConnection();
 
-  const saved = await conn.prepare("SELECT saved_at, preamble FROM files WHERE name = ?");
+  const saved = await conn.prepare("SELECT saved_at, preamble, folded FROM files WHERE name = ?");
   let savedAt: number | null = null;
   let preamble = "";
+  let folded: number[] = [];
   try {
     const rows = (await saved.query(file)).toArray();
     if (rows.length > 0) {
       savedAt = Number(rows[0]?.saved_at);
       preamble = String(rows[0]?.preamble ?? "");
+      folded = parseIds(String(rows[0]?.folded ?? ""));
     }
   } finally {
     await saved.close();
@@ -200,7 +205,15 @@ export async function loadItems(file: string): Promise<StoredOutline> {
     await linkRows.close();
   }
 
-  return { file, savedAt, items, links, preamble };
+  return { file, savedAt, items, links, preamble, folded };
+}
+
+/** Ids written as a comma-separated list, as the files table keeps them. */
+function parseIds(text: string): number[] {
+  return text
+    .split(",")
+    .map((part) => Number(part))
+    .filter((id) => Number.isInteger(id));
 }
 
 function toStoredLink(row: Record<string, unknown>): StoredLink {
@@ -318,16 +331,18 @@ export async function loadDraft(file: string): Promise<string> {
 export function saveItems(
   file: string,
   preamble: string,
+  folded: readonly number[],
   items: readonly StoredItem[],
   links: readonly StoredLink[],
 ): Promise<void> {
-  writes = writes.catch(() => undefined).then(() => write(file, preamble, items, links));
+  writes = writes.catch(() => undefined).then(() => write(file, preamble, folded, items, links));
   return writes;
 }
 
 async function write(
   file: string,
   preamble: string,
+  folded: readonly number[],
   items: readonly StoredItem[],
   links: readonly StoredLink[],
 ): Promise<void> {
@@ -391,9 +406,9 @@ async function write(
     } finally {
       await removeTime.close();
     }
-    const addTime = await conn.prepare("INSERT INTO files (name, saved_at, preamble) VALUES (?, ?, ?)");
+    const addTime = await conn.prepare("INSERT INTO files (name, saved_at, preamble, folded) VALUES (?, ?, ?, ?)");
     try {
-      await addTime.query(file, Date.now(), preamble);
+      await addTime.query(file, Date.now(), preamble, folded.join(","));
     } finally {
       await addTime.close();
     }
@@ -474,6 +489,31 @@ function requireConnection(): duckdb.AsyncDuckDBConnection {
     throw new Error("store is not open: call openStore first");
   }
   return connection;
+}
+
+/** A thought found by a search: the file it is in, its id there, and its title. */
+export interface SearchHit {
+  file: string;
+  id: number;
+  title: string;
+}
+
+/**
+ * Thoughts in every saved file whose title or description contains the text, ignoring case.
+ * Call after `openStore`.
+ */
+export async function searchAll(text: string): Promise<SearchHit[]> {
+  const conn = requireConnection();
+  const pattern = `%${text.toLowerCase().replace(/[\\%_]/g, "\\$&")}%`;
+  const statement = await conn.prepare(
+    "SELECT file, id, title FROM outlines WHERE lower(title) LIKE ? ESCAPE '\\' OR lower(description) LIKE ? ESCAPE '\\' ORDER BY file, pos LIMIT 200",
+  );
+  try {
+    const rows = (await statement.query(pattern, pattern)).toArray();
+    return rows.map((row) => ({ file: String(row.file), id: Number(row.id), title: String(row.title) }));
+  } finally {
+    await statement.close();
+  }
 }
 
 /** The names of the files that have a saved outline, in name order. Call after `openStore`. */

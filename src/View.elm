@@ -13,7 +13,7 @@ import Flowers.Button as Button
 import Flowers.Choice as Choice
 import Flowers.TopBar as TopBar
 import Buffer
-import Html exposing (Html, div, input, kbd, label, li, option, p, select, span, text, ul)
+import Html exposing (Html, button, div, input, kbd, label, li, option, p, select, span, text, ul)
 import Html.Attributes as Attr
 import Html.Keyed as Keyed
 import Html.Events as Events
@@ -21,6 +21,8 @@ import Json.Decode as Decode
 import Model exposing (Filter(..), Mode(..), Model, Msg(..), Part(..))
 import Outline exposing (Item, isDone, keywordName)
 import Selection exposing (fullIndexOf, visible)
+import Set
+import Store
 
 
 view : Model -> Html Msg
@@ -39,7 +41,7 @@ view model =
 
           else if typing model then
             Html.main_ [ Attr.class "todo-panel" ]
-                [ viewList model
+                [ listOrResults model
                 , DebugView.view model
                 , statusBar model
                 ]
@@ -47,7 +49,7 @@ view model =
           else
             Html.main_ [ Attr.class "todo-panel" ]
                 [ toolbar model
-                , viewList model
+                , listOrResults model
                 , DebugView.view model
                 , statusBar model
                 , hints
@@ -72,6 +74,97 @@ typing model =
 
         Normal ->
             False
+
+
+{-| The outline, or the matches of a search over every file while they are on screen.
+-}
+listOrResults : Model -> Html Msg
+listOrResults model =
+    case model.results of
+        Just results ->
+            resultsView results
+
+        Nothing ->
+            div [] [ zoomBar model, viewList model ]
+
+
+{-| Shows which branch the page is filled with, and a way back to the whole file.
+-}
+zoomBar : Model -> Html Msg
+zoomBar model =
+    case model.zoomed of
+        Nothing ->
+            text ""
+
+        Just id ->
+            let
+                title =
+                    List.filter (\item -> item.id == id) model.items
+                        |> List.head
+                        |> Maybe.map .title
+                        |> Maybe.withDefault ""
+            in
+            div [ Attr.class "zoom-bar" ]
+                [ span [] [ text ("Zoomed into " ++ title) ]
+                , Button.view Button.Ghost [ Events.onClick ClearZoom ] [ text "Whole file" ]
+                ]
+
+
+{-| The fold mark and the zoom mark, on a branch only.
+-}
+branchButtons : Model -> Item -> Html Msg
+branchButtons model item =
+    if Selection.hasChildren model item then
+        let
+            folded =
+                Set.member item.id model.folded
+        in
+        span [ Attr.class "branch-buttons" ]
+            [ button
+                [ Attr.class "branch-button"
+                , Attr.type_ "button"
+                , Attr.attribute "aria-label" (if folded then "Open this branch" else "Fold this branch")
+                , Events.onClick (FoldClicked item.id)
+                ]
+                [ text (if folded then "▸" else "▾") ]
+            , button
+                [ Attr.class "branch-button"
+                , Attr.type_ "button"
+                , Attr.attribute "aria-label" "Zoom into this branch"
+                , Events.onClick (ZoomClicked item.id)
+                ]
+                [ text "⤢" ]
+            ]
+
+    else
+        text ""
+
+
+resultsView : Store.Results -> Html Msg
+resultsView results =
+    div [ Attr.class "results" ]
+        [ div [ Attr.class "results-head" ]
+            [ span [] [ text ("Matches for " ++ results.query) ]
+            , Button.view Button.Ghost [ Events.onClick CloseResults ] [ text "Close" ]
+            ]
+        , if List.isEmpty results.hits then
+            p [ Attr.class "empty" ] [ text "Nothing matches in any file." ]
+
+          else
+            ul [ Attr.class "results-list", Attr.attribute "aria-label" "Search results" ]
+                (List.map hitRow results.hits)
+        ]
+
+
+hitRow : Store.Hit -> Html Msg
+hitRow hit =
+    li []
+        [ Button.view Button.Plain [ Events.onClick (OpenHit hit.file hit.id) ]
+            [ span [ Attr.class "hit-file" ] [ text hit.file ]
+            , text " "
+            , span [ Attr.class "hit-title" ] [ text hit.title ]
+            ]
+        ]
 
 
 {-| The calm stop: this page's thoughts, and three choices for them. The page is already saved.
@@ -214,6 +307,7 @@ todoRow model index item =
         [ Attr.classList
             [ ( "todo-item", True )
             , ( "is-cursor", index == model.cursor && model.mode /= Insert )
+            , ( "is-match", isMatch model item )
             , ( "is-done", isDone item )
             , ( "is-doing", item.keyword == Outline.Doing )
             ]
@@ -222,9 +316,22 @@ todoRow model index item =
         [ span [ Attr.class "todo-stars" ] [ text (String.repeat item.level "*") ]
         , span [ Attr.class "todo-mark" ] [ text (keywordName item.keyword) ]
         , progressBadge model item
+        , branchButtons model item
         , div [ Attr.class "todo-body" ]
             (span [ Attr.class "todo-text" ] [ text item.title ] :: descriptionLines item)
         ]
+
+
+{-| Whether the item is a match of the search on screen.
+-}
+isMatch : Model -> Item -> Bool
+isMatch model item =
+    case model.search of
+        Just text ->
+            Selection.matchesText text item
+
+        Nothing ->
+            False
 
 
 descriptionLines : Item -> List (Html Msg)
@@ -375,7 +482,13 @@ statusBar model =
             Command _ ->
                 -- A real field, so a phone keyboard can type the command.
                 span [ Attr.class "status-text command-line" ]
-                    [ text ":"
+                    [ text
+                        (if String.startsWith "/" detail then
+                            ""
+
+                         else
+                            ":"
+                        )
                     , input
                         [ Attr.id "field"
                         , Attr.class "command-input"

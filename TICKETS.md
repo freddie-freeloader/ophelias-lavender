@@ -474,13 +474,15 @@ outline is shared work with OML0005.
 
 ## OML0006: Delete a file, with confirmation
 
-**Type:** Feature · **Phase:** 4 · **Status:** Open
+**Type:** Feature · **Phase:** 4 · **Status:** Done
 
 **Acceptance**
 - `:delete` asks for confirmation before removing the saved outline.
 - After deleting, the app opens another file, or an empty state if none are left.
 - The confirmation says what happens to the file's server tasks (to decide: keep or destroy them).
 - The README describes the confirmation.
+
+**Done:** `:delete` asks first (`Main.askDelete`); the next key answers, `y` deletes, anything else keeps the file (`Main.answerDelete`). Decided: the file's server tasks are kept, not destroyed, and the confirmation says so. The page is emptied before the delete, so a later save cannot write the file back; the next file in the list opens (`Main.deleteCurrent`), or the page is empty when none is left. The README lists the command. Tests: the parse in `tests/MergeTest.elm`; checked in the browser: `n` kept the file, `y` deleted it and opened the next, and the last delete left an empty page.
 
 **Files:** `src/Files.elm`, `src/Commands.elm`, `glue/src/store.ts`
 
@@ -499,28 +501,32 @@ outline is shared work with OML0005.
 
 ## OML0009: Search tasks in the current file
 
-**Type:** Feature · **Phase:** 4 · **Status:** Open
+**Type:** Feature · **Phase:** 4 · **Status:** Done
 
 **Acceptance**
 - A key (to choose, for example `/`) opens a search field. Matching tasks are highlighted, and `n` / `N` move between them.
 - Esc leaves search.
 - The key is added to the key list (see OML0013).
 
+**Done:** `/` opens the command line with `/` in it (so a phone keyboard works too). Enter with `/text` sets `Model.search`; thoughts whose title or description contains the text (ignoring case) get the `is-match` highlight, and the cursor goes to the first match after it. `n` / `N` step between matches (wrapping) only while a search is on, so `n` still toggles a note otherwise. Esc clears it. Logic in `Selection.matchesText` and `Selection.stepToMatch`; tests in `tests/SearchTest.elm`. Checked in the browser: 2 matches for "apple", `n` moved to the second, Esc cleared it.
+
 **Files:** `src/Main.elm`, `src/Vim.elm`, `src/View.elm`
 
 ## OML0010: Search tasks across all files
 
-**Type:** Feature · **Phase:** 4 · **Status:** Open · **Depends on:** OML0009
+**Type:** Feature · **Phase:** 4 · **Status:** Done · **Depends on:** OML0009
 
 **Acceptance**
 - Search results list the file name and task title.
 - Choosing a result opens that file and selects the task.
 
-**Files:** `src/Files.elm`, `glue/src/store.ts`, `src/View.elm`
+**Done:** `:find text` asks the glue (`searchAll`, a `LIKE` query over `outlines`) for every saved file's matches, over the `searchAll` / `searchResults` ports. The results replace the outline with "file title" rows (`Main.findAcross`, `View.resultsView`). Choosing one opens its file and selects the thought once the file has loaded (`pendingSelect`). Checked in the browser: "apple" found 3 across two files, and choosing the one in the other file opened it with that thought selected.
+
+**Files:** `src/Commands.elm`, `src/Main.elm`, `src/Model.elm`, `src/Ports.elm`, `src/Store.elm`, `src/View.elm`, `glue/src/store.ts`, `index.html`, `app.css`
 
 ## OML0045: Fold a branch
 
-**Type:** Feature · **Phase:** 4 · **Status:** Open
+**Type:** Feature · **Phase:** 4 · **Status:** Done
 
 Mockup: screen 6, "One branch, the rest folded away".
 
@@ -529,11 +535,13 @@ Mockup: screen 6, "One branch, the rest folded away".
 - Moving skips what is folded, and moving, deleting or refiling a folded branch takes all of it.
 - What is folded is remembered per file.
 
+**Done:** `z` folds or opens the selected branch; a fold mark on each branch with children does the same on click (`FoldClicked`). A folded branch keeps its title and hides what is under it (`Selection.hideFolded`, applied after the filter, so moving skips it). Folds are a set of item ids on `Model.folded`, saved with the file as a `folded` list in the `files` table (`Store.encodeSave` drops ids that are no longer items). Deleting a folded branch already takes all of it (`Outline.deleteSubtree`). Tests: `tests/FoldTest.elm`. Checked in the browser: a fold hid "banana", survived a reload, the fold mark opened it again. Pick `z`, since `Tab` is taken.
+
 **Files:** `src/Outline.elm`, `src/Selection.elm`, `src/Vim.elm`, `src/View.elm`, `src/Store.elm`, `glue/src/store.ts`, `README.md`
 
 ## OML0046: Zoom into a branch
 
-**Type:** Feature · **Phase:** 4 · **Status:** Open
+**Type:** Feature · **Phase:** 4 · **Status:** Done
 
 Mockup: screen 6, "One branch, the rest folded away".
 
@@ -541,6 +549,8 @@ Mockup: screen 6, "One branch, the rest folded away".
 - A key and a click fill the page with one branch. The rest of the file is out of sight.
 - The file name stays visible, with one step back to the whole file.
 - Edits while zoomed change only that branch, and saving still saves the whole file.
+
+**Done:** `Z` zooms into the selected branch (`Model.zoomed`, a session-only item id; zooming is not saved). `Selection.visible` shows only that branch, and a zoom bar shows the branch's title with a "Whole file" button; Esc goes back too. Edits are by item id, so they change the whole file's list and saving still writes it all. Tests in `tests/FoldTest.elm`. Checked in the browser: `Z` showed only "apple pie" with the zoom bar, and Esc returned to the whole file.
 
 **Files:** `src/Model.elm`, `src/Selection.elm`, `src/Vim.elm`, `src/View.elm`, `src/Main.elm`, `README.md`
 

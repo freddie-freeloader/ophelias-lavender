@@ -38,6 +38,9 @@ type Action
     | Add Direction
     | CycleFilter
     | OpenCommand
+    | OpenSearch
+    | ToggleFold
+    | Zoom
     | Rest
     | Help
     | TabIndent
@@ -92,6 +95,12 @@ single key =
         "Enter" ->
             ( Nothing, Just CycleState )
 
+        "z" ->
+            ( Nothing, Just ToggleFold )
+
+        "Z" ->
+            ( Nothing, Just Zoom )
+
         "n" ->
             ( Nothing, Just ToggleNote )
 
@@ -133,6 +142,9 @@ single key =
 
         ":" ->
             ( Nothing, Just OpenCommand )
+
+        "/" ->
+            ( Nothing, Just OpenSearch )
 
         "?" ->
             ( Nothing, Just Help )

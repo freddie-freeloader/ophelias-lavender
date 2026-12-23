@@ -48,6 +48,7 @@ import Outline
 import Ports
 import Selection exposing (moveCursor, visible)
 import Store
+import Set
 import Sync
 import Task
 import Time
@@ -73,6 +74,7 @@ subscriptions _ =
         , Ports.itemsLoaded ItemsLoaded
         , Ports.draftLoaded DraftLoaded
         , Ports.debugLoaded DebugLoaded
+        , Ports.searchResults SearchResults
         , Ports.filesLoaded FilesLoaded
         , Time.every 200 Tick
         ]
@@ -111,6 +113,166 @@ appendTo raw model =
 
     else
         ( { model | pendingMerge = Just target, status = "Adding to " ++ target ++ "..." }, Ports.loadStored target )
+
+
+{-| The cursor goes to the thought an opened search result points at, once its file has loaded.
+-}
+selectPending : Model -> Model
+selectPending model =
+    case model.pendingSelect of
+        Just id ->
+            Selection.selectById id { model | pendingSelect = Nothing }
+
+        Nothing ->
+            model
+
+
+{-| `:find text`: search every saved file. The hits arrive on `SearchResults`.
+-}
+findAcross : String -> Model -> ( Model, Cmd Msg )
+findAcross raw model =
+    let
+        text =
+            String.trim raw
+    in
+    if text == "" then
+        ( { model | status = "Search for what? Like :find milk" }, Cmd.none )
+
+    else
+        ( { model | results = Just { query = text, hits = [] }, status = "Searching all files..." }
+        , Ports.searchAll text
+        )
+
+
+itemById : Int -> Model -> Maybe Outline.Item
+itemById id model =
+    List.filter (\item -> item.id == id) model.items
+        |> List.head
+
+
+{-| `z`, or the fold mark on a branch: close the branch, or open it again.
+-}
+foldItem : Outline.Item -> Model -> Model
+foldItem item model =
+    if not (Selection.hasChildren model item) then
+        { model | status = "Nothing under " ++ item.title ++ " to fold" }
+
+    else if Set.member item.id model.folded then
+        { model | folded = Set.remove item.id model.folded, status = "Opened " ++ item.title }
+
+    else
+        { model | folded = Set.insert item.id model.folded, status = "Folded " ++ item.title ++ ". Its branch is closed" }
+
+
+{-| `Z`: fill the page with the selected branch. Esc, or the "Whole file" button, goes back.
+-}
+zoomInto : Outline.Item -> Model -> Model
+zoomInto item model =
+    Selection.selectById item.id
+        { model | zoomed = Just item.id, status = "Zoomed into " ++ item.title ++ ". Esc goes back to the whole file" }
+
+
+zoomOut : Model -> Model
+zoomOut model =
+    case model.zoomed of
+        Nothing ->
+            model
+
+        Just id ->
+            Selection.selectById id { model | zoomed = Nothing, status = "Showing the whole file" }
+
+
+{-| `/text`: search the file. The cursor goes to the first match after it, and the
+matches are highlighted until the search is cleared.
+-}
+searchFor : String -> Model -> Model
+searchFor text model =
+    if text == "" then
+        { model | search = Nothing, status = "Search cleared" }
+
+    else
+        let
+            hits =
+                List.length (List.filter (Selection.matchesText text) (Selection.visible model))
+
+            next =
+                Selection.stepToMatch 1 { model | search = Just text }
+        in
+        { next
+            | status =
+                if hits == 0 then
+                    "No matches for " ++ text
+
+                else
+                    String.fromInt hits ++ " match" ++ (if hits == 1 then "" else "es") ++ " for " ++ text ++ ". n and N move between them"
+        }
+
+
+{-| `:delete`: ask first. The next key answers: `y` deletes, any other key keeps the file.
+-}
+askDelete : Model -> ( Model, Cmd Msg )
+askDelete model =
+    if model.fileName == "" then
+        ( { model | status = "Nothing to delete: this page is not saved yet" }, Cmd.none )
+
+    else
+        ( { model
+            | confirmDelete = True
+            , status = "Delete " ++ model.fileName ++ "? Its thoughts leave this browser; its tasks on the server are kept. y deletes, any other key keeps it."
+          }
+        , Cmd.none
+        )
+
+
+answerDelete : String -> Model -> ( Model, Cmd Msg )
+answerDelete key model =
+    if key == "y" then
+        deleteCurrent model
+
+    else
+        ( { model | confirmDelete = False, status = "Kept " ++ model.fileName }, Cmd.none )
+
+
+{-| Remove the open file from this browser, then open the next file in the list. With no
+file left, the page is empty and the next thought starts a new one. The page is emptied
+first, so a later save cannot write the removed file back.
+-}
+deleteCurrent : Model -> ( Model, Cmd Msg )
+deleteCurrent model =
+    let
+        gone =
+            model.fileName
+
+        remaining =
+            List.filter (\file -> file /= gone && file /= "") model.files
+
+        emptied =
+            History.clear
+                { model
+                    | fileName = ""
+                    , items = []
+                    , links = Dict.empty
+                    , preamble = ""
+                    , cursor = 0
+                    , nextId = 1
+                    , capturing = True
+                    , mode = Normal
+                    , confirmDelete = False
+                    , appended = Nothing
+                    , pendingOpen = Nothing
+                    , files = remaining
+                }
+    in
+    case remaining of
+        [] ->
+            ( { emptied | status = "Deleted " ++ gone ++ ". No files are left; type a thought to start one" }
+            , Ports.deleteFile gone
+            )
+
+        next :: _ ->
+            ( { emptied | status = "Deleted " ++ gone ++ "; opening " ++ next }
+            , Cmd.batch [ Ports.deleteFile gone, Ports.loadStored next ]
+            )
 
 
 {-| `:rename name`: the saved file gets a new name, and keeps its thoughts, links and order.
@@ -215,6 +377,8 @@ finishMerge target value model =
                                 , items = merged
                                 , links = stored.links
                                 , preamble = stored.preamble
+                                , folded = Set.fromList stored.folded
+                                , zoomed = Nothing
                                 , cursor = 0
                                 , files = List.filter (\name -> name /= oldName) model.files
                                 , capturing = False
@@ -226,7 +390,7 @@ finishMerge target value model =
                 in
                 ( opened
                 , Cmd.batch
-                    [ Ports.saveItems (Store.encodeSave target stored.preamble merged stored.links)
+                    [ Ports.saveItems (Store.encodeSave target stored.preamble (Set.fromList stored.folded) merged stored.links)
                     , Ports.deleteFile oldName
                     ]
                 )
@@ -243,7 +407,7 @@ undoOrTakeBack model =
         Just record ->
             if List.isEmpty model.undo then
                 ( Load.takeBack record model
-                , Ports.saveItems (Store.encodeSave record.target record.targetPreamble record.targetItems record.targetLinks)
+                , Ports.saveItems (Store.encodeSave record.target record.targetPreamble (Set.fromList record.targetFolded) record.targetItems record.targetLinks)
                 )
 
             else
@@ -397,7 +561,7 @@ updateNow msg model =
             Files.nameUnnamedPage next.zone (Time.millisToPosix next.nowMillis) next
     in
     if needsSave msg model named then
-        ( named, Cmd.batch [ cmd, Ports.saveItems (Store.encodeSave named.fileName named.preamble named.items named.links) ] )
+        ( named, Cmd.batch [ cmd, Ports.saveItems (Store.encodeSave named.fileName named.preamble named.folded named.items named.links) ] )
 
     else
         ( named, cmd )
@@ -414,7 +578,7 @@ needsSave msg before after =
 
         _ ->
             -- A page with no name yet has nothing to save.
-            after.fileName /= "" && (after.items /= before.items || after.links /= before.links || after.fileName /= before.fileName)
+            after.fileName /= "" && (after.items /= before.items || after.links /= before.links || after.fileName /= before.fileName || after.folded /= before.folded)
 
 
 {-| The messages that change the outline by hand. Only these stamp the items
@@ -478,7 +642,55 @@ step msg model =
                         ( loaded, cmd ) =
                             loadedSaved value model
                     in
-                    ( loaded, Cmd.batch [ cmd, Ports.loadDraft loaded.fileName ] )
+                    ( selectPending loaded, Cmd.batch [ cmd, Ports.loadDraft loaded.fileName ] )
+
+        FoldClicked id ->
+            ( case itemById id model of
+                Just item ->
+                    foldItem item model
+
+                Nothing ->
+                    model
+            , Cmd.none
+            )
+
+        ZoomClicked id ->
+            ( case itemById id model of
+                Just item ->
+                    zoomInto item model
+
+                Nothing ->
+                    model
+            , Cmd.none
+            )
+
+        ClearZoom ->
+            ( zoomOut model, Cmd.none )
+
+        SearchResults value ->
+            case Decode.decodeValue Store.hitsDecoder value of
+                Ok hits ->
+                    ( { model
+                        | results = Maybe.map (\found -> { found | hits = hits }) model.results
+                        , status = String.fromInt (List.length hits) ++ " found in all files"
+                      }
+                    , Cmd.none
+                    )
+
+                Err _ ->
+                    ( { model | status = "Could not search the files" }, Cmd.none )
+
+        OpenHit file id ->
+            if file == model.fileName then
+                ( Selection.selectById id { model | results = Nothing }, Cmd.none )
+
+            else
+                ( { model | results = Nothing, pendingSelect = Just id, status = "Opening " ++ file ++ "..." }
+                , Ports.loadStored file
+                )
+
+        CloseResults ->
+            ( { model | results = Nothing }, Cmd.none )
 
         ClickedDone ->
             ( restPage model, Cmd.none )
@@ -682,6 +894,9 @@ handleKey key model =
         else
             ( model, Cmd.none )
 
+    else if model.confirmDelete then
+        answerDelete key model
+
     else
         handleTypedKey key model
 
@@ -702,8 +917,39 @@ handleTypedKey key model =
             commandKey key line model
 
 
+{-| While a search is on, `n` and `N` move between its matches, and Esc clears it.
+Otherwise the keys mean what they always mean.
+-}
 normalKey : String -> Model -> ( Model, Cmd Msg )
 normalKey key model =
+    if key == "Escape" && model.results /= Nothing then
+        ( { model | results = Nothing }, Cmd.none )
+
+    else if key == "Escape" && model.zoomed /= Nothing then
+        ( zoomOut model, Cmd.none )
+
+    else
+        normalSearchKey key model
+
+
+normalSearchKey : String -> Model -> ( Model, Cmd Msg )
+normalSearchKey key model =
+    case ( model.search, key ) of
+        ( Just _, "n" ) ->
+            ( Selection.stepToMatch 1 model, Cmd.none )
+
+        ( Just _, "N" ) ->
+            ( Selection.stepToMatch (-1) model, Cmd.none )
+
+        ( Just _, "Escape" ) ->
+            ( { model | search = Nothing, status = "Search cleared" }, Cmd.none )
+
+        _ ->
+            normalAction key model
+
+
+normalAction : String -> Model -> ( Model, Cmd Msg )
+normalAction key model =
     let
         ( pending, action ) =
             Vim.normal model.pending key
@@ -749,6 +995,22 @@ runAction action model =
         Vim.Delete ->
             Actions.deleteSelected model
 
+        Vim.ToggleFold ->
+            case Selection.selectedItem model of
+                Just item ->
+                    foldItem item model
+
+                Nothing ->
+                    { model | status = "Nothing to fold" }
+
+        Vim.Zoom ->
+            case Selection.selectedItem model of
+                Just item ->
+                    zoomInto item model
+
+                Nothing ->
+                    { model | status = "Nothing to zoom into" }
+
         Vim.Paste ->
             Actions.pasteDeleted False model
 
@@ -784,6 +1046,9 @@ runAction action model =
 
         Vim.OpenCommand ->
             { model | mode = Command "" }
+
+        Vim.OpenSearch ->
+            { model | mode = Command "/" }
 
         Vim.TabIndent ->
             Actions.tabIndent model
@@ -833,6 +1098,15 @@ commandKey key line model =
 
                 Commands.Rename name ->
                     renameFileTo name left
+
+                Commands.Delete ->
+                    askDelete left
+
+                Commands.Search text ->
+                    ( searchFor text left, Cmd.none )
+
+                Commands.Find text ->
+                    findAcross text left
 
                 command ->
                     ( Commands.run command left, Cmd.none )

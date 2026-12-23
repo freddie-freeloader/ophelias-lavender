@@ -1,4 +1,4 @@
-module Store exposing (DebugInfo, Stored, StoredFile, TableRow, debugDecoder, encodeItems, encodeSave, filesDecoder, itemsDecoder, linksDecoder, nextIdAfter, storedDecoder)
+module Store exposing (DebugInfo, Hit, Results, Stored, StoredFile, TableRow, debugDecoder, encodeItems, encodeSave, filesDecoder, hitsDecoder, itemsDecoder, linksDecoder, nextIdAfter, storedDecoder)
 
 {-| Turning the outline into JSON for the DuckDB store, and back.
 
@@ -13,6 +13,7 @@ persisted in OPFS. Elm only needs the JSON shape.
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
 import Dict exposing (Dict)
+import Set exposing (Set)
 import Outline exposing (Item, Keyword, keywordFromName, keywordName)
 import Sync exposing (Link)
 
@@ -74,14 +75,22 @@ keywordDecoder =
 
 {-| What a save sends: the file name, its items, and the link of each item to the server.
 -}
-encodeSave : String -> String -> List Item -> Dict Int Link -> Encode.Value
-encodeSave file preamble items links =
+encodeSave : String -> String -> Set Int -> List Item -> Dict Int Link -> Encode.Value
+encodeSave file preamble folded items links =
     Encode.object
         [ ( "file", Encode.string file )
         , ( "preamble", Encode.string preamble )
+        , ( "folded", Encode.list Encode.int (foldedIn items folded) )
         , ( "items", encodeItems items )
         , ( "links", Encode.list encodeLink (Dict.toList links) )
         ]
+
+
+{-| The folded ids that are still items of the outline, in order.
+-}
+foldedIn : List Item -> Set Int -> List Int
+foldedIn items folded =
+    List.filter (\id -> List.any (\item -> item.id == id) items) (Set.toList folded)
 
 
 encodeLink : ( Int, Link ) -> Encode.Value
@@ -122,6 +131,7 @@ type alias Stored =
     , items : List Item
     , links : Dict Int Link
     , preamble : String
+    , folded : List Int
     }
 
 
@@ -129,12 +139,13 @@ type alias Stored =
 -}
 storedDecoder : Decoder Stored
 storedDecoder =
-    Decode.map5 Stored
+    Decode.map6 Stored
         (Decode.field "file" Decode.string)
         (Decode.field "savedAt" (Decode.nullable Decode.int))
         (Decode.field "items" itemsDecoder)
         linksDecoder
         (optionalString "preamble")
+        (Decode.oneOf [ Decode.field "folded" (Decode.list Decode.int), Decode.succeed [] ])
 
 
 {-| The id to use for the next new item, so that it does not clash with the loaded ones.
@@ -142,6 +153,33 @@ storedDecoder =
 nextIdAfter : List Item -> Int
 nextIdAfter items =
     1 + List.foldl (\item largest -> max item.id largest) 0 items
+
+
+{-| A thought found by a search over every saved file.
+-}
+type alias Hit =
+    { file : String
+    , id : Int
+    , title : String
+    }
+
+
+{-| A search over every saved file, and its hits so far.
+-}
+type alias Results =
+    { query : String
+    , hits : List Hit
+    }
+
+
+hitsDecoder : Decoder (List Hit)
+hitsDecoder =
+    Decode.list
+        (Decode.map3 Hit
+            (Decode.field "file" Decode.string)
+            (Decode.field "id" Decode.int)
+            (Decode.field "title" Decode.string)
+        )
 
 
 {-| What the debug panel shows about the store. Mirrors `DebugInfo` in glue/src/store.ts.

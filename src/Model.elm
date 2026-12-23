@@ -26,6 +26,7 @@ import Jmap.Client exposing (Session, SetResult)
 import Jmap.Task exposing (TaskGet)
 import Json.Decode as Decode
 import Outline exposing (Item)
+import Set exposing (Set)
 import Store
 import Sync exposing (Link, Plan)
 import Time
@@ -76,6 +77,7 @@ type alias Appended =
     , targetItems : List Item
     , targetLinks : Dict Int Link
     , targetPreamble : String
+    , targetFolded : List Int
     , pageName : String
     , pageItems : List Item
     , pageLinks : Dict Int Link
@@ -140,6 +142,12 @@ type alias Model =
     , pickedFile : String
     , pendingMerge : Maybe String
     , appended : Maybe Appended
+    , confirmDelete : Bool
+    , search : Maybe String
+    , folded : Set Int
+    , zoomed : Maybe Int
+    , results : Maybe Store.Results
+    , pendingSelect : Maybe Int
     , draftFile : String
     , draftText : String
     }
@@ -160,6 +168,12 @@ type Msg
     | GotZone Time.Zone
     | FieldTyped String Int
     | DraftLoaded Decode.Value
+    | SearchResults Decode.Value
+    | FoldClicked Int
+    | ZoomClicked Int
+    | ClearZoom
+    | OpenHit String Int
+    | CloseResults
     | ClickedDone
     | KeepWriting
     | MakeNewFile
@@ -207,6 +221,12 @@ initialModel =
     , pickedFile = ""
     , pendingMerge = Nothing
     , appended = Nothing
+    , confirmDelete = False
+    , search = Nothing
+    , folded = Set.empty
+    , zoomed = Nothing
+    , results = Nothing
+    , pendingSelect = Nothing
     , draftFile = ""
     , draftText = ""
     }
