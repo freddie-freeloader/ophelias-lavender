@@ -18,6 +18,8 @@ module Model exposing
 
 import Buffer
 import File exposing (File)
+import Http
+import Jmap.Task exposing (TaskGet)
 import Json.Decode as Decode
 import Outline exposing (Item)
 import Store
@@ -105,6 +107,7 @@ type Msg
     | DebugLoaded Decode.Value
     | DebugRefresh
     | DebugClosed
+    | JmapFetched (Result Http.Error TaskGet)
 
 
 initialModel : Model

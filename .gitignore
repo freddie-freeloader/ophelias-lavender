@@ -6,3 +6,5 @@ glue/dist/
 glue/wasm/
 glue/rust/target/
 glue/node_modules/
+jmap-stub/target/
+.DS_Store

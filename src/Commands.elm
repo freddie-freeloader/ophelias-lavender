@@ -18,6 +18,7 @@ type Command
     | ShowDebug
     | Clear
     | Help
+    | Jmap
     | Quit
     | Unknown String
     | Empty
@@ -41,6 +42,9 @@ parse line =
         "help" ->
             Help
 
+        "jmap" ->
+            Jmap
+
         "q" ->
             Quit
 
@@ -60,6 +64,9 @@ run command model =
             model
 
         ShowDebug ->
+            model
+
+        Jmap ->
             model
 
         Clear ->

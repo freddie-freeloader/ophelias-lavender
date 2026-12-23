@@ -32,6 +32,7 @@ import Browser.Events
 import Commands
 import Editor
 import History
+import Jmap.Client
 import File
 import Json.Decode as Decode
 import Load
@@ -106,6 +107,9 @@ track msg before after =
         ClickedNew ->
             recordIfChanged before after
 
+        JmapFetched _ ->
+            recordIfChanged before after
+
         _ ->
             after
 
@@ -158,6 +162,14 @@ step msg model =
 
         DebugClosed ->
             ( { model | debug = Hidden }, Cmd.none )
+
+        JmapFetched result ->
+            case result of
+                Ok response ->
+                    ( Load.fromJmap response model, Cmd.none )
+
+                Err error ->
+                    ( { model | status = "JMAP: " ++ Jmap.Client.describeError error }, Cmd.none )
 
 
 handleKey : String -> Model -> ( Model, Cmd Msg )
@@ -276,6 +288,11 @@ commandKey key line model =
 
                 Commands.ShowDebug ->
                     ( { left | debug = Loading, status = "Reading the store..." }, Ports.requestDebug () )
+
+                Commands.Jmap ->
+                    ( { left | status = "Fetching tasks from the JMAP stub..." }
+                    , Task.attempt JmapFetched (Jmap.Client.fetchTasks Jmap.Client.stubUrl)
+                    )
 
                 command ->
                     ( Commands.run command left, Cmd.none )

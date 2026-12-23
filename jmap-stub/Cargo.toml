@@ -1,0 +1,12 @@
+[package]
+name = "jmap-stub"
+version = "0.1.0"
+edition = "2021"
+description = "A stub JMAP server for trying the Task/get client. Serves fixed data only."
+publish = false
+
+[dependencies]
+axum = "0.8"
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.6", features = ["cors"] }
