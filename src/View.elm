@@ -258,6 +258,7 @@ hints =
         , hint "o O" "add"
         , hint "s" "subtask"
         , hint "> <" "indent"
+        , hint "Tab" "indent cycle"
         , hint "Enter" "done"
         , hint "x" "delete"
         , hint "p P" "paste"

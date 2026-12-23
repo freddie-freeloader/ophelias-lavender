@@ -3,7 +3,10 @@ module Actions exposing
     , cycleFilter
     , deleteSelected
     , pasteDeleted
+    , maxLevel
+    , minLevel
     , shiftSelected
+    , tabIndent
     , toggleSelected
     )
 
@@ -11,11 +14,11 @@ module Actions exposing
 and the filter. Each takes the model and returns the model.
 
 @docs toggleSelected, deleteSelected, pasteDeleted, shiftSelected
-@docs clearDone, cycleFilter
+@docs clearDone, cycleFilter, tabIndent, minLevel, maxLevel
 
 -}
 
-import Model exposing (Filter(..), Model)
+import Model exposing (Filter(..), Model, Step(..))
 import Outline exposing (Item)
 import Selection exposing (filterName, fullIndexOf, moveCursor, nextFilter, selectById, selectedItem)
 
@@ -162,3 +165,85 @@ cycleFilter model =
             nextFilter model.filter
     in
     moveCursor 0 { model | filter = next, cursor = 0, status = "filter: " ++ filterName next }
+
+
+{-| The shallowest and deepest level a task can be indented to.
+-}
+minLevel : Int
+minLevel =
+    1
+
+
+maxLevel : Int
+maxLevel =
+    5
+
+
+{-| Tab: indent the selected subtree, or outdent it, depending on the model's step.
+
+Indenting goes one level deeper per press, until the deepest level; the press that
+reaches it flips the step, so the next Tab goes back out. Outdenting works the same
+way towards the shallowest level.
+-}
+tabIndent : Model -> Model
+tabIndent model =
+    case ( model.tabStep, selectedItem model ) of
+        ( _, Nothing ) ->
+            { model | status = "Nothing selected" }
+
+        ( Increment, Just item ) ->
+            if item.level >= maxLevel then
+                { model | tabStep = Decrement, status = "Deepest level: Tab now moves back out" }
+
+            else
+                let
+                    moved =
+                        shiftSelected Outline.demote "Indented" model
+
+                    level =
+                        selectedLevel moved item.level
+                in
+                { moved | tabStep = nextStep Increment item.level level }
+
+        ( Decrement, Just item ) ->
+            if item.level <= minLevel then
+                { model | tabStep = Increment, status = "Top level: Tab now indents again" }
+
+            else
+                let
+                    moved =
+                        shiftSelected Outline.promote "Outdented" model
+
+                    level =
+                        selectedLevel moved item.level
+                in
+                { moved | tabStep = nextStep Decrement item.level level }
+
+
+selectedLevel : Model -> Int -> Int
+selectedLevel model fallback =
+    selectedItem model
+        |> Maybe.map .level
+        |> Maybe.withDefault fallback
+
+
+{-| The step after a press that moved the task from `before` to `level`. A step flips when
+it reaches its end, or when it could not move the task at all: a task can only nest one level
+under the task above it, so the deepest level may be out of reach.
+-}
+nextStep : Step -> Int -> Int -> Step
+nextStep step before level =
+    case step of
+        Increment ->
+            if level >= maxLevel || level == before then
+                Decrement
+
+            else
+                Increment
+
+        Decrement ->
+            if level <= minLevel || level == before then
+                Increment
+
+            else
+                Decrement

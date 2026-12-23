@@ -1,6 +1,7 @@
 module Model exposing
     ( DebugPanel(..)
     , Filter(..)
+    , Step(..)
     , Mode(..)
     , Model
     , Msg(..)
@@ -10,7 +11,7 @@ module Model exposing
 
 {-| The app's state and the messages that change it.
 
-@docs Filter, Mode, Part, DebugPanel, Model, Msg, initialModel
+@docs Filter, Mode, Part, DebugPanel, Step, Model, Msg, initialModel
 
 -}
 
@@ -48,6 +49,13 @@ type Part
     | DescriptionPart
 
 
+{-| Which way Tab indents next: deeper, or back out.
+-}
+type Step
+    = Increment
+    | Decrement
+
+
 {-| The debug panel: hidden, waiting for the glue, or showing the store's state.
 -}
 type DebugPanel
@@ -71,6 +79,7 @@ type alias Model =
     , deleted : List (List Item)
     , status : String
     , debug : DebugPanel
+    , tabStep : Step
     }
 
 
@@ -103,4 +112,5 @@ initialModel =
     , deleted = []
     , status = "Press ? for help"
     , debug = Hidden
+    , tabStep = Increment
     }

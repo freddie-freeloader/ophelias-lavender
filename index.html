@@ -48,6 +48,12 @@
     });
   </script>
   <script>
+    // Tab cycles the indent of the selected task; it must not move keyboard focus.
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Tab") event.preventDefault();
+    });
+  </script>
+  <script>
     // Dev only: reload the page when `devenv up` rebuilds dist/elm.js.
     (function () {
       let stamp = null;

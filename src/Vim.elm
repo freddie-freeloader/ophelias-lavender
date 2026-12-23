@@ -36,6 +36,7 @@ type Action
     | CycleFilter
     | OpenCommand
     | Help
+    | TabIndent
 
 
 {-| Given the pending prefix and a key, return the new pending prefix and an
@@ -119,6 +120,9 @@ single key =
 
         "?" ->
             ( Nothing, Just Help )
+
+        "Tab" ->
+            ( Nothing, Just TabIndent )
 
         _ ->
             ( Nothing, Nothing )

@@ -204,6 +204,9 @@ runAction action model =
         Vim.OpenCommand ->
             { model | mode = Command "" }
 
+        Vim.TabIndent ->
+            Actions.tabIndent model
+
         Vim.Help ->
             { model | status = Commands.helpText }
 
