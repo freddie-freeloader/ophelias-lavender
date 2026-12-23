@@ -1,9 +1,11 @@
 module MergeTest exposing (suite)
 
+import Commands
 import Dict
 import Expect
-import Fixtures exposing (item)
+import Fixtures exposing (item, modelWith)
 import Load
+import Model exposing (Model)
 import Outline exposing (Keyword(..))
 import Store
 import Test exposing (Test, describe, test)
@@ -51,4 +53,49 @@ suite =
                 Load.mergeInto [ done ] saved
                     |> List.map .keyword
                     |> Expect.equal [ Todo, Todo, Done ]
+        , appendSuite
+        ]
+
+
+{-| A page with one thought, named as a page is named by its first thought.
+-}
+page : Model
+page =
+    let
+        base =
+            modelWith 0 [ item 5 1 "Page thought" ]
+    in
+    { base | fileName = "2026-12-23 thoughts.org", capturing = True }
+
+
+appendSuite : Test
+appendSuite =
+    describe "Appending a page to a file, and taking it back"
+        [ test ":append names the file" <|
+            \_ ->
+                Commands.parse "append groceries"
+                    |> Expect.equal (Commands.Append "groceries")
+        , test "a bare :append names no file" <|
+            \_ ->
+                Commands.parse "append"
+                    |> Expect.equal (Commands.Append "")
+        , test "taking back an append puts the page back as it was" <|
+            \_ ->
+                let
+                    record =
+                        Load.appendedFrom saved page
+
+                    restored =
+                        Load.takeBack record { page | fileName = "work.org", appended = Just record }
+                in
+                { fileName = restored.fileName, titles = List.map .title restored.items, capturing = restored.capturing, stillAppended = restored.appended /= Nothing }
+                    |> Expect.equal { fileName = "2026-12-23 thoughts.org", titles = [ "Page thought" ], capturing = True, stillAppended = False }
+        , test "the record keeps the file as it was before the append" <|
+            \_ ->
+                let
+                    record =
+                        Load.appendedFrom saved page
+                in
+                { target = record.target, titles = List.map .title record.targetItems }
+                    |> Expect.equal { target = "work.org", titles = [ "Existing", "Under it" ] }
         ]

@@ -2,6 +2,7 @@ module Model exposing
     ( DebugPanel(..)
     , Filter(..)
     , Opening
+    , Appended
     , Snapshot
     , Step(..)
     , Mode(..)
@@ -13,7 +14,7 @@ module Model exposing
 
 {-| The app's state and the messages that change it.
 
-@docs Filter, Mode, Part, DebugPanel, Step, Snapshot, Opening, Model, Msg, initialModel
+@docs Filter, Mode, Part, DebugPanel, Step, Snapshot, Appended, Opening, Model, Msg, initialModel
 
 -}
 
@@ -64,6 +65,22 @@ type alias Opening =
     { file : File
     , name : String
     , modified : Int
+    }
+
+
+{-| What an append to a file keeps, so that `u` can take the thoughts back out and
+bring the page back: the file as it was, and the page as it was.
+-}
+type alias Appended =
+    { target : String
+    , targetItems : List Item
+    , targetLinks : Dict Int Link
+    , targetPreamble : String
+    , pageName : String
+    , pageItems : List Item
+    , pageLinks : Dict Int Link
+    , pagePreamble : String
+    , pageCapturing : Bool
     }
 
 
@@ -122,6 +139,7 @@ type alias Model =
     , picking : Bool
     , pickedFile : String
     , pendingMerge : Maybe String
+    , appended : Maybe Appended
     , draftFile : String
     , draftText : String
     }
@@ -188,6 +206,7 @@ initialModel =
     , picking = False
     , pickedFile = ""
     , pendingMerge = Nothing
+    , appended = Nothing
     , draftFile = ""
     , draftText = ""
     }

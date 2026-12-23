@@ -21,6 +21,7 @@ type Command
     | Help
     | Jmap
     | New String
+    | Append String
     | Quit
     | Unknown String
     | Empty
@@ -50,12 +51,18 @@ parse line =
         "new" ->
             New ""
 
+        "append" ->
+            Append ""
+
         "q" ->
             Quit
 
         other ->
             if String.startsWith "new " other then
                 New (String.dropLeft 4 other |> String.trim)
+
+            else if String.startsWith "append " other then
+                Append (String.dropLeft 7 other |> String.trim)
 
             else
                 Unknown other
@@ -80,6 +87,10 @@ run command model =
 
         New name ->
             Files.create name model
+
+        Append _ ->
+            -- Needs the saved outline of the file, so the app does it (see Main.appendTo).
+            model
 
         Clear ->
             let
@@ -107,5 +118,5 @@ run command model =
 
 helpText : String
 helpText =
-    "j/k move  o/O add  s subtask  > < indent  e title  E description  Enter state  u undo  Ctrl-r redo  x delete  p/P paste  f filter  :new name  new file  : command"
+    "j/k move  o/O add  s subtask  > < indent  e title  E description  Enter state  u undo  Ctrl-r redo  x delete  p/P paste  f filter  :new name  new file  :append name  add this page to a file  : command"
 

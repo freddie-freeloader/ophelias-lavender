@@ -89,9 +89,33 @@ restPage model =
         { model | resting = True, picking = False, status = "" }
 
 
-{-| Add this page's thoughts to the end of a saved file, then remove the page's own copy and
-start a fresh page. The thoughts get new ids, and lose their sync links (see Load.mergeInto).
-The target's saved outline arrives on `ItemsLoaded`.
+{-| `:append name`: ask for the file's saved outline. `finishMerge` adds the page to it once it arrives.
+-}
+appendTo : String -> Model -> ( Model, Cmd Msg )
+appendTo raw model =
+    let
+        target =
+            Files.normalizeName raw
+    in
+    if target == "" then
+        ( { model | status = "Name the file to add to, like :append groceries" }, Cmd.none )
+
+    else if model.fileName == "" || List.isEmpty model.items then
+        ( { model | status = "Nothing to add yet: type a thought first" }, Cmd.none )
+
+    else if target == model.fileName then
+        ( { model | status = "This page is that file already" }, Cmd.none )
+
+    else if not (List.member target model.files) then
+        ( { model | status = "No file called " ++ target ++ "; pick it from the list" }, Cmd.none )
+
+    else
+        ( { model | pendingMerge = Just target, status = "Adding to " ++ target ++ "..." }, Ports.loadStored target )
+
+
+{-| Add this page's thoughts to the end of a saved file, and open that file with them.
+The page's own saved copy is removed, and the add is kept so that `u` can take it back
+(see `undoOrTakeBack`). The file's saved outline arrives on `ItemsLoaded`.
 -}
 finishMerge : String -> Decode.Value -> Model -> ( Model, Cmd Msg )
 finishMerge target value model =
@@ -111,24 +135,27 @@ finishMerge target value model =
                     merged =
                         Load.mergeInto model.items stored
 
-                    fresh =
-                        { model
-                            | pendingMerge = Nothing
-                            , resting = False
-                            , picking = False
-                            , pickedFile = ""
-                            , fileName = ""
-                            , items = []
-                            , links = Dict.empty
-                            , preamble = ""
-                            , files = List.filter (\name -> name /= oldName) model.files
-                            , capturing = True
-                            , mode = Normal
-                            , field = Buffer.empty
-                            , status = "Added " ++ String.fromInt count ++ (if count == 1 then " thought" else " thoughts") ++ " to " ++ target
-                        }
+                    opened =
+                        History.clear
+                            { model
+                                | pendingMerge = Nothing
+                                , resting = False
+                                , picking = False
+                                , pickedFile = ""
+                                , fileName = target
+                                , items = merged
+                                , links = stored.links
+                                , preamble = stored.preamble
+                                , cursor = 0
+                                , files = List.filter (\name -> name /= oldName) model.files
+                                , capturing = False
+                                , mode = Normal
+                                , field = Buffer.empty
+                                , appended = Just (Load.appendedFrom stored model)
+                                , status = "Added " ++ String.fromInt count ++ (if count == 1 then " thought" else " thoughts") ++ " to " ++ target ++ ". u takes them back out"
+                            }
                 in
-                ( History.clear fresh
+                ( opened
                 , Cmd.batch
                     [ Ports.saveItems (Store.encodeSave target stored.preamble merged stored.links)
                     , Ports.deleteFile oldName
@@ -137,6 +164,35 @@ finishMerge target value model =
 
         Err _ ->
             ( { model | pendingMerge = Nothing, status = "Could not read " ++ target }, Cmd.none )
+
+
+{-| `u`: undo the latest edit. When there is none left, take back the latest append to a file.
+-}
+undoOrTakeBack : Model -> ( Model, Cmd Msg )
+undoOrTakeBack model =
+    case model.appended of
+        Just record ->
+            if List.isEmpty model.undo then
+                ( Load.takeBack record model
+                , Ports.saveItems (Store.encodeSave record.target record.targetPreamble record.targetItems record.targetLinks)
+                )
+
+            else
+                ( History.undo model, Cmd.none )
+
+        Nothing ->
+            ( History.undo model, Cmd.none )
+
+
+{-| An append can be taken back only until the outline or its file changes some other way.
+-}
+keepAppend : Model -> Model -> Model
+keepAppend before after =
+    if (after.items /= before.items || after.fileName /= before.fileName) && after.appended == before.appended then
+        { after | appended = Nothing }
+
+    else
+        after
 
 
 {-| Handle a message, and save the outline whenever its items change.
@@ -152,7 +208,11 @@ update msg model =
                 updateNow msg model
         in
         -- Every thought gets its lasting org id as soon as it exists, whatever made it.
-        ( { next | items = Outline.giveIds next.nowMillis next.items }
+        let
+            stamped =
+                { next | items = Outline.giveIds next.nowMillis next.items }
+        in
+        ( keepAppend model stamped
         , Cmd.batch [ cmd, fieldCursorFor msg model next ]
         )
 
@@ -586,6 +646,9 @@ normalKey key model =
         Nothing ->
             ( base, Cmd.none )
 
+        Just Vim.Undo ->
+            undoOrTakeBack base
+
         Just act ->
             ( runAction act base, Cmd.none )
 
@@ -692,6 +755,9 @@ commandKey key line model =
                     ( { left | status = "Syncing tasks with the JMAP stub...", syncing = Just model.fileName }
                     , Task.attempt SyncFetched (syncRequest Jmap.Client.stubUrl model.fileName (Dict.values model.links |> List.filterMap .remoteId))
                     )
+
+                Commands.Append name ->
+                    appendTo name left
 
                 command ->
                     ( Commands.run command left, Cmd.none )

@@ -42,7 +42,7 @@ Normal mode:
 | `e` / `E` | edit the title / the description |
 | `Enter` | cycle the state: TODO → DOING → DONE → TODO. A parent sets its whole subtree (notes under it keep theirs). |
 | `n` | turn a task into a note, or a note into a TODO. Only that item changes. |
-| `u` | undo the last change |
+| `u` | undo the last change; after an append, takes the thoughts back out and brings the page back |
 | `Ctrl-r` | redo |
 | `x` or `dd` | delete the task and its subtree (it goes on a paste stack) |
 | `p` / `P` | paste the most recently deleted subtree below / above the selected task |
@@ -84,8 +84,7 @@ thoughts with three choices (keyboard, mouse and touch all work):
 
 - **Keep writing** goes back to the page with a new thought ready.
 - **Add to a file** appends this page's thoughts to the end of a saved file you
-  pick, and starts a fresh page. The thoughts get new ids and lose their sync
-  links, so they are sent to that file's list as new tasks.
+  pick, and opens that file (see `:append` below).
 - **Make it a new file** starts a new file: type its name, then press Enter.
   The page's thoughts stay in their own file.
 
@@ -107,6 +106,7 @@ Type `:` then one of:
 | --- | --- |
 | `:w` | save the current file as a download (named after the current file) |
 | `:new name` | start a new, empty file. `.org` is added when missing; an existing name is refused. |
+| `:append name` | add this page's thoughts to the end of a saved file, in order, and open that file. The thoughts get new ids and lose their sync links, so they are sent to that file's list as new tasks. The page leaves the file list. `u` takes them back out and brings the page back, as long as nothing else has changed the file. An unknown name changes nothing. |
 | `:jmap` | sync tasks with the JMAP stub (see below) |
 | `:clear` | remove finished subtrees |
 | `:debug` | show the state of the DuckDB store |

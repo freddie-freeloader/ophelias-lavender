@@ -1,4 +1,4 @@
-module Load exposing (addFile, fromOrgText, fromStore, mergeInto, savedIsNewer, useSaved)
+module Load exposing (addFile, appendedFrom, fromOrgText, fromStore, mergeInto, savedIsNewer, takeBack, useSaved)
 
 {-| Putting the outline back from the two sources the app reads: the saved
 database on page start, and an org file the user opened.
@@ -9,7 +9,7 @@ database on page start, and an org file the user opened.
 
 import Dict
 import Json.Decode as Decode
-import Model exposing (Model)
+import Model exposing (Appended, Mode(..), Model)
 import Outline
 import Org
 import Sync
@@ -95,6 +95,41 @@ mergeInto moved stored =
     in
     stored.items
         ++ List.indexedMap (\index item -> { item | id = base + index }) (Sync.fileItems Dict.empty moved)
+
+
+{-| What an append of the page to `stored` keeps, taken before the merge.
+-}
+appendedFrom : Store.Stored -> Model -> Appended
+appendedFrom stored model =
+    { target = stored.file
+    , targetItems = stored.items
+    , targetLinks = stored.links
+    , targetPreamble = stored.preamble
+    , pageName = model.fileName
+    , pageItems = model.items
+    , pageLinks = model.links
+    , pagePreamble = model.preamble
+    , pageCapturing = model.capturing
+    }
+
+
+{-| Undo an append: the page comes back as it was, open, and the file is no longer
+the one it was added to. The file's own saved outline is written by the caller.
+-}
+takeBack : Appended -> Model -> Model
+takeBack record model =
+    { model
+        | fileName = record.pageName
+        , items = record.pageItems
+        , links = record.pageLinks
+        , preamble = record.pagePreamble
+        , capturing = record.pageCapturing
+        , cursor = 0
+        , mode = Normal
+        , appended = Nothing
+        , files = addFile record.pageName model.files
+        , status = "Took the thoughts out of " ++ record.target ++ "; the page is back"
+    }
 
 
 {-| Add a file name to the list of files, once, in name order.

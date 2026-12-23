@@ -427,7 +427,7 @@ Every visit starts a new page, so one day can have several. By default, org-roam
 
 ## OML0029: Refile: add a page to an existing file
 
-**Type:** Feature · **Phase:** 4 · **Status:** Open · **Depends on:** OML0025
+**Type:** Feature · **Phase:** 4 · **Status:** Done · **Depends on:** OML0025
 
 **Acceptance**
 - `:append groceries` adds the page's thoughts to the end of `groceries.org`, in order and with their levels, and opens that file.
@@ -437,6 +437,8 @@ Every visit starts a new page, so one day can have several. By default, org-roam
 - An unknown name changes nothing and says so.
 - There is a way to do this without typing a command.
 - The README lists the command.
+
+**Done:** `:append name` adds the page's thoughts to the end of the file, in order and with their levels, and opens it (`Load.appendedFrom`, `Main.appendTo`, `Main.finishMerge`). The file's own tasks are kept, the added thoughts get new ids and lose their sync links. The page's saved copy is removed after the file's save is queued (both go through one write queue). `u` with no edits left takes the thoughts out and brings the page back (`Load.takeBack`, `Main.undoOrTakeBack`); the append can be taken back until the file or outline changes some other way (`Main.keepAppend`). An unknown name changes nothing. The way without a command is the rest screen's "Add to a file", which does the same. Tests in `tests/MergeTest.elm`; checked in the browser: append, unknown name, undo, and reload.
 
 **Files:** `src/Commands.elm`, `src/Files.elm`, `src/Main.elm`, `src/History.elm`, `src/View.elm`, `glue/src/store.ts`, `tests/FilesTest.elm`, `README.md`
 
