@@ -461,12 +461,14 @@ outline is shared work with OML0005.
 
 ## OML0005: Rename a file
 
-**Type:** Feature · **Phase:** 4 · **Status:** Open
+**Type:** Feature · **Phase:** 4 · **Status:** Done
 
 **Acceptance**
 - `:rename new-name` changes the saved file's name and keeps its tasks and server links.
 - Refuses a name that already exists, as `:new` does.
 - The dropdown shows the new name.
+
+**Done:** `:rename name` (`Main.renameFileTo`, shared with `:keep` through `Main.renameFile`): the file is saved under the new name with its thoughts and links, the old saved copy is removed, and the dropdown shows the new name. A taken name is refused. Tests: the parse in `tests/MergeTest.elm`; checked in the browser: `:rename shopping` moved `milk.org` to `shopping.org` with its thought.
 
 **Files:** `src/Files.elm`, `src/Commands.elm`, `glue/src/store.ts`
 

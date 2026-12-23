@@ -113,6 +113,45 @@ appendTo raw model =
         ( { model | pendingMerge = Just target, status = "Adding to " ++ target ++ "..." }, Ports.loadStored target )
 
 
+{-| `:rename name`: the saved file gets a new name, and keeps its thoughts, links and order.
+The new name is saved by the usual change-of-name save; the old saved copy is removed.
+-}
+renameFileTo : String -> Model -> ( Model, Cmd Msg )
+renameFileTo raw model =
+    let
+        name =
+            Files.normalizeName raw
+    in
+    if name == "" then
+        ( { model | status = "Name the file, like :rename ideas" }, Cmd.none )
+
+    else if model.fileName == "" then
+        ( { model | status = "Nothing to rename yet: type a thought first" }, Cmd.none )
+
+    else if List.member name model.files then
+        ( { model | status = name ++ " already exists; pick it from the list" }, Cmd.none )
+
+    else
+        renameFile name model
+
+
+{-| Move the file to `name` (already checked): the list, the page name and the saved copy.
+-}
+renameFile : String -> Model -> ( Model, Cmd Msg )
+renameFile name model =
+    let
+        oldName =
+            model.fileName
+    in
+    ( { model
+        | fileName = name
+        , files = Load.addFile name (List.filter (\file -> file /= oldName) model.files)
+        , status = "Renamed " ++ oldName ++ " to " ++ name
+      }
+    , Ports.deleteFile oldName
+    )
+
+
 {-| `:keep name`: the page becomes a saved file of its own, with all its thoughts. The dated
 page leaves the file list, and its saved copy is removed. A name already in the list is
 refused, with a hint to use `:append`. The change of name saves the new file.
@@ -136,14 +175,11 @@ keepAs raw model =
         ( { model | status = name ++ " already exists; use :append " ++ name ++ " to add to it" }, Cmd.none )
 
     else
-        ( { model
-            | fileName = name
-            , files = Load.addFile name (List.filter (\file -> file /= oldName) model.files)
-            , capturing = False
-            , status = "Kept the page as " ++ name
-          }
-        , Ports.deleteFile oldName
-        )
+        let
+            ( kept, cmd ) =
+                renameFile name model
+        in
+        ( { kept | capturing = False, status = "Kept the page as " ++ name }, cmd )
 
 
 {-| Add this page's thoughts to the end of a saved file, and open that file with them.
@@ -794,6 +830,9 @@ commandKey key line model =
 
                 Commands.Keep name ->
                     keepAs name left
+
+                Commands.Rename name ->
+                    renameFileTo name left
 
                 command ->
                     ( Commands.run command left, Cmd.none )

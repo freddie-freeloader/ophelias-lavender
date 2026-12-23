@@ -83,6 +83,10 @@ appendSuite =
             \_ ->
                 Commands.parse "keep ideas"
                     |> Expect.equal (Commands.Keep "ideas")
+        , test ":rename names the new name" <|
+            \_ ->
+                Commands.parse "rename shopping"
+                    |> Expect.equal (Commands.Rename "shopping")
         , test "taking back an append puts the page back as it was" <|
             \_ ->
                 let
