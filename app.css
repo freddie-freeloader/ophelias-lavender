@@ -45,9 +45,19 @@
   text-decoration: line-through;
 }
 
+/* Each TODO keyword has its own colour: TODO warm, DOING in progress, DONE green. */
 .todo-mark {
   font-family: ui-monospace, Menlo, monospace;
-  color: var(--color-moss);
+  font-weight: 700;
+  color: var(--color-wax-deep);
+}
+
+.todo-item.is-doing .todo-mark {
+  color: var(--color-wait);
+}
+
+.todo-item.is-done .todo-mark {
+  color: var(--color-success);
 }
 
 .todo-input .field {

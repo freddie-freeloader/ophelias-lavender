@@ -220,7 +220,7 @@ submitField model =
                         { id = model.nextId
                         , title = trimmed
                         , description = ""
-                        , done = False
+                        , keyword = Outline.Todo
                         , level = model.insertLevel
                         }
 

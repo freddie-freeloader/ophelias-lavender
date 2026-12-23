@@ -36,10 +36,10 @@ matchesFilter filter item =
             True
 
         Open ->
-            not item.done
+            not (Outline.isDone item)
 
         Done ->
-            item.done
+            Outline.isDone item
 
 
 selectedItem : Model -> Maybe Item

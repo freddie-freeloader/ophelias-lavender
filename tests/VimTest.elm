@@ -24,8 +24,8 @@ suite =
                 \_ -> press "E" |> Expect.equal (Just EditDescription)
             , test "o and O add below and above" <|
                 \_ -> [ press "o", press "O" ] |> Expect.equal [ Just (Add Below), Just (Add Above) ]
-            , test "Enter toggles done" <|
-                \_ -> press "Enter" |> Expect.equal (Just Toggle)
+            , test "Enter cycles TODO, DOING, DONE" <|
+                \_ -> press "Enter" |> Expect.equal (Just CycleState)
             , test "an unknown key does nothing" <|
                 \_ -> press "q" |> Expect.equal Nothing
             ]

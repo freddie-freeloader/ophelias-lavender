@@ -12,7 +12,7 @@ persisted in OPFS. Elm only needs the JSON shape.
 
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
-import Outline exposing (Item)
+import Outline exposing (Item, Keyword, keywordFromName, keywordName)
 
 
 {-| An outline as a JSON list, in order. Order is the list position.
@@ -28,7 +28,7 @@ encodeItem item =
         [ ( "id", Encode.int item.id )
         , ( "title", Encode.string item.title )
         , ( "description", Encode.string item.description )
-        , ( "done", Encode.bool item.done )
+        , ( "keyword", Encode.string (keywordName item.keyword) )
         , ( "level", Encode.int item.level )
         ]
 
@@ -46,8 +46,13 @@ itemDecoder =
         (Decode.field "id" Decode.int)
         (Decode.field "title" Decode.string)
         (Decode.field "description" Decode.string)
-        (Decode.field "done" Decode.bool)
+        (Decode.field "keyword" keywordDecoder)
         (Decode.field "level" Decode.int)
+
+
+keywordDecoder : Decoder Keyword
+keywordDecoder =
+    Decode.map keywordFromName Decode.string
 
 
 {-| The id to use for the next new item, so that it does not clash with the loaded ones.
@@ -81,7 +86,7 @@ type alias TableRow =
     , id : Int
     , title : String
     , description : String
-    , done : Bool
+    , keyword : Keyword
     , level : Int
     }
 
@@ -117,7 +122,7 @@ tableRowDecoder =
         (Decode.field "id" Decode.int)
         (Decode.field "title" Decode.string)
         (Decode.field "description" Decode.string)
-        (Decode.field "done" Decode.bool)
+        (Decode.field "keyword" keywordDecoder)
         (Decode.field "level" Decode.int)
 
 

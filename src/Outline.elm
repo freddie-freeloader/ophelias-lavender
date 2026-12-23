@@ -1,10 +1,15 @@
 module Outline exposing
     ( Item
+    , Keyword(..)
+    , isDone
+    , keywordName
+    , keywordFromName
+    , nextKeyword
     , insertAt
     , deleteSubtree
     , demote
     , promote
-    , toggle
+    , cycle
     , progress
     , subtree
     , rebase
@@ -18,9 +23,19 @@ Each item has a `level` (1 is top level). An item's subtree is the run of
 items right after it whose level is deeper. Items are kept in that
 depth-first order, so the list reads like an org file.
 
-@docs Item, subtreeEnd, insertAt, deleteSubtree, demote, promote, toggle, progress, visibleBy
+@docs Item, Keyword, isDone, keywordName, keywordFromName, nextKeyword
+@docs subtreeEnd, insertAt, deleteSubtree, demote, promote, cycle, progress, visibleBy
 
 -}
+
+
+{-| Where a task stands. The names are the org-mode TODO keywords, in the
+sequence `#+TODO: TODO DOING | DONE`: DOING is open work, DONE is finished.
+-}
+type Keyword
+    = Todo
+    | Doing
+    | Done
 
 
 {-| One task. `title` is its headline; `description` is an optional line under it
@@ -30,9 +45,60 @@ type alias Item =
     { id : Int
     , title : String
     , description : String
-    , done : Bool
+    , keyword : Keyword
     , level : Int
     }
+
+
+{-| The org-mode spelling of a keyword, as written in a file.
+-}
+keywordName : Keyword -> String
+keywordName keyword =
+    case keyword of
+        Todo ->
+            "TODO"
+
+        Doing ->
+            "DOING"
+
+        Done ->
+            "DONE"
+
+
+{-| The keyword for an org-mode spelling. Anything else, such as NEXT or
+WAITING, is open work and reads as TODO.
+-}
+keywordFromName : String -> Keyword
+keywordFromName name =
+    case name of
+        "DOING" ->
+            Doing
+
+        "DONE" ->
+            Done
+
+        _ ->
+            Todo
+
+
+{-| The keyword that Enter moves to: TODO, then DOING, then DONE, then TODO.
+-}
+nextKeyword : Keyword -> Keyword
+nextKeyword keyword =
+    case keyword of
+        Todo ->
+            Doing
+
+        Doing ->
+            Done
+
+        Done ->
+            Todo
+
+
+isDone : Item -> Bool
+isDone item =
+    item.keyword == Done
 
 
 {-| The index just after the subtree that starts at `index`.
@@ -119,17 +185,17 @@ promote index items =
             items
 
 
-{-| Toggle the item at `index`, and set its whole subtree to match.
+{-| Move the item at `index` to its next keyword, and set its whole subtree to match.
 -}
-toggle : Int -> List Item -> List Item
-toggle index items =
+cycle : Int -> List Item -> List Item
+cycle index items =
     case List.drop index items of
         current :: _ ->
             let
-                done =
-                    not current.done
+                keyword =
+                    nextKeyword current.keyword
             in
-            mapRange index (subtreeEnd index items) (\x -> { x | done = done }) items
+            mapRange index (subtreeEnd index items) (\x -> { x | keyword = keyword }) items
 
         [] ->
             items
@@ -148,7 +214,7 @@ progress index items =
         Nothing
 
     else
-        Just ( List.length (List.filter .done descendants), List.length descendants )
+        Just ( List.length (List.filter isDone descendants), List.length descendants )
 
 
 {-| Keep the items that match, plus the ancestors of anything that matches.

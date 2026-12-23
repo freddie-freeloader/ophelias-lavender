@@ -7,13 +7,13 @@ module Actions exposing
     , minLevel
     , shiftSelected
     , tabIndent
-    , toggleSelected
+    , cycleSelected
     )
 
-{-| Changes to the selected task and its subtree: done, delete, paste, indent,
+{-| Changes to the selected task and its subtree: state, delete, paste, indent,
 and the filter. Each takes the model and returns the model.
 
-@docs toggleSelected, deleteSelected, pasteDeleted, shiftSelected
+@docs cycleSelected, deleteSelected, pasteDeleted, shiftSelected
 @docs clearDone, cycleFilter, tabIndent, minLevel, maxLevel
 
 -}
@@ -23,19 +23,23 @@ import Outline exposing (Item)
 import Selection exposing (filterName, fullIndexOf, moveCursor, nextFilter, selectById, selectedItem)
 
 
-{-| Mark the selected task done or open, with its whole subtree.
+{-| Move the selected task to its next keyword (TODO, DOING, DONE), with its whole subtree.
 -}
-toggleSelected : Model -> Model
-toggleSelected model =
+cycleSelected : Model -> Model
+cycleSelected model =
     case selectedItem model of
         Nothing ->
             { model | status = "Nothing here yet. Press o to add one." }
 
         Just item ->
+            let
+                next =
+                    Outline.nextKeyword item.keyword
+            in
             selectById item.id
                 { model
-                    | items = Outline.toggle (fullIndexOf item model) model.items
-                    , status = (if item.done then "Reopened: " else "Done: ") ++ item.title
+                    | items = Outline.cycle (fullIndexOf item model) model.items
+                    , status = Outline.keywordName next ++ ": " ++ item.title
                 }
 
 
@@ -149,7 +153,7 @@ clearFrom index items =
                 block =
                     Outline.subtree index items
             in
-            if first.done && List.all .done block then
+            if Outline.isDone first && List.all Outline.isDone block then
                 clearFrom index (Outline.deleteSubtree index items)
 
             else

@@ -11,7 +11,7 @@ import init, { Org } from "../wasm/org_wasm.js";
 export interface Headline {
   /** Number of stars: 1 is top level. */
   readonly level: number;
-  /** TODO keyword such as "TODO" or "DONE", or null when there is none. */
+  /** TODO keyword: "TODO", "DOING" or "DONE", or null when there is none. */
   readonly keyword: string | null;
   /** The title text, without stars, keyword or tags. */
   readonly title: string;
@@ -19,8 +19,6 @@ export interface Headline {
   readonly description: string;
   /** Tags on the headline, without the colons. */
   readonly tags: readonly string[];
-  /** True when the keyword is "DONE". */
-  readonly done: boolean;
 }
 
 /** The parts of orgize's JSON tree that this module reads. Everything else is ignored. */
@@ -68,19 +66,34 @@ function collectHeadlines(node: JsonNode, out: Headline[]): void {
     if (child.type === "headline") {
       const title = (child.children ?? []).find((c) => c.type === "title");
       const section = (child.children ?? []).find((c) => c.type === "section");
-      const keyword = title?.keyword ?? null;
+      const headline = splitKeyword(title?.keyword ?? null, title?.raw ?? "");
       out.push({
         level: child.level ?? title?.level ?? 1,
-        keyword,
-        title: title?.raw ?? "",
+        keyword: headline.keyword,
+        title: headline.title,
         description: section === undefined ? "" : bodyText(section),
         tags: title?.tags ?? [],
-        done: keyword === "DONE",
       });
     }
     // Headlines nest inside their parent's children, so keep walking.
     collectHeadlines(child, out);
   }
+}
+
+/**
+ * orgize only knows the TODO keywords it is configured with, which are TODO and
+ * DONE here. DOING is read from the start of the title text instead, so the
+ * outline's three keywords all survive an import.
+ */
+function splitKeyword(keyword: string | null, raw: string): { keyword: string | null; title: string } {
+  if (keyword !== null) {
+    return { keyword, title: raw };
+  }
+  const match = /^(TODO|DOING|DONE)(?:\s+|$)/.exec(raw);
+  if (match === null) {
+    return { keyword: null, title: raw };
+  }
+  return { keyword: match[1] ?? null, title: raw.slice(match[0].length) };
 }
 
 /**

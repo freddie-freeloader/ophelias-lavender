@@ -7,7 +7,7 @@ import Test exposing (Test, describe, test)
 
 item : Int -> Int -> String -> Item
 item id level title =
-    { id = id, title = title, description = "", done = False, level = level }
+    { id = id, title = title, description = "", keyword = Outline.Todo, level = level }
 
 
 {-| Org-style outline:
@@ -41,7 +41,12 @@ levels =
 
 dones : List Item -> List Bool
 dones =
-    List.map .done
+    List.map Outline.isDone
+
+
+keywords : List Item -> List Outline.Keyword
+keywords =
+    List.map .keyword
 
 
 suite : Test
@@ -77,11 +82,15 @@ suite =
             , test "never goes below level 1" <|
                 \_ -> Outline.promote 4 sample |> levels |> Expect.equal [ 1, 2, 3, 2, 1 ]
             ]
-        , describe "toggle"
-            [ test "marks the whole subtree done" <|
-                \_ -> Outline.toggle 0 sample |> dones |> Expect.equal [ True, True, True, True, False ]
-            , test "reopens the whole subtree when already done" <|
-                \_ -> Outline.toggle 0 (Outline.toggle 0 sample) |> dones |> Expect.equal [ False, False, False, False, False ]
+        , describe "cycle"
+            [ test "moves the whole subtree from TODO to DOING" <|
+                \_ -> Outline.cycle 0 sample |> keywords |> Expect.equal [ Outline.Doing, Outline.Doing, Outline.Doing, Outline.Doing, Outline.Todo ]
+            , test "moves the whole subtree from DOING to DONE" <|
+                \_ -> Outline.cycle 0 (Outline.cycle 0 sample) |> dones |> Expect.equal [ True, True, True, True, False ]
+            , test "goes back to TODO after DONE" <|
+                \_ -> Outline.cycle 0 (Outline.cycle 0 (Outline.cycle 0 sample)) |> keywords |> Expect.equal (List.map (\_ -> Outline.Todo) sample)
+            , test "cycles only the subtree it is given" <|
+                \_ -> Outline.cycle 1 sample |> keywords |> Expect.equal [ Outline.Todo, Outline.Doing, Outline.Doing, Outline.Todo, Outline.Todo ]
             ]
         , describe "progress"
             [ test "counts all descendants" <|
@@ -94,11 +103,11 @@ suite =
                 \_ ->
                     let
                         doneSome =
-                            List.map (\x -> if x.id == 3 then { x | done = True } else x) sample
+                            List.map (\x -> if x.id == 3 then { x | keyword = Outline.Done } else x) sample
                     in
-                    Outline.visibleBy .done doneSome |> ids |> Expect.equal [ 1, 2, 3 ]
+                    Outline.visibleBy Outline.isDone doneSome |> ids |> Expect.equal [ 1, 2, 3 ]
             , test "drops branches with no match" <|
-                \_ -> Outline.visibleBy .done sample |> Expect.equal []
+                \_ -> Outline.visibleBy Outline.isDone sample |> Expect.equal []
             ]
         , describe "subtree"
             [ test "is the item and everything under it" <|

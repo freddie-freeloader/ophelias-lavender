@@ -8,7 +8,7 @@ module Main exposing (main)
     s             new subtask under the selected task
     > / <         indent / outdent the selected task and its subtree
     e / E         edit the title / the description of the selected task
-    Enter         toggle done (a parent marks its whole subtree)
+    Enter         TODO, DOING, DONE (a parent sets its whole subtree)
     x or dd       delete the task and its subtree (pushed onto a stack)
     p / P         paste the most recently deleted subtree below / above the selected task
     f             cycle filter (all, open, done)
@@ -165,8 +165,8 @@ runAction action model =
         Vim.Bottom ->
             moveCursor (List.length (visible model)) model
 
-        Vim.Toggle ->
-            Actions.toggleSelected model
+        Vim.CycleState ->
+            Actions.cycleSelected model
 
         Vim.Delete ->
             Actions.deleteSelected model

@@ -68,7 +68,7 @@ suite =
                     in
                     ( find 10 model.items, model.mode, model.nextId )
                         |> Expect.equal
-                            ( Just { id = 10, title = "New thing", description = "", done = False, level = 1 }
+                            ( Just { id = 10, title = "New thing", description = "", keyword = Outline.Todo, level = 1 }
                             , Normal
                             , 11
                             )
@@ -103,7 +103,7 @@ suite =
                 \_ ->
                     let
                         described =
-                            modelWith 0 [ { id = 1, title = "A", description = "notes", done = False, level = 1 } ]
+                            modelWith 0 [ { id = 1, title = "A", description = "notes", keyword = Outline.Todo, level = 1 } ]
 
                         model =
                             Editor.startEdit TitlePart described
@@ -129,7 +129,7 @@ suite =
                 \_ ->
                     let
                         described =
-                            modelWith 0 [ { id = 1, title = "A", description = "notes", done = False, level = 1 } ]
+                            modelWith 0 [ { id = 1, title = "A", description = "notes", keyword = Outline.Todo, level = 1 } ]
 
                         model =
                             Editor.startEdit DescriptionPart described
@@ -139,7 +139,7 @@ suite =
                 \_ ->
                     let
                         described =
-                            modelWith 0 [ { id = 1, title = "A", description = "notes", done = False, level = 1 } ]
+                            modelWith 0 [ { id = 1, title = "A", description = "notes", keyword = Outline.Todo, level = 1 } ]
 
                         model =
                             Editor.startEdit DescriptionPart described
@@ -165,7 +165,7 @@ suite =
                 \_ ->
                     let
                         described =
-                            modelWith 0 [ { id = 1, title = "A", description = "old", done = False, level = 1 } ]
+                            modelWith 0 [ { id = 1, title = "A", description = "old", keyword = Outline.Todo, level = 1 } ]
 
                         model =
                             Editor.startEdit DescriptionPart described
@@ -195,7 +195,7 @@ suite =
                 \_ ->
                     let
                         described =
-                            modelWith 0 [ { id = 1, title = "A", description = "one", done = False, level = 1 } ]
+                            modelWith 0 [ { id = 1, title = "A", description = "one", keyword = Outline.Todo, level = 1 } ]
 
                         model =
                             Editor.startEdit DescriptionPart described
@@ -207,7 +207,7 @@ suite =
                 \_ ->
                     let
                         described =
-                            modelWith 0 [ { id = 1, title = "A", description = "one", done = False, level = 1 } ]
+                            modelWith 0 [ { id = 1, title = "A", description = "one", keyword = Outline.Todo, level = 1 } ]
 
                         model =
                             Editor.startEdit DescriptionPart described
@@ -221,7 +221,7 @@ suite =
                 \_ ->
                     let
                         described =
-                            modelWith 0 [ { id = 1, title = "A", description = "one\ntwo", done = False, level = 1 } ]
+                            modelWith 0 [ { id = 1, title = "A", description = "one\ntwo", keyword = Outline.Todo, level = 1 } ]
 
                         model =
                             Editor.startEdit DescriptionPart described
@@ -235,7 +235,7 @@ suite =
                 \_ ->
                     let
                         described =
-                            modelWith 0 [ { id = 1, title = "A", description = "one\ntwo", done = False, level = 1 } ]
+                            modelWith 0 [ { id = 1, title = "A", description = "one\ntwo", keyword = Outline.Todo, level = 1 } ]
 
                         model =
                             Editor.startEdit DescriptionPart described
@@ -249,7 +249,7 @@ suite =
                 \_ ->
                     let
                         described =
-                            modelWith 0 [ { id = 1, title = "A", description = "one\ntwo", done = False, level = 1 } ]
+                            modelWith 0 [ { id = 1, title = "A", description = "one\ntwo", keyword = Outline.Todo, level = 1 } ]
 
                         model =
                             Editor.startEdit DescriptionPart described

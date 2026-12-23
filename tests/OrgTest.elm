@@ -8,8 +8,8 @@ import Test exposing (Test, describe, test)
 
 
 item : Int -> Int -> Bool -> String -> Item
-item id level done title =
-    { id = id, title = title, description = "", done = done, level = level }
+item id level isDone title =
+    { id = id, title = title, description = "", keyword = if isDone then Outline.Done else Outline.Todo, level = level }
 
 
 withDescription : String -> Item -> Item
@@ -17,13 +17,25 @@ withDescription description found =
     { found | description = description }
 
 
+withKeyword : Outline.Keyword -> Item -> Item
+withKeyword keyword found =
+    { found | keyword = keyword }
+
+
+{-| The keyword line that every written file starts with.
+-}
+header : String
+header =
+    "#+TODO: TODO DOING | DONE\n\n"
+
+
 suite : Test
 suite =
     describe "Org"
         [ describe "toOrg"
-            [ test "an empty outline is an empty file" <|
-                \_ -> Org.toOrg [] |> Expect.equal ""
-            , test "writes one headline per item, with its level and state" <|
+            [ test "an empty outline is just the keyword line" <|
+                \_ -> Org.toOrg [] |> Expect.equal header
+            , test "writes one headline per item, with its keyword and level" <|
                 \_ ->
                     Org.toOrg
                         [ item 1 1 False "Project"
@@ -33,39 +45,49 @@ suite =
                         , item 5 1 True "Alpha"
                         ]
                         |> Expect.equal
-                            "* TODO Project\n** DONE Research\n*** TODO Read paper\n** TODO Shopping\n* DONE Alpha\n"
+                            (header ++ "* TODO Project\n** DONE Research\n*** TODO Read paper\n** TODO Shopping\n* DONE Alpha\n")
+            , test "writes DOING as its own keyword" <|
+                \_ ->
+                    Org.toOrg [ withKeyword Outline.Doing (item 1 1 False "Build") ]
+                        |> Expect.equal (header ++ "* DOING Build\n")
             , test "writes a description as a body line under its headline" <|
                 \_ ->
                     Org.toOrg [ withDescription "Call them after lunch" (item 1 1 False "Call Sam") ]
-                        |> Expect.equal "* TODO Call Sam\nCall them after lunch\n"
+                        |> Expect.equal (header ++ "* TODO Call Sam\nCall them after lunch\n")
             , test "writes every line of a multi-line description under the headline" <|
                 \_ ->
                     Org.toOrg [ withDescription "first line\nsecond line" (item 1 1 False "Notes") ]
-                        |> Expect.equal "* TODO Notes\nfirst line\nsecond line\n"
+                        |> Expect.equal (header ++ "* TODO Notes\nfirst line\nsecond line\n")
             , test "leaves out the body line when the description is empty" <|
                 \_ ->
                     Org.toOrg [ item 1 1 False "Plain" ]
-                        |> Expect.equal "* TODO Plain\n"
+                        |> Expect.equal (header ++ "* TODO Plain\n")
             ]
         , describe "headlinesDecoder"
             [ test "reads the headline JSON from the glue, with descriptions" <|
                 \_ ->
                     Decode.decodeString Org.headlinesDecoder
-                        """[{"level":1,"keyword":"DONE","title":"Alpha","description":"first thing","tags":["home"],"done":true},{"level":2,"keyword":null,"title":"Plain","description":"","tags":[],"done":false}]"""
+                        """[{"level":1,"keyword":"DONE","title":"Alpha","description":"first thing","tags":["home"]},{"level":2,"keyword":null,"title":"Plain","description":"","tags":[]}]"""
                         |> Expect.equal
                             (Ok
-                                [ { level = 1, title = "Alpha", description = "first thing", done = True }
-                                , { level = 2, title = "Plain", description = "", done = False }
+                                [ { level = 1, title = "Alpha", description = "first thing", keyword = Outline.Done }
+                                , { level = 2, title = "Plain", description = "", keyword = Outline.Todo }
                                 ]
                             )
+            , test "reads DOING, and treats other keywords as TODO" <|
+                \_ ->
+                    Decode.decodeString Org.headlinesDecoder
+                        """[{"level":1,"keyword":"DOING","title":"Build","description":"","tags":[]},{"level":1,"keyword":"NEXT","title":"Later","description":"","tags":[]}]"""
+                        |> Result.map (List.map .keyword)
+                        |> Expect.equal (Ok [ Outline.Doing, Outline.Todo ])
             ]
         , describe "toItems"
             [ test "gives each headline an id from the given start, and returns the next free id" <|
                 \_ ->
                     let
                         headlines =
-                            [ { level = 1, title = "Alpha", description = "", done = True }
-                            , { level = 2, title = "Beta", description = "details", done = False }
+                            [ { level = 1, title = "Alpha", description = "", keyword = Outline.Done }
+                            , { level = 2, title = "Beta", description = "details", keyword = Outline.Todo }
                             ]
 
                         ( items, nextId ) =
@@ -86,7 +108,7 @@ suite =
                         headlines =
                             Org.toOrg original
                                 |> String.lines
-                                |> List.filter (\line -> line /= "")
+                                |> List.filter (\line -> line /= "" && not (String.startsWith "#+" line))
                                 |> List.foldl readLine []
                                 |> List.reverse
                     in
@@ -126,10 +148,12 @@ headlineOf line =
         rest =
             String.dropLeft (level + 1) line
 
-        done =
-            String.startsWith "DONE " rest
+        word =
+            String.words rest
+                |> List.head
+                |> Maybe.withDefault ""
 
         title =
-            String.dropLeft 5 rest
+            String.dropLeft (String.length word + 1) rest
     in
-    { level = level, title = title, description = "", done = done }
+    { level = level, title = title, description = "", keyword = Outline.keywordFromName word }

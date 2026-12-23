@@ -6,6 +6,7 @@ import Json.Decode as Decode
 import Json.Encode as Encode
 import Load
 import Model exposing (Filter(..))
+import Outline
 import Test exposing (Test, describe, test)
 
 
@@ -17,7 +18,7 @@ suite =
                 \_ ->
                     let
                         saved =
-                            """[{"id":3,"title":"Kept","description":"notes","done":true,"level":1},{"id":7,"title":"Next","description":"","done":false,"level":2}]"""
+                            """[{"id":3,"title":"Kept","description":"notes","keyword":"DONE","level":1},{"id":7,"title":"Next","description":"","keyword":"TODO","level":2}]"""
 
                         model =
                             Load.fromStore (decodeJson saved) (modelWith 0 [])
@@ -41,7 +42,7 @@ suite =
                 \_ ->
                     let
                         org =
-                            """[{"level":1,"title":"Project","description":"the plan","done":false},{"level":2,"title":"Step","description":"","done":true}]"""
+                            """[{"level":1,"title":"Project","description":"the plan","keyword":null},{"level":2,"title":"Step","description":"","keyword":"DONE"}]"""
 
                         base =
                             modelWith 0 sample
@@ -51,8 +52,8 @@ suite =
                     in
                     ( model.items, model.nextId, model.filter )
                         |> Expect.equal
-                            ( [ { id = 10, title = "Project", description = "the plan", done = False, level = 1 }
-                              , { id = 11, title = "Step", description = "", done = True, level = 2 }
+                            ( [ { id = 10, title = "Project", description = "the plan", keyword = Outline.Todo, level = 1 }
+                              , { id = 11, title = "Step", description = "", keyword = Outline.Done, level = 2 }
                               ]
                             , 12
                             , All

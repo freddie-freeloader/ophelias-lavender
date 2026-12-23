@@ -11,6 +11,7 @@ import Html exposing (Html, dd, details, div, dl, dt, p, section, span, summary,
 import Html.Attributes as Attr
 import Html.Events as Events
 import Model exposing (DebugPanel(..), Model, Msg(..))
+import Outline
 import Store
 
 
@@ -65,7 +66,7 @@ tableAccordion info =
             table [ Attr.class "debug-table" ]
                 [ thead []
                     [ tr []
-                        (List.map (\heading -> th [] [ text heading ]) [ "pos", "id", "level", "done", "title", "description" ])
+                        (List.map (\heading -> th [] [ text heading ]) [ "pos", "id", "level", "keyword", "title", "description" ])
                     ]
                 , tbody [] (List.map tableRowView info.table)
                 ]
@@ -78,7 +79,7 @@ tableRowView stored =
         [ td [] [ text (String.fromInt stored.pos) ]
         , td [] [ text (String.fromInt stored.id) ]
         , td [] [ text (String.fromInt stored.level) ]
-        , td [] [ text (yesNo stored.done) ]
+        , td [] [ text (Outline.keywordName stored.keyword) ]
         , td [] [ text stored.title ]
         , td [] [ text stored.description ]
         ]

@@ -17,7 +17,7 @@ import Html.Attributes as Attr
 import Html.Events as Events
 import Json.Decode as Decode
 import Model exposing (Filter(..), Mode(..), Model, Msg(..), Part(..))
-import Outline exposing (Item)
+import Outline exposing (Item, isDone, keywordName)
 import Selection exposing (fullIndexOf, visible)
 
 
@@ -112,12 +112,13 @@ todoRow model index item =
         [ Attr.classList
             [ ( "todo-item", True )
             , ( "is-cursor", index == model.cursor && model.mode /= Insert )
-            , ( "is-done", item.done )
+            , ( "is-done", isDone item )
+            , ( "is-doing", item.keyword == Outline.Doing )
             ]
         , Attr.style "padding-left" (indent item.level)
         ]
         [ span [ Attr.class "todo-stars" ] [ text (String.repeat item.level "*") ]
-        , span [ Attr.class "todo-mark" ] [ text (if item.done then "DONE" else "TODO") ]
+        , span [ Attr.class "todo-mark" ] [ text (keywordName item.keyword) ]
         , progressBadge model item
         , div [ Attr.class "todo-body" ]
             (span [ Attr.class "todo-text" ] [ text item.title ] :: descriptionLines item)
@@ -259,7 +260,7 @@ hints =
         , hint "s" "subtask"
         , hint "> <" "indent"
         , hint "Tab" "indent cycle"
-        , hint "Enter" "done"
+        , hint "Enter" "state"
         , hint "x" "delete"
         , hint "p P" "paste"
         , hint "e E" "title / description"

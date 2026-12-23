@@ -4,9 +4,10 @@
 // Each save replaces the table in one transaction, which is simple and fine
 // for a personal list. Saves run one after another, so they never interleave.
 //
-// Schema: id, title, description, done, level, pos. Older databases had the
-// title in a column called `text`; `openStore` renames it, and adds the
-// description column when it is missing.
+// Schema: id, title, description, keyword, level, pos. The keyword is the org TODO
+// word: TODO, DOING or DONE. Older databases had the title in a column called
+// `text` and a boolean `done` column; `openStore` renames, adds and converts
+// them to the current schema.
 
 import * as duckdb from "@duckdb/duckdb-wasm";
 
@@ -15,7 +16,7 @@ export interface StoredItem {
   readonly id: number;
   readonly title: string;
   readonly description: string;
-  readonly done: boolean;
+  readonly keyword: string;
   readonly level: number;
 }
 
@@ -97,7 +98,7 @@ export async function openStore(bundleDir: string): Promise<void> {
        id INTEGER NOT NULL,
        title VARCHAR NOT NULL,
        description VARCHAR,
-       done BOOLEAN NOT NULL,
+       keyword VARCHAR NOT NULL,
        level INTEGER NOT NULL,
        pos INTEGER NOT NULL
      )`,
@@ -117,6 +118,16 @@ async function migrate(conn: duckdb.AsyncDuckDBConnection): Promise<void> {
   if (!names.has("description")) {
     await conn.query("ALTER TABLE items ADD COLUMN description VARCHAR");
   }
+  if (!names.has("keyword")) {
+    // Before keywords, a task was either done or not. Keep that as TODO or DONE.
+    await conn.query("ALTER TABLE items ADD COLUMN keyword VARCHAR");
+    if (names.has("done")) {
+      await conn.query("UPDATE items SET keyword = CASE WHEN done THEN 'DONE' ELSE 'TODO' END");
+      await conn.query("ALTER TABLE items DROP COLUMN done");
+    } else {
+      await conn.query("UPDATE items SET keyword = 'TODO'");
+    }
+  }
 }
 
 function columnNames(table: { toArray(): Record<string, unknown>[] }): string[] {
@@ -126,7 +137,7 @@ function columnNames(table: { toArray(): Record<string, unknown>[] }): string[] 
 /** Read the outline back, in its saved order. Call after `openStore`. */
 export async function loadItems(): Promise<StoredItem[]> {
   const conn = requireConnection();
-  const table = await conn.query("SELECT id, title, description, done, level FROM items ORDER BY pos");
+  const table = await conn.query("SELECT id, title, description, keyword, level FROM items ORDER BY pos");
   return table.toArray().map(toStoredItem);
 }
 
@@ -135,7 +146,7 @@ function toStoredItem(row: Record<string, unknown>): StoredItem {
     id: Number(row.id),
     title: String(row.title),
     description: row.description === null || row.description === undefined ? "" : String(row.description),
-    done: Boolean(row.done),
+    keyword: String(row.keyword ?? "TODO"),
     level: Number(row.level),
   };
 }
@@ -156,11 +167,11 @@ async function write(items: readonly StoredItem[]): Promise<void> {
     await conn.query("DELETE FROM items");
     if (items.length > 0) {
       const insert = await conn.prepare(
-        "INSERT INTO items (id, title, description, done, level, pos) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO items (id, title, description, keyword, level, pos) VALUES (?, ?, ?, ?, ?, ?)",
       );
       try {
         for (const [pos, item] of items.entries()) {
-          await insert.query(item.id, item.title, item.description, item.done, item.level, pos);
+          await insert.query(item.id, item.title, item.description, item.keyword, item.level, pos);
         }
       } finally {
         await insert.close();
@@ -201,7 +212,7 @@ export async function debugInfo(): Promise<DebugInfo> {
       "SELECT column_name AS name FROM information_schema.columns WHERE table_name = 'items' ORDER BY ordinal_position",
     );
     const table = await connection.query(
-      "SELECT pos, id, title, description, done, level FROM items ORDER BY pos",
+      "SELECT pos, id, title, description, keyword, level FROM items ORDER BY pos",
     );
     return {
       ...base,

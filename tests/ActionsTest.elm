@@ -18,22 +18,24 @@ levels =
     List.map .level
 
 
-dones : List Item -> List Bool
-dones =
-    List.map .done
+keywords : List Item -> List Outline.Keyword
+keywords =
+    List.map .keyword
 
 
 suite : Test
 suite =
     describe "Actions"
-        [ describe "toggleSelected"
-            [ test "marks the selected item and its subtree done" <|
+        [ describe "cycleSelected"
+            [ test "moves the selected item and its subtree to DOING" <|
                 \_ ->
-                    (modelWith 0 sample |> Actions.toggleSelected).items
-                        |> dones
-                        |> Expect.equal [ True, True, True, True, False ]
-            , test "reports nothing to toggle in an empty outline" <|
-                \_ -> (modelWith 0 [] |> Actions.toggleSelected).status |> Expect.equal "Nothing here yet. Press o to add one."
+                    (modelWith 0 sample |> Actions.cycleSelected).items
+                        |> keywords
+                        |> Expect.equal [ Outline.Doing, Outline.Doing, Outline.Doing, Outline.Doing, Outline.Todo ]
+            , test "says which keyword it moved to" <|
+                \_ -> (modelWith 0 sample |> Actions.cycleSelected).status |> Expect.equal "DOING: A"
+            , test "reports nothing to cycle in an empty outline" <|
+                \_ -> (modelWith 0 [] |> Actions.cycleSelected).status |> Expect.equal "Nothing here yet. Press o to add one."
             ]
         , describe "deleteSelected"
             [ test "removes the selected subtree" <|
@@ -95,14 +97,14 @@ suite =
                 \_ ->
                     let
                         items =
-                            List.map (\x -> if x.id == 1 || x.id == 2 || x.id == 3 || x.id == 4 then { x | done = True } else x) sample
+                            List.map (\x -> if x.id == 1 || x.id == 2 || x.id == 3 || x.id == 4 then { x | keyword = Outline.Done } else x) sample
                     in
                     Actions.clearDone items |> titles |> Expect.equal [ "B" ]
             , test "keeps a finished parent whose child is still open" <|
                 \_ ->
                     let
                         items =
-                            List.map (\x -> if x.id == 1 then { x | done = True } else x) sample
+                            List.map (\x -> if x.id == 1 then { x | keyword = Outline.Done } else x) sample
                     in
                     Actions.clearDone items |> titles |> Expect.equal [ "A", "A1", "A1a", "A2", "B" ]
             ]

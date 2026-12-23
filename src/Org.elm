@@ -12,21 +12,22 @@ glue (see glue/src/orgize.ts), which sends the headlines back as JSON, and
 -}
 
 import Json.Decode as Decode exposing (Decoder)
-import Outline exposing (Item)
+import Outline exposing (Item, Keyword(..), keywordFromName, keywordName)
 
 
-{-| One headline as read from an org file. Tags and the raw keyword are not kept.
+{-| One headline as read from an org file. Tags are not kept.
 `description` is the body text under the headline, with its line breaks kept.
 -}
 type alias Headline =
     { level : Int
     , title : String
     , description : String
-    , done : Bool
+    , keyword : Keyword
     }
 
 
 {-| Decode the headline list that the glue's `parseHeadlines` returns.
+A headline with no keyword, or one the app does not know, reads as TODO.
 -}
 headlinesDecoder : Decoder (List Headline)
 headlinesDecoder =
@@ -35,8 +36,15 @@ headlinesDecoder =
             (Decode.field "level" Decode.int)
             (Decode.field "title" Decode.string)
             (Decode.field "description" Decode.string)
-            (Decode.field "done" Decode.bool)
+            (Decode.field "keyword" (Decode.nullable Decode.string |> Decode.map keywordOf))
         )
+
+
+keywordOf : Maybe String -> Keyword
+keywordOf name =
+    name
+        |> Maybe.withDefault "TODO"
+        |> keywordFromName
 
 
 {-| Give headlines ids, counting up from `firstId`.
@@ -51,7 +59,7 @@ toItems firstId headlines =
                     { id = firstId + offset
                     , title = found.title
                     , description = found.description
-                    , done = found.done
+                    , keyword = found.keyword
                     , level = found.level
                     }
                 )
@@ -60,20 +68,29 @@ toItems firstId headlines =
     ( items, firstId + List.length headlines )
 
 
-{-| Write the outline as org-mode text: each headline, then its description on the next line when there is one.
+{-| Write the outline as org-mode text: a `#+TODO` line that names the keywords
+in order (so Emacs and other org tools know DOING), then each headline, then its
+description on the next line when there is one.
 -}
 toOrg : List Item -> String
 toOrg items =
-    items
-        |> List.map headline
-        |> String.concat
+    todoSequence ++ "\n" ++ (items |> List.map headline |> String.concat)
+
+
+todoSequence : String
+todoSequence =
+    "#+TODO: "
+        ++ String.join " " [ keywordName Todo, keywordName Doing ]
+        ++ " | "
+        ++ keywordName Done
+        ++ "\n"
 
 
 headline : Item -> String
 headline item =
     String.repeat item.level "*"
         ++ " "
-        ++ (if item.done then "DONE" else "TODO")
+        ++ keywordName item.keyword
         ++ " "
         ++ item.title
         ++ "\n"

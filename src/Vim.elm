@@ -23,7 +23,7 @@ type Action
     = Move Int
     | Top
     | Bottom
-    | Toggle
+    | CycleState
     | Delete
     | Edit
     | EditDescription
@@ -83,7 +83,7 @@ single key =
             ( Nothing, Just Delete )
 
         "Enter" ->
-            ( Nothing, Just Toggle )
+            ( Nothing, Just CycleState )
 
         "e" ->
             ( Nothing, Just Edit )
