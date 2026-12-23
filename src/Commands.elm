@@ -22,6 +22,7 @@ type Command
     | Jmap
     | New String
     | Append String
+    | Keep String
     | Quit
     | Unknown String
     | Empty
@@ -54,6 +55,9 @@ parse line =
         "append" ->
             Append ""
 
+        "keep" ->
+            Keep ""
+
         "q" ->
             Quit
 
@@ -63,6 +67,9 @@ parse line =
 
             else if String.startsWith "append " other then
                 Append (String.dropLeft 7 other |> String.trim)
+
+            else if String.startsWith "keep " other then
+                Keep (String.dropLeft 5 other |> String.trim)
 
             else
                 Unknown other
@@ -92,6 +99,10 @@ run command model =
             -- Needs the saved outline of the file, so the app does it (see Main.appendTo).
             model
 
+        Keep _ ->
+            -- Changes the file the page is saved as, so the app does it (see Main.keepAs).
+            model
+
         Clear ->
             let
                 cleaned =
@@ -118,5 +129,5 @@ run command model =
 
 helpText : String
 helpText =
-    "j/k move  o/O add  s subtask  > < indent  e title  E description  Enter state  u undo  Ctrl-r redo  x delete  p/P paste  f filter  :new name  new file  :append name  add this page to a file  : command"
+    "j/k move  o/O add  s subtask  > < indent  e title  E description  Enter state  u undo  Ctrl-r redo  x delete  p/P paste  f filter  :new name  new file  :append name  add this page to a file  :keep name  keep this page as a file  : command"
 

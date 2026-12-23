@@ -113,6 +113,39 @@ appendTo raw model =
         ( { model | pendingMerge = Just target, status = "Adding to " ++ target ++ "..." }, Ports.loadStored target )
 
 
+{-| `:keep name`: the page becomes a saved file of its own, with all its thoughts. The dated
+page leaves the file list, and its saved copy is removed. A name already in the list is
+refused, with a hint to use `:append`. The change of name saves the new file.
+-}
+keepAs : String -> Model -> ( Model, Cmd Msg )
+keepAs raw model =
+    let
+        name =
+            Files.normalizeName raw
+
+        oldName =
+            model.fileName
+    in
+    if name == "" then
+        ( { model | status = "Name the file to keep this page as, like :keep ideas" }, Cmd.none )
+
+    else if oldName == "" || List.isEmpty model.items then
+        ( { model | status = "Nothing to keep yet: type a thought first" }, Cmd.none )
+
+    else if List.member name model.files then
+        ( { model | status = name ++ " already exists; use :append " ++ name ++ " to add to it" }, Cmd.none )
+
+    else
+        ( { model
+            | fileName = name
+            , files = Load.addFile name (List.filter (\file -> file /= oldName) model.files)
+            , capturing = False
+            , status = "Kept the page as " ++ name
+          }
+        , Ports.deleteFile oldName
+        )
+
+
 {-| Add this page's thoughts to the end of a saved file, and open that file with them.
 The page's own saved copy is removed, and the add is kept so that `u` can take it back
 (see `undoOrTakeBack`). The file's saved outline arrives on `ItemsLoaded`.
@@ -418,7 +451,7 @@ step msg model =
             ( Editor.addBelow { model | resting = False }, Cmd.none )
 
         MakeNewFile ->
-            ( { model | resting = False, mode = Command "new ", status = "Name the new file, then press Enter" }
+            ( { model | resting = False, mode = Command "keep ", status = "Name the file to keep this page as, then press Enter" }
             , Cmd.none
             )
 
@@ -758,6 +791,9 @@ commandKey key line model =
 
                 Commands.Append name ->
                     appendTo name left
+
+                Commands.Keep name ->
+                    keepAs name left
 
                 command ->
                     ( Commands.run command left, Cmd.none )

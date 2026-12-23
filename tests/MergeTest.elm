@@ -79,6 +79,10 @@ appendSuite =
             \_ ->
                 Commands.parse "append"
                     |> Expect.equal (Commands.Append "")
+        , test ":keep names the new file" <|
+            \_ ->
+                Commands.parse "keep ideas"
+                    |> Expect.equal (Commands.Keep "ideas")
         , test "taking back an append puts the page back as it was" <|
             \_ ->
                 let

@@ -444,7 +444,7 @@ Every visit starts a new page, so one day can have several. By default, org-roam
 
 ## OML0030: Refile: keep a page as a new file
 
-**Type:** Feature · **Phase:** 4 · **Status:** Open · **Depends on:** OML0025
+**Type:** Feature · **Phase:** 4 · **Status:** Done · **Depends on:** OML0025
 
 `:new name` always starts empty, so keeping a page needs its own command. Renaming the saved
 outline is shared work with OML0005.
@@ -454,6 +454,8 @@ outline is shared work with OML0005.
 - Refuses a name that already exists, as `:new` does, and suggests `:append`.
 - There is a way to do this without typing a command.
 - The README lists the command.
+
+**Done:** `:keep name` makes the page a saved file of its own (`Main.keepAs`): the name is normalised, a name already in the list is refused with a hint to `:append`, the dated page leaves the list and its saved copy is removed. The new name is saved by the usual change-of-name save. The way without a command is the rest screen's "Make it a new file", which now opens `:keep`. Tests: the parse in `tests/MergeTest.elm`; checked in the browser: a taken name is refused, and `:keep milk` kept the page as `milk.org` and left the dated page out of the list.
 
 **Files:** `src/Commands.elm`, `src/Files.elm`, `src/View.elm`, `glue/src/store.ts`, `tests/FilesTest.elm`, `README.md`
 

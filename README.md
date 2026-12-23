@@ -85,8 +85,8 @@ thoughts with three choices (keyboard, mouse and touch all work):
 - **Keep writing** goes back to the page with a new thought ready.
 - **Add to a file** appends this page's thoughts to the end of a saved file you
   pick, and opens that file (see `:append` below).
-- **Make it a new file** starts a new file: type its name, then press Enter.
-  The page's thoughts stay in their own file.
+- **Make it a new file** keeps the page as a file of its own: type its name,
+  then press Enter (see `:keep` below).
 
 `Esc` on this screen goes back to the page. Nothing pops up, and closing the tab
 is always fine: every change is already saved.
@@ -106,6 +106,7 @@ Type `:` then one of:
 | --- | --- |
 | `:w` | save the current file as a download (named after the current file) |
 | `:new name` | start a new, empty file. `.org` is added when missing; an existing name is refused. |
+| `:keep name` | keep this page as `name.org`, with all its thoughts. The dated page leaves the file list. A name that already exists is refused, and `:append` is suggested. |
 | `:append name` | add this page's thoughts to the end of a saved file, in order, and open that file. The thoughts get new ids and lose their sync links, so they are sent to that file's list as new tasks. The page leaves the file list. `u` takes them back out and brings the page back, as long as nothing else has changed the file. An unknown name changes nothing. |
 | `:jmap` | sync tasks with the JMAP stub (see below) |
 | `:clear` | remove finished subtrees |
