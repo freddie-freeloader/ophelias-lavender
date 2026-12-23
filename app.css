@@ -386,3 +386,167 @@
   margin: 8px 0;
   color: var(--color-ink-soft);
 }
+
+/* Garden, flowers and the book (OML0040 to OML0049) */
+.garden {
+  list-style: none;
+  margin: 16px 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 28px;
+}
+
+.garden-group {
+  list-style: none;
+}
+
+.garden-row {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.garden-path {
+  width: 28px;
+  height: 2px;
+  background: var(--color-ink-soft);
+  opacity: 0.5;
+  border-radius: 2px;
+}
+
+.garden-thought {
+  list-style: none;
+}
+
+.flower-button,
+.book-flower {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: 9rem;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  cursor: pointer;
+  font: inherit;
+  text-align: center;
+  padding: 6px;
+  border-radius: 12px;
+}
+
+.flower-button:focus-visible,
+.book-flower:focus-visible {
+  outline: 2px solid var(--color-ink-soft);
+  outline-offset: 2px;
+}
+
+.flower {
+  font-size: 2.2rem;
+  line-height: 1;
+}
+
+.flower-soft {
+  opacity: 0.6;
+  filter: saturate(0.55);
+}
+
+.flower-title {
+  font-family: var(--font-serif);
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.flower-open,
+.book-open {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.flower-nav {
+  display: flex;
+}
+
+.flower-head .flower {
+  font-size: 3.5rem;
+}
+
+.flower-big {
+  font-family: var(--font-serif);
+  font-size: 1.9rem;
+  margin: 0;
+}
+
+.flower-words {
+  font-family: var(--font-serif);
+  color: var(--color-ink-soft);
+  white-space: pre-wrap;
+}
+
+.flower-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.suggest {
+  border-left: 3px solid var(--color-ink-soft);
+  padding-left: 12px;
+  color: var(--color-ink-soft);
+}
+
+.suggest-title {
+  font-family: var(--font-serif);
+  color: var(--color-ink);
+}
+
+.book-month + .book-month {
+  margin-top: 20px;
+}
+
+.book-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.book-list li {
+  list-style: none;
+}
+
+.pick-panel {
+  border: 1px dashed var(--color-ink-soft);
+  border-radius: 12px;
+  padding: 12px;
+  margin: 8px 0;
+}
+
+.tags {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 6px;
+}
+
+.tag {
+  font-size: 0.8rem;
+  color: var(--color-ink-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flower-button,
+  .book-flower {
+    transition: none;
+  }
+}

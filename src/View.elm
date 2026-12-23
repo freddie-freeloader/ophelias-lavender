@@ -22,6 +22,9 @@ import Model exposing (Filter(..), Mode(..), Model, Msg(..), Part(..))
 import Outline exposing (Item, isDone, keywordName)
 import Selection exposing (fullIndexOf, visible)
 import Set
+import Book
+import Garden
+import Links
 import Store
 
 
@@ -85,7 +88,7 @@ listOrResults model =
             resultsView results
 
         Nothing ->
-            div [] [ zoomBar model, viewList model ]
+            div [] [ zoomBar model, picksView model, viewList model ]
 
 
 {-| Shows which branch the page is filled with, and a way back to the whole file.
@@ -108,6 +111,18 @@ zoomBar model =
                 [ span [] [ text ("Zoomed into " ++ title) ]
                 , Button.view Button.Ghost [ Events.onClick ClearZoom ] [ text "Whole file" ]
                 ]
+
+
+{-| A thought's tags, as small marks after its state.
+-}
+tagChips : Item -> Html Msg
+tagChips item =
+    if String.isEmpty item.tags then
+        text ""
+
+    else
+        span [ Attr.class "tags" ]
+            (List.map (\tag -> span [ Attr.class "tag" ] [ text ("#" ++ tag) ]) (String.split ":" item.tags))
 
 
 {-| The fold mark and the zoom mark, on a branch only.
@@ -171,21 +186,60 @@ hitRow hit =
 -}
 restView : Model -> Html Msg
 restView model =
-    div [ Attr.class "rest" ]
-        [ Html.h2 [ Attr.class "rest-title" ] [ text "Thoughts from today" ]
-        , ul [ Attr.class "rest-list" ]
-            (List.map (\item -> li [] [ text item.title ]) model.items)
-        , if model.picking then
-            pickView model
+    if model.book then
+        div [ Attr.class "rest" ] [ Book.bookView model ]
 
-          else
-            div [ Attr.class "rest-choices" ]
-                [ Button.view Button.Primary [ Events.onClick KeepWriting ] [ text "Keep writing" ]
-                , Button.view Button.Ghost [ Events.onClick StartAddToFile ] [ text "Add to a file" ]
-                , Button.view Button.Ghost [ Events.onClick MakeNewFile ] [ text "Make it a new file" ]
+    else
+        case model.flower of
+            Just id ->
+                div [ Attr.class "rest" ]
+                    [ picksView model
+                    , case List.filter (\item -> item.id == id) model.items |> List.head of
+                        Just item ->
+                            Garden.flowerView model item
+
+                        Nothing ->
+                            text ""
+                    ]
+
+            Nothing ->
+                div [ Attr.class "rest" ]
+                    [ Html.h2 [ Attr.class "rest-title" ] [ text "Thoughts from today" ]
+                    , picksView model
+                    , Garden.gardenView model
+                    , if model.picking then
+                        pickView model
+
+                      else
+                        div [ Attr.class "rest-choices" ]
+                            [ Button.view Button.Primary [ Events.onClick KeepWriting ] [ text "Keep writing" ]
+                            , Button.view Button.Ghost [ Events.onClick StartAddToFile ] [ text "Add to a file" ]
+                            , Button.view Button.Ghost [ Events.onClick MakeNewFile ] [ text "Make it a new file" ]
+                            ]
+                    , p [ Attr.class "rest-saved" ] [ text "Or close the tab. This page is already saved." ]
+                    ]
+
+
+{-| The first name that several thoughts share, with its options. Shown until chosen or kept as text.
+-}
+picksView : Model -> Html Msg
+picksView model =
+    case model.picks of
+        [] ->
+            text ""
+
+        pick :: _ ->
+            div [ Attr.class "pick-panel" ]
+                [ p [] [ text ("Which \u{201C}" ++ pick.name ++ "\u{201D} do you mean?") ]
+                , div [ Attr.class "rest-choices" ]
+                    (List.map
+                        (\option ->
+                            Button.view Button.Ghost [ Events.onClick (ChoosePick pick.itemId pick.name option.orgId) ] [ text option.title ]
+                        )
+                        pick.options
+                        ++ [ Button.view Button.Plain [ Events.onClick (KeepPick pick.itemId pick.name) ] [ text "Keep as text" ] ]
+                    )
                 ]
-        , p [ Attr.class "rest-saved" ] [ text "Or close the tab. This page is already saved." ]
-        ]
 
 
 pickView : Model -> Html Msg
@@ -317,8 +371,9 @@ todoRow model index item =
         , span [ Attr.class "todo-mark" ] [ text (keywordName item.keyword) ]
         , progressBadge model item
         , branchButtons model item
+        , tagChips item
         , div [ Attr.class "todo-body" ]
-            (span [ Attr.class "todo-text" ] [ text item.title ] :: descriptionLines item)
+            (span [ Attr.class "todo-text" ] [ text (Links.display item.title) ] :: descriptionLines item)
         ]
 
 
@@ -340,7 +395,7 @@ descriptionLines item =
         []
 
     else
-        [ div [ Attr.class "todo-description" ] [ text item.description ] ]
+        [ div [ Attr.class "todo-description" ] [ text (Links.display item.description) ] ]
 
 
 indent : Int -> String

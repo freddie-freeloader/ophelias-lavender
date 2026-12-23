@@ -12,10 +12,16 @@
   <script type="module">
     // Glue between Elm's ports and the browser side: DuckDB-WASM in OPFS for the
     // saved outline. Built by `glue-build`.
-    import { openStore, listFiles, loadItems, saveItems, deleteFile, searchAll, saveDraft, flushDrafts, loadDraft, debugInfo } from "./glue/dist/store.bundle.js";
+    import { openStore, listFiles, loadItems, saveItems, deleteFile, searchAll, taggedAcross, backlinksTo, saveDraft, flushDrafts, loadDraft, debugInfo } from "./glue/dist/store.bundle.js";
 
     await openStore("./glue/node_modules/@duckdb/duckdb-wasm/dist/");
-    const app = Elm.Main.init();
+    const app = Elm.Main.init({
+      flags: {
+        garden: localStorage.getItem("mentalLog.garden") ?? "flowers",
+        suggest: localStorage.getItem("mentalLog.suggest") ?? "on",
+        notNow: localStorage.getItem("mentalLog.notNow") ?? "",
+      },
+    });
 
     // Elm sends the whole outline of a file after each change; the store replaces that file's rows.
     // Elm keeps the thought being typed; the glue keeps it in the store, so a reload finds it.
@@ -25,6 +31,18 @@
         .then((hits) => app.ports.searchResults.send(hits))
         .catch((error) => console.error("could not search", error));
     });
+    app.ports.findTag.subscribe((tag) => {
+      taggedAcross(tag)
+        .then((hits) => app.ports.searchResults.send(hits))
+        .catch((error) => console.error("could not find the tag", error));
+    });
+    app.ports.backlinksOf.subscribe((orgId) => {
+      backlinksTo(orgId)
+        .then((hits) => app.ports.backlinksFound.send(hits))
+        .catch((error) => console.error("could not find the links", error));
+    });
+    // Garden and suggestion settings are kept in this browser, so they hold on the next visit.
+    app.ports.saveSetting.subscribe(({ name, value }) => localStorage.setItem(`mentalLog.${name}`, value));
     app.ports.deleteFile.subscribe((file) => deleteFile(file).catch((error) => console.error("could not delete the file", error)));
 
     // Put the caret in the field where the model has it, and focus it when a field opens.
@@ -53,8 +71,8 @@
         .catch((error) => console.error("could not read the draft", error));
     });
 
-    app.ports.saveItems.subscribe(({ file, preamble, folded, items, links }) => {
-      saveItems(file, preamble, folded, items, links).catch((error) => console.error("could not save outline", error));
+    app.ports.saveItems.subscribe(({ file, preamble, folded, dried, items, links }) => {
+      saveItems(file, preamble, folded, dried, items, links).catch((error) => console.error("could not save outline", error));
     });
 
     // Elm asks for the saved outline of a file it is about to open.

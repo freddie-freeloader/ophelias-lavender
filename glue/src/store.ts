@@ -55,6 +55,15 @@ export interface StoredOutline {
   readonly preamble: string;
   /** Ids of the items whose branches are folded (closed). */
   readonly folded: number[];
+  /** The thoughts dried in this file, each batch a branch in order. */
+  readonly dried: StoredDried[];
+}
+
+/** A branch dried out of the file, kept with its drying time (`batch`, in milliseconds). */
+export interface StoredDried {
+  readonly batch: number;
+  readonly folded: boolean;
+  readonly items: StoredItem[];
 }
 
 /** The store's state, for the debug panel. `debugInfo` never throws. */
@@ -141,6 +150,23 @@ export async function openStore(bundleDir: string): Promise<void> {
   await conn.query("ALTER TABLE outlines ADD COLUMN IF NOT EXISTS word VARCHAR DEFAULT ''");
   await conn.query("ALTER TABLE outlines ADD COLUMN IF NOT EXISTS org_id VARCHAR DEFAULT ''");
   await conn.query(
+    `CREATE TABLE IF NOT EXISTS dried (
+       file VARCHAR NOT NULL,
+       batch DOUBLE NOT NULL,
+       folded BOOLEAN NOT NULL,
+       pos INTEGER NOT NULL,
+       id INTEGER NOT NULL,
+       title VARCHAR NOT NULL,
+       description VARCHAR,
+       keyword VARCHAR NOT NULL,
+       level INTEGER NOT NULL,
+       tags VARCHAR DEFAULT '',
+       keep VARCHAR DEFAULT '',
+       word VARCHAR DEFAULT '',
+       org_id VARCHAR DEFAULT ''
+     )`,
+  );
+  await conn.query(
     `CREATE TABLE IF NOT EXISTS links (
        file VARCHAR NOT NULL,
        local_id INTEGER NOT NULL,
@@ -205,7 +231,25 @@ export async function loadItems(file: string): Promise<StoredOutline> {
     await linkRows.close();
   }
 
-  return { file, savedAt, items, links, preamble, folded };
+  const driedRows = await conn.prepare(
+    "SELECT batch, folded, id, title, description, keyword, level, tags, keep, word, org_id FROM dried WHERE file = ? ORDER BY batch, pos",
+  );
+  const dried: StoredDried[] = [];
+  try {
+    for (const row of (await driedRows.query(file)).toArray()) {
+      const batch = Number(row.batch);
+      let group = dried.find((known) => known.batch === batch);
+      if (!group) {
+        group = { batch, folded: Boolean(row.folded), items: [] };
+        dried.push(group);
+      }
+      group.items.push(toStoredItem(row));
+    }
+  } finally {
+    await driedRows.close();
+  }
+
+  return { file, savedAt, items, links, preamble, folded, dried };
 }
 
 /** Ids written as a comma-separated list, as the files table keeps them. */
@@ -332,10 +376,11 @@ export function saveItems(
   file: string,
   preamble: string,
   folded: readonly number[],
+  dried: readonly StoredDried[],
   items: readonly StoredItem[],
   links: readonly StoredLink[],
 ): Promise<void> {
-  writes = writes.catch(() => undefined).then(() => write(file, preamble, folded, items, links));
+  writes = writes.catch(() => undefined).then(() => write(file, preamble, folded, dried, items, links));
   return writes;
 }
 
@@ -343,6 +388,7 @@ async function write(
   file: string,
   preamble: string,
   folded: readonly number[],
+  dried: readonly StoredDried[],
   items: readonly StoredItem[],
   links: readonly StoredLink[],
 ): Promise<void> {
@@ -378,6 +424,39 @@ async function write(
         }
       } finally {
         await insert.close();
+      }
+    }
+
+    const removeDried = await conn.prepare("DELETE FROM dried WHERE file = ?");
+    try {
+      await removeDried.query(file);
+    } finally {
+      await removeDried.close();
+    }
+    for (const batch of dried) {
+      const insertDried = await conn.prepare(
+        "INSERT INTO dried (file, batch, folded, pos, id, title, description, keyword, level, tags, keep, word, org_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      );
+      try {
+        for (const [pos, item] of batch.items.entries()) {
+          await insertDried.query(
+            file,
+            batch.batch,
+            batch.folded,
+            pos,
+            item.id,
+            item.title,
+            item.description,
+            item.keyword,
+            item.level,
+            item.tags,
+            item.keep,
+            item.word,
+            item.orgId,
+          );
+        }
+      } finally {
+        await insertDried.close();
       }
     }
 
@@ -511,6 +590,63 @@ export async function searchAll(text: string): Promise<SearchHit[]> {
   try {
     const rows = (await statement.query(pattern, pattern)).toArray();
     return rows.map((row) => ({ file: String(row.file), id: Number(row.id), title: String(row.title) }));
+  } finally {
+    await statement.close();
+  }
+}
+
+/**
+ * Thoughts, in every file and in the books, that carry a tag. Call after `openStore`.
+ * Tags are kept as `work:home`, so a tag matches as a whole word of that list.
+ */
+export async function taggedAcross(tag: string): Promise<SearchHit[]> {
+  await writes;
+  const conn = requireConnection();
+  const pattern = `%:${tag.replace(/[\\%_]/g, "\\$&")}:%`;
+  const statement = await conn.prepare(
+    "SELECT file, id, title FROM outlines WHERE (':' || tags || ':') LIKE ? ESCAPE '\\' ORDER BY file, pos LIMIT 200",
+  );
+  try {
+    const rows = (await statement.query(pattern)).toArray();
+    return rows.map((row) => ({ file: String(row.file), id: Number(row.id), title: String(row.title) }));
+  } finally {
+    await statement.close();
+  }
+}
+
+/** A thought that links to the one with this org id, and whether it is folded shut. */
+export interface BacklinkHit {
+  file: string;
+  id: number;
+  title: string;
+  folded: boolean;
+}
+
+/**
+ * Thoughts that link to the thought with this org id, in every file and in the books.
+ * Waits for the saves already queued, so a thought just edited is found. Call after `openStore`.
+ */
+export async function backlinksTo(orgId: string): Promise<BacklinkHit[]> {
+  await writes;
+  const conn = requireConnection();
+  // Org ids are `ml-` and base-36 digits, so the pattern needs no escaping.
+  const pattern = `%id:${orgId}]%`;
+  const statement = await conn.prepare(
+    `SELECT file, id, title, false AS folded FROM outlines
+       WHERE title LIKE ? OR description LIKE ?
+     UNION ALL
+     SELECT file, id, title, folded FROM dried
+       WHERE title LIKE ? OR description LIKE ?
+     ORDER BY file, title LIMIT 200`,
+  );
+  try {
+    const rows = (await statement.query(pattern, pattern, pattern, pattern)).toArray();
+    return rows.map((row) => ({
+      file: String(row.file),
+      id: Number(row.id),
+      title: String(row.title),
+      folded: Boolean(row.folded),
+    }));
   } finally {
     await statement.close();
   }

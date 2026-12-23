@@ -7,6 +7,7 @@ import Jmap.Client exposing (SetResult)
 import Main
 import Model exposing (Model, Msg(..))
 import Outline
+import Set
 import Sync
 import Test exposing (Test, describe, test)
 
@@ -55,7 +56,7 @@ suite =
                         { base | fileName = "b.org" }
 
                     plan =
-                        Sync.plan { nextId = 1, listId = "list-a" } [] Dict.empty []
+                        Sync.plan { nextId = 1, listId = "list-a", kept = Set.empty } [] Dict.empty []
 
                     model =
                         Tuple.first (Main.update (SyncWritten plan (Ok noChanges)) start)
@@ -65,7 +66,7 @@ suite =
             \_ ->
                 let
                     plan =
-                        Sync.plan { nextId = 10, listId = "list-a" } sample Dict.empty []
+                        Sync.plan { nextId = 10, listId = "list-a", kept = Set.empty } sample Dict.empty []
 
                     model =
                         Tuple.first (Main.update (SyncWritten plan (Ok noChanges)) (syncingOn "mental-log.org"))

@@ -38,7 +38,8 @@ useSaved stored model =
     Selection.moveCursor 0
         { model
             | items = stored.items
-            , nextId = Store.nextIdAfter stored.items
+            , nextId = Store.nextIdAfter (stored.items ++ Store.driedItems stored.dried)
+            , dried = stored.dried
             , links = stored.links
             , preamble = stored.preamble
             , folded = Set.fromList stored.folded
@@ -94,7 +95,7 @@ mergeInto : List Outline.Item -> Store.Stored -> List Outline.Item
 mergeInto moved stored =
     let
         base =
-            Store.nextIdAfter stored.items
+            Store.nextIdAfter (stored.items ++ Store.driedItems stored.dried)
     in
     stored.items
         ++ List.indexedMap (\index item -> { item | id = base + index }) (Sync.fileItems Dict.empty moved)
@@ -109,6 +110,8 @@ appendedFrom stored model =
     , targetLinks = stored.links
     , targetPreamble = stored.preamble
     , targetFolded = stored.folded
+    , targetDried = stored.dried
+    , pageDried = model.dried
     , pageName = model.fileName
     , pageItems = model.items
     , pageLinks = model.links
@@ -125,6 +128,7 @@ takeBack record model =
     { model
         | fileName = record.pageName
         , items = record.pageItems
+        , dried = record.pageDried
         , links = record.pageLinks
         , preamble = record.pagePreamble
         , capturing = record.pageCapturing

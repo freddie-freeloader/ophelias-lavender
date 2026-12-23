@@ -26,6 +26,7 @@ import Jmap.Client exposing (Session, SetResult)
 import Jmap.Task exposing (TaskGet)
 import Json.Decode as Decode
 import Outline exposing (Item)
+import Links
 import Set exposing (Set)
 import Store
 import Sync exposing (Link, Plan)
@@ -78,6 +79,8 @@ type alias Appended =
     , targetLinks : Dict Int Link
     , targetPreamble : String
     , targetFolded : List Int
+    , targetDried : List Store.DriedBatch
+    , pageDried : List Store.DriedBatch
     , pageName : String
     , pageItems : List Item
     , pageLinks : Dict Int Link
@@ -91,6 +94,7 @@ type alias Appended =
 type alias Snapshot =
     { items : List Item
     , cursor : Int
+    , dried : List Store.DriedBatch
     }
 
 
@@ -144,6 +148,18 @@ type alias Model =
     , appended : Maybe Appended
     , confirmDelete : Bool
     , search : Maybe String
+    , dried : List Store.DriedBatch
+    , flower : Maybe Int
+    , flowerTrail : List Int
+    , backlinks : List Store.Hit
+    , gardenFlowers : Bool
+    , suggestOn : Bool
+    , notNow : Set String
+    , book : Bool
+    , bookOpen : Maybe Int
+    , forgetting : Maybe Int
+    , pendingRefile : Maybe ( String, Int )
+    , picks : List Links.Pick
     , folded : Set Int
     , zoomed : Maybe Int
     , results : Maybe Store.Results
@@ -169,6 +185,24 @@ type Msg
     | FieldTyped String Int
     | DraftLoaded Decode.Value
     | SearchResults Decode.Value
+    | ChoosePick Int String String
+    | OpenFlower Int
+    | BackFlower
+    | DryFlower Int
+    | BacklinksFound Decode.Value
+    | ChooseSuggestion Int
+    | NotNowSuggestion String
+    | OpenBatch Int
+    | CloseBatch
+    | PlantBatch Int
+    | FoldBatch Int
+    | ForgetAsk Int
+    | ForgetYes Int
+    | ForgetNo
+    | EditFlower Int
+    | RefileFlower Int
+    | CloseBook
+    | KeepPick Int String
     | FoldClicked Int
     | ZoomClicked Int
     | ClearZoom
@@ -223,6 +257,18 @@ initialModel =
     , appended = Nothing
     , confirmDelete = False
     , search = Nothing
+    , dried = []
+    , flower = Nothing
+    , flowerTrail = []
+    , backlinks = []
+    , gardenFlowers = True
+    , suggestOn = True
+    , notNow = Set.empty
+    , book = False
+    , bookOpen = Nothing
+    , forgetting = Nothing
+    , pendingRefile = Nothing
+    , picks = []
     , folded = Set.empty
     , zoomed = Nothing
     , results = Nothing

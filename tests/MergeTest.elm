@@ -21,6 +21,7 @@ saved =
     , links = Dict.empty
     , preamble = "#+TITLE: Work\n"
     , folded = []
+    , dried = []
     }
 
 

@@ -23,7 +23,7 @@ suite =
                 \_ -> Commands.parse "nope" |> Expect.equal (Unknown "nope")
             ]
         , describe "run"
-            [ test "clear removes finished subtrees and reports how many" <|
+            [ test "clear dries finished branches, keeping them in the book" <|
                 \_ ->
                     let
                         items =
@@ -34,8 +34,8 @@ suite =
                         model =
                             Commands.run Clear (modelWith 0 items)
                     in
-                    ( List.map .title model.items, model.status )
-                        |> Expect.equal ( [ "Open" ], "Cleared 1 finished item(s)" )
+                    ( List.map .title model.items, List.map (\batch -> List.map .title batch.items) model.dried, model.status )
+                        |> Expect.equal ( [ "Open" ], [ [ "Done" ] ], "Dried 1 finished thought(s). The book keeps them" )
             , test "unknown names the command in the status line" <|
                 \_ ->
                     (Commands.run (Unknown "zz") (modelWith 0 sample)).status

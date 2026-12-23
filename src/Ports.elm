@@ -6,6 +6,10 @@ port module Ports exposing
     , draftLoaded
     , deleteFile
     , searchAll
+    , findTag
+    , backlinksOf
+    , backlinksFound
+    , saveSetting
     , searchResults
     , fieldCursor
     , loadDraft
@@ -55,6 +59,26 @@ port loadStored : String -> Cmd msg
 `focus` is set (on entering insert mode). The page sets it after the view is drawn.
 -}
 port fieldCursor : { caret : Int, focus : Bool } -> Cmd msg
+
+
+{-| Every thought that carries this tag, in every file, as hits on `searchResults`.
+-}
+port findTag : String -> Cmd msg
+
+
+{-| Thoughts that link to the thought with this org id. The hits come back on `backlinksFound`.
+-}
+port backlinksOf : String -> Cmd msg
+
+
+{-| The hits that link to a thought, as the glue reports them.
+-}
+port backlinksFound : (Decode.Value -> msg) -> Sub msg
+
+
+{-| Keep a setting in this browser, under a name, so it holds on the next visit.
+-}
+port saveSetting : { name : String, value : String } -> Cmd msg
 
 
 {-| Search every saved file for a text. The hits come back on `searchResults`.

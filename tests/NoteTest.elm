@@ -8,6 +8,7 @@ import Fixtures exposing (item, modelWith, typeText)
 import Model
 import Outline exposing (Keyword(..))
 import Selection
+import Set
 import Sync
 import Test exposing (Test, describe, test)
 import Vim
@@ -116,7 +117,7 @@ suite =
                 \_ ->
                     let
                         planned =
-                            Sync.plan { nextId = 1, listId = "list-a" } [ withKeyword Note (item 1 1 "Thought") ] Dict.empty []
+                            Sync.plan { nextId = 1, listId = "list-a", kept = Set.empty } [ withKeyword Note (item 1 1 "Thought") ] Dict.empty []
                     in
                     planned.writes |> Expect.equal []
             , test "a task turned into a note is kept locally, not deleted on the server" <|
@@ -127,7 +128,7 @@ suite =
                             { modified = "2026-01-01T00:00:00Z", remoteId = Just "t-1", remoteUpdated = "" }
 
                         plan_ =
-                            Sync.plan { nextId = 2, listId = "list-a" } [ withKeyword Note (item 1 1 "Thought") ] (Dict.fromList [ ( 1, link ) ]) []
+                            Sync.plan { nextId = 2, listId = "list-a", kept = Set.empty } [ withKeyword Note (item 1 1 "Thought") ] (Dict.fromList [ ( 1, link ) ]) []
                     in
                     ( plan_.writes, List.map .keyword plan_.items ) |> Expect.equal ( [], [ Note ] )
             ]

@@ -4,6 +4,7 @@ import Dict
 import Expect
 import Jmap.Client exposing (SetResult, Stamped, Write(..))
 import Jmap.Task exposing (Task)
+import Set
 import Outline exposing (Item, Keyword(..))
 import Sync exposing (Link, plan)
 import Test exposing (Test, describe, test)
@@ -33,7 +34,7 @@ link modified updated remoteId =
 
 run : List Item -> List (Int, Link) -> List Task -> Sync.Plan
 run items links tasks =
-    plan { nextId = 1, listId = "list-a" } items (Dict.fromList links) tasks
+    plan { nextId = 1, listId = "list-a", kept = Set.empty } items (Dict.fromList links) tasks
 
 
 suite : Test
@@ -126,7 +127,7 @@ suite =
                             Expect.fail "expected one create"
             , test "the same item in another file gets another client id" <|
                 \_ ->
-                    (plan { nextId = 1, listId = "list-b" } [ item 1 "Local" Todo ] Dict.empty []).writes
+                    (plan { nextId = 1, listId = "list-b", kept = Set.empty } [ item 1 "Local" Todo ] Dict.empty []).writes
                         |> Expect.notEqual (run [ item 1 "Local" Todo ] [] []).writes
             ]
         , describe "applyResult"
@@ -208,10 +209,10 @@ suite =
                 \_ ->
                     let
                         inA =
-                            plan { nextId = 1, listId = "list-a" } [ item 1 "Same" Todo ] Dict.empty []
+                            plan { nextId = 1, listId = "list-a", kept = Set.empty } [ item 1 "Same" Todo ] Dict.empty []
 
                         inB =
-                            plan { nextId = 1, listId = "list-b" } [ item 1 "Same" Todo ] Dict.empty []
+                            plan { nextId = 1, listId = "list-b", kept = Set.empty } [ item 1 "Same" Todo ] Dict.empty []
                     in
                     inA.writes |> Expect.notEqual inB.writes
             ]

@@ -91,7 +91,7 @@ decodeJson text =
 
 savedCopy : Maybe Int -> Store.Stored
 savedCopy savedAt =
-    { file = "notes.org", savedAt = savedAt, items = [], links = Dict.empty, preamble = "", folded = [] }
+    { file = "notes.org", savedAt = savedAt, items = [], links = Dict.empty, preamble = "", folded = [], dried = [] }
 
 
 newerSuite : Test

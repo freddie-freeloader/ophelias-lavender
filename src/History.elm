@@ -93,9 +93,9 @@ clear model =
 
 snapshot : Model -> Snapshot
 snapshot model =
-    { items = model.items, cursor = model.cursor }
+    { items = model.items, cursor = model.cursor, dried = model.dried }
 
 
 restore : Snapshot -> Model -> Model
 restore saved model =
-    Selection.moveCursor 0 { model | items = saved.items, cursor = saved.cursor }
+    Selection.moveCursor 0 { model | items = saved.items, cursor = saved.cursor, dried = saved.dried }

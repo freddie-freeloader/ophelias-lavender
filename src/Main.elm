@@ -38,6 +38,11 @@ import History
 import Http
 import Jmap.Client
 import Jmap.Task exposing (TaskGet)
+import Links
+import Garden
+import Book
+import Archive
+import Dry
 import File
 import Json.Decode as Decode
 import Files
@@ -57,10 +62,25 @@ import Vim
 import View
 
 
-main : Program () Model Msg
+type alias Flags =
+    { garden : String
+    , suggest : String
+    , notNow : String
+    }
+
+
+main : Program Flags Model Msg
 main =
     Browser.document
-        { init = \_ -> ( initialModel, Cmd.batch [ Task.perform Tick Time.now, Task.perform GotZone Time.here ] )
+        { init =
+            \flags ->
+                ( { initialModel
+                    | gardenFlowers = flags.garden /= "list"
+                    , suggestOn = flags.suggest /= "off"
+                    , notNow = Set.fromList (List.filter (not << String.isEmpty) (String.split "," flags.notNow))
+                  }
+                , Cmd.batch [ Task.perform Tick Time.now, Task.perform GotZone Time.here ]
+                )
         , view = \model -> { title = "Mental log", body = [ View.view model ] }
         , update = update
         , subscriptions = subscriptions
@@ -75,6 +95,7 @@ subscriptions _ =
         , Ports.draftLoaded DraftLoaded
         , Ports.debugLoaded DebugLoaded
         , Ports.searchResults SearchResults
+        , Ports.backlinksFound BacklinksFound
         , Ports.filesLoaded FilesLoaded
         , Time.every 200 Tick
         ]
@@ -142,6 +163,219 @@ findAcross raw model =
         ( { model | results = Just { query = text, hits = [] }, status = "Searching all files..." }
         , Ports.searchAll text
         )
+
+
+{-| Open a flower: the one before it goes on the trail, so Back returns to it.
+-}
+openFlower : Int -> Model -> ( Model, Cmd Msg )
+openFlower id model =
+    case itemById id model of
+        Nothing ->
+            ( model, Cmd.none )
+
+        Just item ->
+            ( { model
+                | flower = Just id
+                , flowerTrail = Maybe.withDefault [] (Maybe.map (\open -> open :: model.flowerTrail) model.flower)
+                , backlinks = []
+                , picking = False
+              }
+            , requestBacklinks item
+            )
+
+
+backFlower : Model -> ( Model, Cmd Msg )
+backFlower model =
+    case model.flowerTrail of
+        previous :: rest ->
+            openFlowerAt previous { model | flowerTrail = rest }
+
+        [] ->
+            ( { model | flower = Nothing, backlinks = [] }, Cmd.none )
+
+
+openFlowerAt : Int -> Model -> ( Model, Cmd Msg )
+openFlowerAt id model =
+    case itemById id model of
+        Nothing ->
+            ( { model | flower = Nothing, backlinks = [] }, Cmd.none )
+
+        Just item ->
+            ( { model | flower = Just id, backlinks = [] }, requestBacklinks item )
+
+
+requestBacklinks : Outline.Item -> Cmd Msg
+requestBacklinks item =
+    if item.orgId == "" then
+        Cmd.none
+
+    else
+        Ports.backlinksOf item.orgId
+
+
+{-| The Book's plant: the dried thoughts come back to the end of the page, at the top level.
+-}
+plant : Int -> Model -> Model
+plant stamp model =
+    case List.filter (\batch -> batch.driedAt == stamp) model.dried |> List.head of
+        Nothing ->
+            model
+
+        Just batch ->
+            let
+                placed =
+                    Outline.rebase 1 batch.items
+
+                root =
+                    List.head batch.items |> Maybe.map .id |> Maybe.withDefault -1
+            in
+            Selection.selectById root
+                { model
+                    | items = model.items ++ placed
+                    , dried = List.filter (\other -> other.driedAt /= stamp) model.dried
+                    , bookOpen = Nothing
+                    , book = False
+                    , resting = False
+                    , status = "Planted it again at the end of the page"
+                }
+
+
+{-| `:refile name`: move the selected thought, with everything under it, to another
+saved file. Its server task and links move with it. The file is loaded first.
+-}
+refileTo : String -> Model -> ( Model, Cmd Msg )
+refileTo raw model =
+    let
+        wanted =
+            String.trim raw
+
+        matching =
+            List.filter (\name -> String.contains (String.toLower wanted) (String.toLower name)) model.files
+
+        target =
+            if List.member (Files.normalizeName wanted) model.files then
+                Files.normalizeName wanted
+
+            else
+                case matching of
+                    [ only ] ->
+                        only
+
+                    _ ->
+                        ""
+    in
+    if wanted == "" then
+        ( { model | status = "Refile to which file? Type its name, like :refile home. Files: " ++ String.join ", " model.files }, Cmd.none )
+
+    else if target == "" then
+        ( { model | status = "No single file matches " ++ wanted ++ ". Files: " ++ String.join ", " model.files }, Cmd.none )
+
+    else if target == model.fileName then
+        ( { model | status = "That is the file it is in already" }, Cmd.none )
+
+    else
+        case Selection.selectedItem model of
+            Nothing ->
+                ( { model | status = "Nothing to refile" }, Cmd.none )
+
+            Just item ->
+                ( { model | pendingRefile = Just ( target, item.id ), status = "Refiling " ++ Links.display item.title ++ " to " ++ target ++ "..." }
+                , Ports.loadStored target
+                )
+
+
+{-| The file a refile is moving into has loaded: the thought and everything under
+it are appended to it, with new ids there, and taken out of this page. `u` takes it back.
+-}
+finishRefile : String -> Int -> Decode.Value -> Model -> ( Model, Cmd Msg )
+finishRefile target id value model =
+    let
+        cleared =
+            { model | pendingRefile = Nothing }
+    in
+    case Decode.decodeValue Store.storedDecoder value of
+        Err _ ->
+            ( { cleared | status = "Could not read " ++ target }, Cmd.none )
+
+        Ok stored ->
+            let
+                index =
+                    Dry.indexOf id model.items
+            in
+            if stored.file /= target then
+                ( model, Cmd.none )
+
+            else if index < 0 then
+                ( { cleared | status = "That thought is gone" }, Cmd.none )
+
+            else
+                let
+                    block =
+                        Outline.subtree index model.items
+
+                    oldIds =
+                        List.map .id block
+
+                    start =
+                        Store.nextIdAfter (stored.items ++ Store.driedItems stored.dried)
+
+                    newIds =
+                        List.range start (start + List.length block - 1)
+
+                    renumbered =
+                        List.map2 (\item newId -> { item | id = newId }) block newIds
+
+                    movedLinks =
+                        List.map2 Tuple.pair oldIds newIds
+                            |> List.filterMap
+                                (\( oldId, newId ) ->
+                                    Dict.get oldId model.links |> Maybe.map (\link -> ( newId, link ))
+                                )
+                            |> Dict.fromList
+
+                    targetItems =
+                        stored.items ++ Outline.rebase 1 renumbered
+
+                    targetLinks =
+                        Dict.union movedLinks stored.links
+
+                    record =
+                        { target = target
+                        , targetItems = stored.items
+                        , targetLinks = stored.links
+                        , targetPreamble = stored.preamble
+                        , targetFolded = stored.folded
+                        , targetDried = stored.dried
+                        , pageName = model.fileName
+                        , pageItems = model.items
+                        , pageLinks = model.links
+                        , pagePreamble = model.preamble
+                        , pageCapturing = model.capturing
+                        , pageDried = model.dried
+                        }
+
+                    blockIds =
+                        Set.fromList oldIds
+
+                    moved =
+                        Selection.moveCursor 0
+                            { model
+                                | pendingRefile = Nothing
+                                , items = Outline.deleteSubtree index model.items
+                                , links = Dict.filter (\key _ -> not (Set.member key blockIds)) model.links
+                                , appended = Just record
+                                , status = "Moved to " ++ target ++ ". u takes it back"
+                            }
+
+                    updated =
+                        History.clear moved
+                in
+                ( updated
+                , Cmd.batch
+                    [ Ports.saveItems (Store.encodeSave target stored.preamble (Set.fromList stored.folded) stored.dried targetItems targetLinks)
+                    , Ports.saveItems (Store.encodeSave updated.fileName updated.preamble updated.folded updated.dried updated.items updated.links)
+                    ]
+                )
 
 
 itemById : Int -> Model -> Maybe Outline.Item
@@ -378,6 +612,7 @@ finishMerge target value model =
                                 , links = stored.links
                                 , preamble = stored.preamble
                                 , folded = Set.fromList stored.folded
+                                , dried = stored.dried
                                 , zoomed = Nothing
                                 , cursor = 0
                                 , files = List.filter (\name -> name /= oldName) model.files
@@ -390,7 +625,7 @@ finishMerge target value model =
                 in
                 ( opened
                 , Cmd.batch
-                    [ Ports.saveItems (Store.encodeSave target stored.preamble (Set.fromList stored.folded) merged stored.links)
+                    [ Ports.saveItems (Store.encodeSave target stored.preamble (Set.fromList stored.folded) stored.dried merged stored.links)
                     , Ports.deleteFile oldName
                     ]
                 )
@@ -407,7 +642,7 @@ undoOrTakeBack model =
         Just record ->
             if List.isEmpty model.undo then
                 ( Load.takeBack record model
-                , Ports.saveItems (Store.encodeSave record.target record.targetPreamble (Set.fromList record.targetFolded) record.targetItems record.targetLinks)
+                , Ports.saveItems (Store.encodeSave record.target record.targetPreamble (Set.fromList record.targetFolded) record.targetDried record.targetItems record.targetLinks)
                 )
 
             else
@@ -549,19 +784,35 @@ updateNow msg model =
         recorded =
             listFile msg (track msg model stepped)
 
-        next =
-            if editsOutline msg then
-                { recorded | links = Sync.touch model.clock model.items recorded.items recorded.links }
+        -- Esc after writing a thought shows the garden of the page's thoughts.
+        settled =
+            if leavesTyping msg model then
+                let
+                    tidied =
+                        settleAll recorded
+                in
+                if model.mode == Insert && not (List.isEmpty tidied.items) then
+                    { tidied | resting = True, picking = False }
+
+                else
+                    tidied
 
             else
                 recorded
+
+        next =
+            if editsOutline msg then
+                { settled | links = Sync.touch model.clock model.items recorded.items recorded.links }
+
+            else
+                settled
     in
     let
         named =
             Files.nameUnnamedPage next.zone (Time.millisToPosix next.nowMillis) next
     in
     if needsSave msg model named then
-        ( named, Cmd.batch [ cmd, Ports.saveItems (Store.encodeSave named.fileName named.preamble named.folded named.items named.links) ] )
+        ( named, Cmd.batch [ cmd, Ports.saveItems (Store.encodeSave named.fileName named.preamble named.folded named.dried named.items named.links) ] )
 
     else
         ( named, cmd )
@@ -578,7 +829,46 @@ needsSave msg before after =
 
         _ ->
             -- A page with no name yet has nothing to save.
-            after.fileName /= "" && (after.items /= before.items || after.links /= before.links || after.fileName /= before.fileName || after.folded /= before.folded)
+            after.fileName /= "" && (after.items /= before.items || after.links /= before.links || after.fileName /= before.fileName || after.folded /= before.folded || after.dried /= before.dried)
+
+
+{-| Esc at the end of writing or editing a thought settles its tags and links.
+-}
+leavesTyping : Msg -> Model -> Bool
+leavesTyping msg before =
+    case msg of
+        KeyPressed "Escape" ->
+            case before.mode of
+                Insert ->
+                    True
+
+                Editing _ _ ->
+                    True
+
+                _ ->
+                    False
+
+        _ ->
+            False
+
+
+{-| Settle every thought: its `#tags` become tags, its `[[names]]` become links.
+Names that are shared become picks, which are added once.
+-}
+settleAll : Model -> Model
+settleAll model =
+    let
+        results =
+            List.map (Links.settle model.items) model.items
+
+        fresh =
+            List.concatMap Tuple.second results
+                |> List.filter (\found -> not (List.any (\pick -> pick.itemId == found.itemId && pick.name == found.name) model.picks))
+    in
+    { model
+        | items = List.map Tuple.first results
+        , picks = model.picks ++ fresh
+    }
 
 
 {-| The messages that change the outline by hand. Only these stamp the items
@@ -591,6 +881,9 @@ editsOutline msg =
             True
 
         ClickedNew ->
+            True
+
+        ChoosePick _ _ _ ->
             True
 
         _ ->
@@ -633,11 +926,14 @@ step : Msg -> Model -> ( Model, Cmd Msg )
 step msg model =
     case msg of
         ItemsLoaded value ->
-            case model.pendingMerge of
-                Just target ->
+            case ( model.pendingRefile, model.pendingMerge ) of
+                ( Just ( target, id ), _ ) ->
+                    finishRefile target id value model
+
+                ( Nothing, Just target ) ->
                     finishMerge target value model
 
-                Nothing ->
+                ( Nothing, Nothing ) ->
                     let
                         ( loaded, cmd ) =
                             loadedSaved value model
@@ -666,6 +962,86 @@ step msg model =
 
         ClearZoom ->
             ( zoomOut model, Cmd.none )
+
+        OpenFlower id ->
+            openFlower id model
+
+        ChooseSuggestion id ->
+            openFlower id model
+
+        BackFlower ->
+            backFlower model
+
+        BacklinksFound value ->
+            case Decode.decodeValue Store.hitsDecoder value of
+                Ok hits ->
+                    ( { model | backlinks = hits }, Cmd.none )
+
+                Err _ ->
+                    ( { model | status = "Could not find the links" }, Cmd.none )
+
+        DryFlower id ->
+            ( History.recordChange model (Dry.branch id model), Cmd.none )
+
+        EditFlower id ->
+            ( Editor.startEdit TitlePart (Selection.selectById id { model | flower = Nothing, flowerTrail = [], backlinks = [], resting = False, picking = False }), Cmd.none )
+
+        RefileFlower id ->
+            ( Selection.selectById id { model | flower = Nothing, flowerTrail = [], backlinks = [], resting = False, picking = False, mode = Command "refile ", status = "Refile to which file? Type its name, then Enter" }, Cmd.none )
+
+        NotNowSuggestion key ->
+            let
+                notNow =
+                    Set.insert key model.notNow
+            in
+            ( { model | notNow = notNow, status = "Not now. This pair will not be suggested again" }
+            , Ports.saveSetting { name = "notNow", value = String.join "," (Set.toList notNow) }
+            )
+
+        OpenBatch stamp ->
+            ( { model | bookOpen = Just stamp, forgetting = Nothing }, Cmd.none )
+
+        CloseBatch ->
+            ( { model | bookOpen = Nothing, forgetting = Nothing }, Cmd.none )
+
+        CloseBook ->
+            ( { model | book = False, resting = False, bookOpen = Nothing, forgetting = Nothing }, Cmd.none )
+
+        PlantBatch stamp ->
+            ( History.recordChange model (plant stamp model), Cmd.none )
+
+        FoldBatch stamp ->
+            ( { model | dried = List.map (\batch -> if batch.driedAt == stamp then { batch | folded = not batch.folded } else batch) model.dried }, Cmd.none )
+
+        ForgetAsk stamp ->
+            ( { model | forgetting = Just stamp }, Cmd.none )
+
+        ForgetNo ->
+            ( { model | forgetting = Nothing }, Cmd.none )
+
+        ForgetYes stamp ->
+            ( { model
+                | dried = List.filter (\batch -> batch.driedAt /= stamp) model.dried
+                , bookOpen = Nothing
+                , forgetting = Nothing
+                , status = "Deleted for good. The next sync removes its server task"
+              }
+            , Cmd.none
+            )
+
+        ChoosePick itemId name orgId ->
+            let
+                linked =
+                    { model
+                        | items = List.map (\item -> if item.id == itemId then Links.applyPick orgId name item else item) model.items
+                        , picks = List.filter (\pick -> not (pick.itemId == itemId && pick.name == name)) model.picks
+                        , status = "Linked " ++ name
+                    }
+            in
+            ( History.recordChange model linked, Cmd.none )
+
+        KeepPick itemId name ->
+            ( { model | picks = List.filter (\pick -> not (pick.itemId == itemId && pick.name == name)) model.picks }, Cmd.none )
 
         SearchResults value ->
             case Decode.decodeValue Store.hitsDecoder value of
@@ -852,7 +1228,7 @@ step msg model =
                     else
                         let
                             plan =
-                                Sync.plan { nextId = model.nextId, listId = Jmap.Client.listIdOf model.fileName } model.items model.links response.tasks
+                                Sync.plan { nextId = model.nextId, listId = Jmap.Client.listIdOf model.fileName, kept = Set.fromList (List.map .id (Store.driedItems model.dried)) } model.items model.links response.tasks
                         in
                         if List.isEmpty plan.writes then
                             ( finishSync plan Nothing model, Cmd.none )
@@ -883,13 +1259,32 @@ step msg model =
                     ( { model | syncing = Nothing, status = "JMAP: " ++ Jmap.Client.describeError error ++ " (nothing changed here)" }, Cmd.none )
 
 
+{-| Esc on the rest screen: an open thought in the book closes first, then the book,
+then an open flower, and then the rest screen itself.
+-}
+leaveRest : Model -> ( Model, Cmd Msg )
+leaveRest model =
+    case ( model.bookOpen, model.book, model.flower ) of
+        ( Just _, _, _ ) ->
+            ( { model | bookOpen = Nothing, forgetting = Nothing }, Cmd.none )
+
+        ( Nothing, True, _ ) ->
+            ( { model | book = False, resting = False }, Cmd.none )
+
+        ( Nothing, False, Just _ ) ->
+            backFlower model
+
+        ( Nothing, False, Nothing ) ->
+            ( { model | resting = False, picking = False }, Cmd.none )
+
+
 {-| On the rest screen only Esc does anything: it goes back to the page. Otherwise keys go by mode.
 -}
 handleKey : String -> Model -> ( Model, Cmd Msg )
 handleKey key model =
     if model.resting then
         if key == "Escape" then
-            ( { model | resting = False, picking = False }, Cmd.none )
+            leaveRest model
 
         else
             ( model, Cmd.none )
@@ -1075,7 +1470,7 @@ commandKey key line model =
 
                     else
                     ( { left | status = "Saved " ++ model.fileName }
-                    , Ports.download { name = model.fileName, content = Org.toOrg (Sync.filePreamble model.links model.items model.preamble) (Sync.fileItems model.links model.items) }
+                    , Ports.download { name = model.fileName, content = Org.toOrg (Sync.filePreamble model.links (model.items ++ Store.driedItems model.dried) model.preamble) (Sync.fileItems model.links model.items) }
                     )
 
                 Commands.ShowDebug ->
@@ -1107,6 +1502,46 @@ commandKey key line model =
 
                 Commands.Find text ->
                     findAcross text left
+
+                Commands.Archive ->
+                    ( { left | status = "Downloaded the archive of the dried thoughts" }
+                    , if model.fileName == "" then
+                        Cmd.none
+
+                      else
+                        Ports.download { name = model.fileName ++ "_archive", content = Archive.text model.zone model.fileName model.dried }
+                    )
+
+                Commands.Book ->
+                    ( { left | resting = True, book = True, bookOpen = Nothing, picking = False, status = "The pressed-flower book. Esc goes back" }, Cmd.none )
+
+                Commands.Garden setting ->
+                    if setting == "list" || setting == "flowers" then
+                        ( { left | gardenFlowers = setting == "flowers", status = "The garden shows " ++ (if setting == "flowers" then "flowers" else "a plain list") }
+                        , Ports.saveSetting { name = "garden", value = setting }
+                        )
+
+                    else
+                        ( { left | status = "Say :garden flowers or :garden list" }, Cmd.none )
+
+                Commands.Suggest setting ->
+                    if setting == "on" || setting == "off" then
+                        ( { left | suggestOn = setting == "on", status = "Suggestions are " ++ setting }
+                        , Ports.saveSetting { name = "suggest", value = setting }
+                        )
+
+                    else
+                        ( { left | status = "Say :suggest on or :suggest off" }, Cmd.none )
+
+                Commands.Tag tag ->
+                    if tag == "" then
+                        ( { left | status = "Which tag? Like :tag home" }, Cmd.none )
+
+                    else
+                        ( { left | results = Just { query = "#" ++ tag, hits = [] }, status = "Searching the tags..." }, Ports.findTag tag )
+
+                Commands.Refile name ->
+                    refileTo name left
 
                 command ->
                     ( Commands.run command left, Cmd.none )

@@ -218,17 +218,22 @@ touch now before after links =
 {-| The sync plan for the outline against the server's tasks. `nextId` is the
 first free id in the outline; tasks that come in from the server take the ids after it.
 -}
-plan : { nextId : Int, listId : String } -> List Item -> Dict Int Link -> List Task -> Plan
+plan : { nextId : Int, listId : String, kept : Set Int } -> List Item -> Dict Int Link -> List Task -> Plan
 plan config items links remote =
     let
         itemIds =
             Set.fromList (List.map .id items)
 
+        -- Dried thoughts are not items, but their links stay: their server tasks are not
+        -- destroyed and not pulled back in.
+        present id =
+            Set.member id itemIds || Set.member id config.kept
+
         remoteById =
             Dict.fromList (List.map (\task -> ( task.id, task )) remote)
 
         orphans =
-            Dict.filter (\id _ -> not (Set.member id itemIds)) links
+            Dict.filter (\id _ -> not (present id)) links
 
         -- A removed item's task is destroyed, unless the server changed it after the
         -- removal: then the newer server version wins and the task comes back as an item.
@@ -254,7 +259,7 @@ plan config items links remote =
         start =
             { items = []
             , writes = []
-            , links = Dict.filter (\id _ -> Set.member id itemIds) links
+            , links = Dict.filter (\id _ -> present id) links
             , pulled = 0
             , dropped = 0
             , creates = Dict.empty

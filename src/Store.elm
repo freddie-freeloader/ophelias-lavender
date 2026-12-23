@@ -1,4 +1,4 @@
-module Store exposing (DebugInfo, Hit, Results, Stored, StoredFile, TableRow, debugDecoder, encodeItems, encodeSave, filesDecoder, hitsDecoder, itemsDecoder, linksDecoder, nextIdAfter, storedDecoder)
+module Store exposing (DebugInfo, DriedBatch, Hit, Results, Stored, StoredFile, TableRow, debugDecoder, driedItems, encodeItems, encodeSave, filesDecoder, hitsDecoder, itemsDecoder, linksDecoder, nextIdAfter, storedDecoder)
 
 {-| Turning the outline into JSON for the DuckDB store, and back.
 
@@ -75,15 +75,55 @@ keywordDecoder =
 
 {-| What a save sends: the file name, its items, and the link of each item to the server.
 -}
-encodeSave : String -> String -> Set Int -> List Item -> Dict Int Link -> Encode.Value
-encodeSave file preamble folded items links =
+encodeSave : String -> String -> Set Int -> List DriedBatch -> List Item -> Dict Int Link -> Encode.Value
+encodeSave file preamble folded dried items links =
     Encode.object
         [ ( "file", Encode.string file )
         , ( "preamble", Encode.string preamble )
         , ( "folded", Encode.list Encode.int (foldedIn items folded) )
+        , ( "dried", Encode.list encodeDriedBatch dried )
         , ( "items", encodeItems items )
         , ( "links", Encode.list encodeLink (Dict.toList links) )
         ]
+
+
+{-| A branch dried out of a file: the thoughts it held, and when it was dried.
+`driedAt` is the time in milliseconds. A folded batch shows only its flower.
+-}
+type alias DriedBatch =
+    { driedAt : Int
+    , folded : Bool
+    , items : List Item
+    }
+
+
+encodeDriedBatch : DriedBatch -> Encode.Value
+encodeDriedBatch batch =
+    Encode.object
+        [ ( "batch", Encode.int batch.driedAt )
+        , ( "folded", Encode.bool batch.folded )
+        , ( "items", encodeItems batch.items )
+        ]
+
+
+driedDecoder : Decoder (List DriedBatch)
+driedDecoder =
+    Decode.oneOf
+        [ Decode.list
+            (Decode.map3 DriedBatch
+                (Decode.field "batch" Decode.int)
+                (Decode.field "folded" Decode.bool)
+                (Decode.field "items" itemsDecoder)
+            )
+        , Decode.succeed []
+        ]
+
+
+{-| Every thought that has been dried, in the order they were dried.
+-}
+driedItems : List DriedBatch -> List Item
+driedItems batches =
+    List.concatMap .items batches
 
 
 {-| The folded ids that are still items of the outline, in order.
@@ -132,6 +172,7 @@ type alias Stored =
     , links : Dict Int Link
     , preamble : String
     , folded : List Int
+    , dried : List DriedBatch
     }
 
 
@@ -139,13 +180,14 @@ type alias Stored =
 -}
 storedDecoder : Decoder Stored
 storedDecoder =
-    Decode.map6 Stored
+    Decode.map7 Stored
         (Decode.field "file" Decode.string)
         (Decode.field "savedAt" (Decode.nullable Decode.int))
         (Decode.field "items" itemsDecoder)
         linksDecoder
         (optionalString "preamble")
         (Decode.oneOf [ Decode.field "folded" (Decode.list Decode.int), Decode.succeed [] ])
+        driedDecoder
 
 
 {-| The id to use for the next new item, so that it does not clash with the loaded ones.
@@ -161,6 +203,7 @@ type alias Hit =
     { file : String
     , id : Int
     , title : String
+    , folded : Bool
     }
 
 
@@ -175,10 +218,11 @@ type alias Results =
 hitsDecoder : Decoder (List Hit)
 hitsDecoder =
     Decode.list
-        (Decode.map3 Hit
+        (Decode.map4 Hit
             (Decode.field "file" Decode.string)
             (Decode.field "id" Decode.int)
             (Decode.field "title" Decode.string)
+            (Decode.oneOf [ Decode.field "folded" Decode.bool, Decode.succeed False ])
         )
 
 

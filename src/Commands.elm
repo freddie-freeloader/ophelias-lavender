@@ -8,7 +8,7 @@ page, so the app handles those itself.
 
 -}
 
-import Actions
+import Dry
 import Files
 import Model exposing (Model)
 import Selection
@@ -27,6 +27,12 @@ type Command
     | Delete
     | Search String
     | Find String
+    | Archive
+    | Book
+    | Garden String
+    | Suggest String
+    | Tag String
+    | Refile String
     | Quit
     | Unknown String
     | Empty
@@ -71,6 +77,12 @@ parse line =
         "find" ->
             Find ""
 
+        "archive" ->
+            Archive
+
+        "book" ->
+            Book
+
         "q" ->
             Quit
 
@@ -89,6 +101,18 @@ parse line =
 
             else if String.startsWith "find " other then
                 Find (String.dropLeft 5 other |> String.trim)
+
+            else if String.startsWith "garden " other then
+                Garden (String.dropLeft 7 other |> String.trim)
+
+            else if String.startsWith "suggest " other then
+                Suggest (String.dropLeft 8 other |> String.trim)
+
+            else if String.startsWith "tag " other then
+                Tag (String.dropLeft 4 other |> String.trim)
+
+            else if String.startsWith "refile " other then
+                Refile (String.dropLeft 7 other |> String.trim)
 
             else if String.startsWith "rename " other then
                 Rename (String.dropLeft 7 other |> String.trim)
@@ -142,18 +166,32 @@ run command model =
             model
 
         Clear ->
-            let
-                cleaned =
-                    Actions.clearDone model.items
+            -- Dries the finished branches, so they are kept in the book (see Dry.finished).
+            Dry.finished model
 
-                cleared =
-                    List.length model.items - List.length cleaned
-            in
-            Selection.moveCursor 0
-                { model
-                    | items = cleaned
-                    , status = "Cleared " ++ String.fromInt cleared ++ " finished item(s)"
-                }
+        Archive ->
+            -- Downloads the archive, so the app does it (see Main.downloadArchive).
+            model
+
+        Book ->
+            -- Opens the book, so the app does it.
+            model
+
+        Garden _ ->
+            -- Changes how the garden shows, so the app does it.
+            model
+
+        Suggest _ ->
+            -- Changes whether suggestions show, so the app does it.
+            model
+
+        Tag _ ->
+            -- Gathers the thoughts with a tag, so the app does it (see Main.findTag).
+            model
+
+        Refile _ ->
+            -- Moves the selected thought to another file, so the app does it (see Main.refileTo).
+            model
 
         Help ->
             { model | status = helpText }
@@ -167,5 +205,5 @@ run command model =
 
 helpText : String
 helpText =
-    "j/k move  o/O add  s subtask  > < indent  e title  E description  Enter state  u undo  Ctrl-r redo  x delete  p/P paste  f filter  :new name  new file  :append name  add this page to a file  :keep name  keep this page as a file  / text  search this file  :find text  search every file  n N next and previous match  :rename name  rename this file  :delete  delete this file, after asking  : command"
+    "j/k move  o/O add  s subtask  > < indent  e title  E description  Enter state  u undo  Ctrl-r redo  x delete  p/P paste  f filter  :new name  new file  :append name  add this page to a file  :keep name  keep this page as a file  / text  search this file  :find text  search every file  z fold  Z zoom  :archive  download the dried thoughts  :book  the pressed flowers  :garden list  plain list instead of flowers  :suggest on  or off  :tag name  thoughts with a tag  :refile name  move this thought to a file  n N next and previous match  :rename name  rename this file  :delete  delete this file, after asking  : command"
 
