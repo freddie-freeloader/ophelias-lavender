@@ -18,12 +18,16 @@ module Model exposing
 -}
 
 import Buffer
+import Dict exposing (Dict)
 import File exposing (File)
 import Http
+import Jmap.Client exposing (Session, SetResult)
 import Jmap.Task exposing (TaskGet)
 import Json.Decode as Decode
 import Outline exposing (Item)
 import Store
+import Sync exposing (Link, Plan)
+import Time
 
 
 {-| Which items are shown.
@@ -104,6 +108,9 @@ type alias Model =
     , tabStep : Step
     , undo : List Snapshot
     , redo : List Snapshot
+    , links : Dict Int Link
+    , clock : String
+    , files : List String
     , fileName : String
     , pendingOpen : Maybe Opening
     }
@@ -120,7 +127,11 @@ type Msg
     | DebugLoaded Decode.Value
     | DebugRefresh
     | DebugClosed
-    | JmapFetched (Result Http.Error TaskGet)
+    | Tick Time.Posix
+    | FilesLoaded Decode.Value
+    | SelectFile String
+    | SyncFetched (Result Http.Error ( Session, TaskGet ))
+    | SyncWritten Plan (Result Http.Error SetResult)
 
 
 initialModel : Model
@@ -142,6 +153,9 @@ initialModel =
     , tabStep = Increment
     , undo = []
     , redo = []
+    , links = Dict.empty
+    , clock = ""
+    , files = []
     , fileName = "mental-log.org"
     , pendingOpen = Nothing
     }

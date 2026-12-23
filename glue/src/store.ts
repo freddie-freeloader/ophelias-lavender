@@ -27,11 +27,20 @@ export interface TableRow extends StoredItem {
   readonly pos: number;
 }
 
+/** How one item is linked to a server task. `remoteId` is null until it is created there. */
+export interface StoredLink {
+  readonly id: number;
+  readonly modified: string;
+  readonly remoteId: string | null;
+  readonly remoteUpdated: string;
+}
+
 /** A file's saved outline. `savedAt` is null when the file has never been saved. */
 export interface StoredOutline {
   readonly file: string;
   readonly savedAt: number | null;
   readonly items: StoredItem[];
+  readonly links: StoredLink[];
 }
 
 /** The store's state, for the debug panel. `debugInfo` never throws. */
@@ -114,6 +123,15 @@ export async function openStore(bundleDir: string): Promise<void> {
      )`,
   );
   await conn.query(
+    `CREATE TABLE IF NOT EXISTS links (
+       file VARCHAR NOT NULL,
+       local_id INTEGER NOT NULL,
+       modified VARCHAR NOT NULL,
+       remote_id VARCHAR,
+       remote_updated VARCHAR NOT NULL
+     )`,
+  );
+  await conn.query(
     `CREATE TABLE IF NOT EXISTS files (
        name VARCHAR PRIMARY KEY,
        saved_at DOUBLE NOT NULL
@@ -147,7 +165,26 @@ export async function loadItems(file: string): Promise<StoredOutline> {
     await outline.close();
   }
 
-  return { file, savedAt, items };
+  const linkRows = await conn.prepare(
+    "SELECT local_id, modified, remote_id, remote_updated FROM links WHERE file = ?",
+  );
+  let links: StoredLink[];
+  try {
+    links = (await linkRows.query(file)).toArray().map(toStoredLink);
+  } finally {
+    await linkRows.close();
+  }
+
+  return { file, savedAt, items, links };
+}
+
+function toStoredLink(row: Record<string, unknown>): StoredLink {
+  return {
+    id: Number(row.local_id),
+    modified: String(row.modified),
+    remoteId: row.remote_id === null || row.remote_id === undefined ? null : String(row.remote_id),
+    remoteUpdated: String(row.remote_updated),
+  };
 }
 
 function toStoredItem(row: Record<string, unknown>): StoredItem {
@@ -164,12 +201,20 @@ function toStoredItem(row: Record<string, unknown>): StoredItem {
  * Replace the saved outline of `file` with `items`, and stamp it with the
  * current time. Resolves once it is written. A failed save does not block later saves.
  */
-export function saveItems(file: string, items: readonly StoredItem[]): Promise<void> {
-  writes = writes.catch(() => undefined).then(() => write(file, items));
+export function saveItems(
+  file: string,
+  items: readonly StoredItem[],
+  links: readonly StoredLink[],
+): Promise<void> {
+  writes = writes.catch(() => undefined).then(() => write(file, items, links));
   return writes;
 }
 
-async function write(file: string, items: readonly StoredItem[]): Promise<void> {
+async function write(
+  file: string,
+  items: readonly StoredItem[],
+  links: readonly StoredLink[],
+): Promise<void> {
   const conn = requireConnection();
   await conn.query("BEGIN TRANSACTION");
   try {
@@ -190,6 +235,25 @@ async function write(file: string, items: readonly StoredItem[]): Promise<void> 
         }
       } finally {
         await insert.close();
+      }
+    }
+
+    const removeLinks = await conn.prepare("DELETE FROM links WHERE file = ?");
+    try {
+      await removeLinks.query(file);
+    } finally {
+      await removeLinks.close();
+    }
+    if (links.length > 0) {
+      const insertLink = await conn.prepare(
+        "INSERT INTO links (file, local_id, modified, remote_id, remote_updated) VALUES (?, ?, ?, ?, ?)",
+      );
+      try {
+        for (const link of links) {
+          await insertLink.query(file, link.id, link.modified, link.remoteId, link.remoteUpdated);
+        }
+      } finally {
+        await insertLink.close();
       }
     }
 
@@ -282,4 +346,10 @@ function requireConnection(): duckdb.AsyncDuckDBConnection {
     throw new Error("store is not open: call openStore first");
   }
   return connection;
+}
+
+/** The names of the files that have a saved outline, in name order. Call after `openStore`. */
+export async function listFiles(): Promise<string[]> {
+  const rows = (await requireConnection().query("SELECT name FROM files ORDER BY name")).toArray();
+  return rows.map((row) => String(row.name));
 }

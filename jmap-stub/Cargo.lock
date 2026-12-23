@@ -773,6 +773,7 @@ name = "jmap-stub"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "chrono",
  "duckdb",
  "serde_json",
  "tokio",

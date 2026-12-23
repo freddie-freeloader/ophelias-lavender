@@ -32,7 +32,9 @@ import Browser.Events
 import Commands
 import Editor
 import History
+import Http
 import Jmap.Client
+import Jmap.Task exposing (TaskGet)
 import File
 import Json.Decode as Decode
 import Load
@@ -42,8 +44,10 @@ import Outline
 import Ports
 import Selection exposing (moveCursor, visible)
 import Store
+import Sync
 import Task
 import Time
+import Timestamp
 import Vim
 import View
 
@@ -51,7 +55,7 @@ import View
 main : Program () Model Msg
 main =
     Browser.document
-        { init = \_ -> ( initialModel, Cmd.none )
+        { init = \_ -> ( initialModel, Task.perform Tick Time.now )
         , view = \model -> { title = "Mental log", body = [ View.view model ] }
         , update = update
         , subscriptions = subscriptions
@@ -65,6 +69,8 @@ subscriptions _ =
         , Ports.orgParsed OrgParsed
         , Ports.itemsLoaded ItemsLoaded
         , Ports.debugLoaded DebugLoaded
+        , Ports.filesLoaded FilesLoaded
+        , Time.every 200 Tick
         ]
 
 
@@ -76,11 +82,18 @@ update msg model =
         ( stepped, cmd ) =
             step msg model
 
+        recorded =
+            listFile msg (track msg model stepped)
+
         next =
-            track msg model stepped
+            if editsOutline msg then
+                { recorded | links = Sync.touch model.clock model.items recorded.items recorded.links }
+
+            else
+                recorded
     in
     if needsSave msg model next then
-        ( next, Cmd.batch [ cmd, Ports.saveItems (Store.encodeSave next.fileName next.items) ] )
+        ( next, Cmd.batch [ cmd, Ports.saveItems (Store.encodeSave next.fileName next.items next.links) ] )
 
     else
         ( next, cmd )
@@ -96,7 +109,23 @@ needsSave msg before after =
             False
 
         _ ->
-            after.items /= before.items || after.fileName /= before.fileName
+            after.items /= before.items || after.links /= before.links || after.fileName /= before.fileName
+
+
+{-| The messages that change the outline by hand. Only these stamp the items
+with the time of the change; loading and syncing bring their own times.
+-}
+editsOutline : Msg -> Bool
+editsOutline msg =
+    case msg of
+        KeyPressed _ ->
+            True
+
+        ClickedNew ->
+            True
+
+        _ ->
+            False
 
 
 {-| Keep the undo history: a change to the outline is recorded, an undo or redo
@@ -121,8 +150,11 @@ track msg before after =
         ClickedNew ->
             recordIfChanged before after
 
-        JmapFetched _ ->
-            recordIfChanged before after
+        SyncFetched _ ->
+            History.clear after
+
+        SyncWritten _ _ ->
+            History.clear after
 
         _ ->
             after
@@ -193,13 +225,51 @@ step msg model =
         DebugClosed ->
             ( { model | debug = Hidden }, Cmd.none )
 
-        JmapFetched result ->
+        FilesLoaded value ->
+            case Decode.decodeValue Store.filesDecoder value of
+                Ok names ->
+                    ( { model | files = names }, Cmd.none )
+
+                Err _ ->
+                    ( model, Cmd.none )
+
+        SelectFile name ->
+            if name == model.fileName then
+                ( model, Cmd.none )
+
+            else
+                ( { model | pendingOpen = Nothing, status = "Opening " ++ name ++ "..." }
+                , Ports.loadStored name
+                )
+
+        Tick posix ->
+            ( { model | clock = Timestamp.fromPosix posix }, Cmd.none )
+
+        SyncFetched result ->
             case result of
-                Ok response ->
-                    ( Load.fromJmap response model, Cmd.none )
+                Ok ( session, response ) ->
+                    let
+                        plan =
+                            Sync.plan { nextId = model.nextId } model.items model.links response.tasks
+                    in
+                    if List.isEmpty plan.writes then
+                        ( finishSync plan Nothing model, Cmd.none )
+
+                    else
+                        ( { model | status = "Sending " ++ String.fromInt (List.length plan.writes) ++ " change(s) to the JMAP stub..." }
+                        , Task.attempt (SyncWritten plan) (Jmap.Client.setTasks session plan.writes)
+                        )
 
                 Err error ->
                     ( { model | status = "JMAP: " ++ Jmap.Client.describeError error }, Cmd.none )
+
+        SyncWritten plan result ->
+            case result of
+                Ok written ->
+                    ( finishSync plan (Just written) model, Cmd.none )
+
+                Err error ->
+                    ( { model | status = "JMAP: " ++ Jmap.Client.describeError error ++ " (nothing changed here)" }, Cmd.none )
 
 
 handleKey : String -> Model -> ( Model, Cmd Msg )
@@ -320,8 +390,8 @@ commandKey key line model =
                     ( { left | debug = Loading, status = "Reading the store..." }, Ports.requestDebug () )
 
                 Commands.Jmap ->
-                    ( { left | status = "Fetching tasks from the JMAP stub..." }
-                    , Task.attempt JmapFetched (Jmap.Client.fetchTasks Jmap.Client.stubUrl)
+                    ( { left | status = "Syncing tasks with the JMAP stub..." }
+                    , Task.attempt SyncFetched (syncRequest Jmap.Client.stubUrl)
                     )
 
                 command ->
@@ -396,3 +466,66 @@ openedName model =
 
         Nothing ->
             model.fileName
+
+
+{-| Connect to the server, then read its tasks. The session goes with the tasks,
+so that the writes can be sent to the same account.
+-}
+syncRequest : String -> Task.Task Http.Error ( Jmap.Client.Session, TaskGet )
+syncRequest base =
+    Jmap.Client.connect base
+        |> Task.andThen
+            (\session ->
+                Jmap.Client.getTasks session
+                    |> Task.map (\response -> ( session, response ))
+            )
+
+
+{-| Apply a sync plan to the model, with the server's answer to its writes if
+there were any. The status line says what changed.
+-}
+finishSync : Sync.Plan -> Maybe Jmap.Client.SetResult -> Model -> Model
+finishSync plan written model =
+    let
+        links =
+            case written of
+                Just result ->
+                    Sync.applyResult result plan.links
+
+                Nothing ->
+                    plan.links
+
+        sent =
+            List.length plan.writes
+
+        refused =
+            Maybe.map .refused written |> Maybe.withDefault 0
+
+        note =
+            if refused == 0 then
+                ""
+
+            else
+                ", " ++ String.fromInt refused ++ " refused"
+    in
+    Selection.moveCursor 0
+        { model
+            | items = plan.items
+            , links = links
+            , nextId = plan.nextId
+            , status =
+                "Synced: " ++ String.fromInt sent ++ " sent, " ++ String.fromInt plan.pulled ++ " pulled, " ++ String.fromInt plan.dropped ++ " removed" ++ note
+        }
+
+
+{-| Keep the list of files up to date with the file being edited. The list
+itself comes from the store when the page starts, so that message is left alone.
+-}
+listFile : Msg -> Model -> Model
+listFile msg model =
+    case msg of
+        FilesLoaded _ ->
+            model
+
+        _ ->
+            { model | files = Load.addFile model.fileName model.files }

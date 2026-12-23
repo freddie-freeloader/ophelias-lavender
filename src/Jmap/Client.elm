@@ -1,12 +1,25 @@
-module Jmap.Client exposing (describeError, fetchTasks, stubUrl)
+module Jmap.Client exposing
+    ( Fields
+    , SetResult
+    , Session
+    , Stamped
+    , Write(..)
+    , connect
+    , describeError
+    , getTasks
+    , setTasks
+    , stubUrl
+    )
 
-{-| Fetching tasks from a JMAP server: first the session, which names the
-account and the API URL, then one `Task/get` call.
+{-| Talking to a JMAP server about tasks: the session (which names the account
+and the API URL), `Task/get` to read the tasks, and `Task/set` to create,
+change and destroy them.
 
-@docs fetchTasks, stubUrl, describeError
+@docs stubUrl, Session, connect, getTasks, Write, Fields, setTasks, SetResult, Stamped, describeError
 
 -}
 
+import Dict exposing (Dict)
 import Http
 import Jmap.Task exposing (TaskGet, taskGetResponse)
 import Json.Decode as Decode exposing (Decoder)
@@ -26,22 +39,55 @@ tasksCapability =
     "urn:ietf:params:jmap:tasks"
 
 
+{-| Where to send requests, and which account holds the tasks.
+-}
 type alias Session =
     { accountId : String
     , apiUrl : String
     }
 
 
-{-| Get the session from `<base>/.well-known/jmap`, then ask for the tasks.
+{-| The properties of a task that the app writes.
 -}
-fetchTasks : String -> Task.Task Http.Error TaskGet
-fetchTasks base =
-    getSession base
-        |> Task.andThen taskGet
+type alias Fields =
+    { title : String
+    , description : String
+    , progress : String
+    }
 
 
-getSession : String -> Task.Task Http.Error Session
-getSession base =
+{-| One change to the server's tasks. `Create` takes the app's own id for the
+new task, which the server echoes back. `Update` and `Destroy` take the
+server's id.
+-}
+type Write
+    = Create String Fields
+    | Update String Fields
+    | Destroy String
+
+
+{-| A task the server created or changed, with the time it stored.
+-}
+type alias Stamped =
+    { id : String
+    , updated : String
+    }
+
+
+{-| What the server did with a `Task/set` request.
+-}
+type alias SetResult =
+    { created : Dict String Stamped
+    , updated : Dict String String
+    , destroyed : List String
+    , refused : Int
+    }
+
+
+{-| Read the session from `<base>/.well-known/jmap`.
+-}
+connect : String -> Task.Task Http.Error Session
+connect base =
     Http.task
         { method = "GET"
         , headers = []
@@ -52,35 +98,149 @@ getSession base =
         }
 
 
-taskGet : Session -> Task.Task Http.Error TaskGet
-taskGet session =
-    Http.task
-        { method = "POST"
-        , headers = []
-        , url = session.apiUrl
-        , body = Http.jsonBody (taskGetRequest session.accountId)
-        , resolver = jsonResolver taskGetResponse
-        , timeout = Nothing
-        }
+{-| Read all the tasks of the session's account.
+-}
+getTasks : Session -> Task.Task Http.Error TaskGet
+getTasks session =
+    post session.apiUrl
+        (request "Task/get"
+            (Encode.object
+                [ ( "accountId", Encode.string session.accountId )
+                , ( "ids", Encode.null )
+                ]
+            )
+        )
+        taskGetResponse
 
 
-taskGetRequest : String -> Encode.Value
-taskGetRequest accountId =
+{-| Apply the writes in one `Task/set` request. The caller does not send an empty list.
+-}
+setTasks : Session -> List Write -> Task.Task Http.Error SetResult
+setTasks session writes =
+    post session.apiUrl
+        (request "Task/set"
+            (Encode.object
+                ([ ( "accountId", Encode.string session.accountId ) ]
+                    ++ setArguments writes
+                )
+            )
+        )
+        setResponse
+
+
+setArguments : List Write -> List ( String, Encode.Value )
+setArguments writes =
+    [ ( "create", Encode.object (List.filterMap createEntry writes) )
+    , ( "update", Encode.object (List.filterMap updateEntry writes) )
+    , ( "destroy", Encode.list Encode.string (List.filterMap destroyId writes) )
+    ]
+
+
+createEntry : Write -> Maybe ( String, Encode.Value )
+createEntry write =
+    case write of
+        Create clientId fields ->
+            Just ( clientId, fieldsJson fields )
+
+        _ ->
+            Nothing
+
+
+updateEntry : Write -> Maybe ( String, Encode.Value )
+updateEntry write =
+    case write of
+        Update id fields ->
+            Just ( id, fieldsJson fields )
+
+        _ ->
+            Nothing
+
+
+destroyId : Write -> Maybe String
+destroyId write =
+    case write of
+        Destroy id ->
+            Just id
+
+        _ ->
+            Nothing
+
+
+fieldsJson : Fields -> Encode.Value
+fieldsJson fields =
     Encode.object
-        [ ( "using", Encode.list Encode.string [ tasksCapability ] )
+        [ ( "title", Encode.string fields.title )
+        , ( "description", Encode.string fields.description )
+        , ( "progress", Encode.string fields.progress )
+        ]
+
+
+{-| A JMAP request with one method call.
+-}
+request : String -> Encode.Value -> Encode.Value
+request method arguments =
+    Encode.object
+        [ ( "using", Encode.list Encode.string [ "urn:ietf:params:jmap:core", tasksCapability ] )
         , ( "methodCalls"
           , Encode.list identity
                 [ Encode.list identity
-                    [ Encode.string "Task/get"
-                    , Encode.object
-                        [ ( "accountId", Encode.string accountId )
-                        , ( "ids", Encode.null )
-                        ]
+                    [ Encode.string method
+                    , arguments
                     , Encode.string "c1"
                     ]
                 ]
           )
         ]
+
+
+post : String -> Encode.Value -> Decoder a -> Task.Task Http.Error a
+post url body decoder =
+    Http.task
+        { method = "POST"
+        , headers = []
+        , url = url
+        , body = Http.jsonBody body
+        , resolver = jsonResolver decoder
+        , timeout = Nothing
+        }
+
+
+setResponse : Decoder SetResult
+setResponse =
+    Decode.field "methodResponses" (Decode.index 0 methodResponse)
+
+
+methodResponse : Decoder SetResult
+methodResponse =
+    Decode.index 0 Decode.string
+        |> Decode.andThen
+            (\name ->
+                if name == "Task/set" then
+                    Decode.index 1 setArgumentsDecoder
+
+                else
+                    Decode.fail ("Expected a Task/set response, got " ++ name)
+            )
+
+
+setArgumentsDecoder : Decoder SetResult
+setArgumentsDecoder =
+    Decode.map4 SetResult
+        (Decode.field "created" (Decode.dict stampedDecoder))
+        (Decode.field "updated" (Decode.dict (Decode.field "updated" Decode.string)))
+        (Decode.field "destroyed" (Decode.list Decode.string))
+        (Decode.map3 (\a b c -> a + b + c)
+            (Decode.field "notCreated" (Decode.dict Decode.value |> Decode.map Dict.size))
+            (Decode.field "notUpdated" (Decode.dict Decode.value |> Decode.map Dict.size))
+            (Decode.field "notDestroyed" (Decode.dict Decode.value |> Decode.map Dict.size))
+        )
+
+
+stampedDecoder : Decoder Stamped
+stampedDecoder =
+    Decode.map2 Stamped
+        (Decode.field "id" Decode.string)
+        (Decode.field "updated" Decode.string)
 
 
 {-| A short message for a failed request, for the status line.

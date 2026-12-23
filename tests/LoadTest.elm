@@ -1,5 +1,6 @@
 module LoadTest exposing (suite)
 
+import Dict
 import Expect
 import Fixtures exposing (modelWith, sample)
 import Json.Decode as Decode
@@ -26,10 +27,10 @@ fromSuite =
                     in
                     ( List.map .title model.items, model.nextId, model.status )
                         |> Expect.equal ( [ "Kept", "Next" ], 8, "Restored 2 item(s) from mental-log.org" )
-            , test "an empty store keeps the outline that is already there" <|
+            , test "an empty saved outline empties the outline" <|
                 \_ ->
                     (Load.fromStore (decodeJson """{"file":"mental-log.org","savedAt":null,"items":[]}""") (modelWith 0 sample)).items
-                        |> Expect.equal sample
+                        |> Expect.equal []
             , test "a store that cannot be read says so and keeps the outline" <|
                 \_ ->
                     let
@@ -82,7 +83,7 @@ decodeJson text =
 
 savedCopy : Maybe Int -> Store.Stored
 savedCopy savedAt =
-    { file = "notes.org", savedAt = savedAt, items = [] }
+    { file = "notes.org", savedAt = savedAt, items = [], links = Dict.empty }
 
 
 newerSuite : Test
@@ -99,4 +100,17 @@ newerSuite =
 
 suite : Test
 suite =
-    describe "load" [ fromSuite, newerSuite ]
+    describe "load" [ fromSuite, newerSuite, addFileSuite ]
+
+
+addFileSuite : Test
+addFileSuite =
+    describe "Load.addFile"
+        [ test "adds a name once, in name order" <|
+            \_ ->
+                Load.addFile "notes.org" [ "mental-log.org", "work.org" ]
+                    |> Expect.equal [ "mental-log.org", "notes.org", "work.org" ]
+        , test "an existing name is not added twice" <|
+            \_ ->
+                Load.addFile "notes.org" [ "notes.org" ] |> Expect.equal [ "notes.org" ]
+        ]

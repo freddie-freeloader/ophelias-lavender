@@ -13,6 +13,7 @@ pub fn blank() -> Task {
         progress: "needs-action".to_string(),
         percent_complete: None,
         due: None,
+        updated: String::new(),
     }
 }
 
@@ -29,6 +30,7 @@ pub fn to_json(task: &Task) -> Value {
     if let Some(due) = &task.due {
         object.insert("due".into(), json!(due));
     }
+    object.insert("updated".into(), json!(task.updated));
     Value::Object(object)
 }
 

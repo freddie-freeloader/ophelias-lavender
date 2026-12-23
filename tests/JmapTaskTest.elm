@@ -60,6 +60,7 @@ suite =
                               , progress = "in-process"
                               , percentComplete = Just 40
                               , due = Just "2026-12-24T09:00:00"
+                              , updated = ""
                               }
                             , { id = "t2"
                               , title = "Renew passport"
@@ -67,6 +68,7 @@ suite =
                               , progress = "needs-action"
                               , percentComplete = Nothing
                               , due = Nothing
+                              , updated = ""
                               }
                             ]
                         )

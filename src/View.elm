@@ -12,7 +12,7 @@ import File
 import Flowers.Button as Button
 import Flowers.Choice as Choice
 import Flowers.TopBar as TopBar
-import Html exposing (Html, div, input, kbd, label, li, p, span, text, ul)
+import Html exposing (Html, div, input, kbd, label, li, option, p, select, span, text, ul)
 import Html.Attributes as Attr
 import Html.Events as Events
 import Json.Decode as Decode
@@ -56,7 +56,8 @@ toolbar model =
                 ]
                 []
             ]
-        , span [ Attr.class "file-name" ] [ text model.fileName ]
+        , select [ Attr.class "file-select", Attr.value model.fileName, Events.onInput SelectFile ]
+            (List.map (fileOption model.fileName) model.files)
         , filterChoices model
         ]
 
@@ -276,3 +277,8 @@ hint : String -> String -> Html msg
 hint key label_ =
     span [ Attr.class "hint" ] [ kbd [] [ text key ], text (" " ++ label_) ]
 
+
+
+fileOption : String -> String -> Html Msg
+fileOption current name =
+    option [ Attr.value name, Attr.selected (name == current) ] [ text name ]

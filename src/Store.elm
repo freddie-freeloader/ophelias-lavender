@@ -1,18 +1,20 @@
-module Store exposing (DebugInfo, Stored, StoredFile, TableRow, debugDecoder, encodeItems, encodeSave, itemsDecoder, nextIdAfter, storedDecoder)
+module Store exposing (DebugInfo, Stored, StoredFile, TableRow, debugDecoder, encodeItems, encodeSave, filesDecoder, itemsDecoder, linksDecoder, nextIdAfter, storedDecoder)
 
 {-| Turning the outline into JSON for the DuckDB store, and back.
 
 The browser side (glue/src/store.ts) keeps the rows in DuckDB-WASM, which is
 persisted in OPFS. Elm only needs the JSON shape.
 
-@docs encodeItems, encodeSave, itemsDecoder, storedDecoder, nextIdAfter, debugDecoder
+@docs encodeItems, encodeSave, itemsDecoder, storedDecoder, filesDecoder, nextIdAfter, debugDecoder
 @docs DebugInfo, Stored, TableRow, StoredFile
 
 -}
 
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
+import Dict exposing (Dict)
 import Outline exposing (Item, Keyword, keywordFromName, keywordName)
+import Sync exposing (Link)
 
 
 {-| An outline as a JSON list, in order. Order is the list position.
@@ -55,14 +57,44 @@ keywordDecoder =
     Decode.map keywordFromName Decode.string
 
 
-{-| What a save sends: the file name and its items.
+{-| What a save sends: the file name, its items, and the link of each item to the server.
 -}
-encodeSave : String -> List Item -> Encode.Value
-encodeSave file items =
+encodeSave : String -> List Item -> Dict Int Link -> Encode.Value
+encodeSave file items links =
     Encode.object
         [ ( "file", Encode.string file )
         , ( "items", encodeItems items )
+        , ( "links", Encode.list encodeLink (Dict.toList links) )
         ]
+
+
+encodeLink : ( Int, Link ) -> Encode.Value
+encodeLink ( id, link ) =
+    Encode.object
+        [ ( "id", Encode.int id )
+        , ( "modified", Encode.string link.modified )
+        , ( "remoteId", Maybe.withDefault Encode.null (Maybe.map Encode.string link.remoteId) )
+        , ( "remoteUpdated", Encode.string link.remoteUpdated )
+        ]
+
+
+{-| The links saved with a file. A file saved before links existed has none.
+-}
+linksDecoder : Decoder (Dict Int Link)
+linksDecoder =
+    Decode.oneOf
+        [ Decode.field "links" (Decode.list linkDecoder |> Decode.map Dict.fromList)
+        , Decode.succeed Dict.empty
+        ]
+
+
+linkDecoder : Decoder ( Int, Link )
+linkDecoder =
+    Decode.map4 (\id modified remoteId remoteUpdated -> ( id, { modified = modified, remoteId = remoteId, remoteUpdated = remoteUpdated } ))
+        (Decode.field "id" Decode.int)
+        (Decode.field "modified" Decode.string)
+        (Decode.field "remoteId" (Decode.nullable Decode.string))
+        (Decode.field "remoteUpdated" Decode.string)
 
 
 {-| A file's saved outline. `savedAt` is null when the file has never been saved,
@@ -72,6 +104,7 @@ type alias Stored =
     { file : String
     , savedAt : Maybe Int
     , items : List Item
+    , links : Dict Int Link
     }
 
 
@@ -79,10 +112,11 @@ type alias Stored =
 -}
 storedDecoder : Decoder Stored
 storedDecoder =
-    Decode.map3 Stored
+    Decode.map4 Stored
         (Decode.field "file" Decode.string)
         (Decode.field "savedAt" (Decode.nullable Decode.int))
         (Decode.field "items" itemsDecoder)
+        linksDecoder
 
 
 {-| The id to use for the next new item, so that it does not clash with the loaded ones.
@@ -166,3 +200,10 @@ storedFileDecoder =
 andMap : Decoder a -> Decoder (a -> b) -> Decoder b
 andMap value fn =
     Decode.map2 (|>) value fn
+
+
+{-| Decode the names of the files that have a saved outline.
+-}
+filesDecoder : Decoder (List String)
+filesDecoder =
+    Decode.list Decode.string

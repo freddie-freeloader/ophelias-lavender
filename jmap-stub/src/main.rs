@@ -24,7 +24,11 @@ const ACCOUNT_ID: &str = "A13824";
 fn address() -> String {
     std::env::var("JMAP_STUB_ADDRESS").unwrap_or_else(|_| "127.0.0.1:8090".to_string())
 }
-const DATABASE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/data/tasks.duckdb");
+/// Where the tasks are kept. `JMAP_STUB_DATABASE` overrides the default, for tests.
+fn database() -> String {
+    std::env::var("JMAP_STUB_DATABASE")
+        .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/data/tasks.duckdb").to_string())
+}
 
 type Shared = Arc<Mutex<Store>>;
 
@@ -114,11 +118,20 @@ fn create_one(store: &mut Store, object: &Value) -> Result<Task, Value> {
     }
     let mut draft = tasks::blank();
     tasks::apply_patch(&mut draft, patch).map_err(tasks::invalid_properties)?;
-    store.create(&draft).map_err(fail)
+    let id = store.create(&draft).map_err(fail)?.id;
+    stored(store, &id)
+}
+
+/// The task as it is now stored, with the timestamp the server gave it.
+fn stored(store: &Store, id: &str) -> Result<Task, Value> {
+    store
+        .get(id)
+        .map_err(fail)?
+        .ok_or_else(|| method_error("serverFail", "the task was not stored"))
 }
 
 /// Change one task from an `update` entry.
-fn update_one(store: &mut Store, id: &str, patch: &Value) -> Result<(), Value> {
+fn update_one(store: &mut Store, id: &str, patch: &Value) -> Result<Task, Value> {
     let patch = patch
         .as_object()
         .ok_or_else(|| tasks::invalid_properties(Vec::new()))?;
@@ -128,7 +141,7 @@ fn update_one(store: &mut Store, id: &str, patch: &Value) -> Result<(), Value> {
         .ok_or_else(|| method_error("notFound", "no such task"))?;
     tasks::apply_patch(&mut task, patch).map_err(tasks::invalid_properties)?;
     store.replace(&task).map_err(fail)?;
-    Ok(())
+    stored(store, id)
 }
 
 fn task_set(store: &mut Store, args: &Value) -> Result<Value, Value> {
@@ -151,7 +164,7 @@ fn task_set(store: &mut Store, args: &Value) -> Result<Value, Value> {
         for (client_id, object) in creates {
             match create_one(store, object) {
                 Ok(task) => {
-                    created.insert(client_id.clone(), json!({ "id": task.id }));
+                    created.insert(client_id.clone(), json!({ "id": task.id, "updated": task.updated }));
                 }
                 Err(error) => {
                     not_created.insert(client_id.clone(), error);
@@ -163,8 +176,8 @@ fn task_set(store: &mut Store, args: &Value) -> Result<Value, Value> {
     if let Some(changes) = args.get("update").and_then(Value::as_object) {
         for (id, patch) in changes {
             match update_one(store, id, patch) {
-                Ok(()) => {
-                    updated.insert(id.clone(), Value::Null);
+                Ok(task) => {
+                    updated.insert(id.clone(), json!({ "updated": task.updated }));
                 }
                 Err(error) => {
                     not_updated.insert(id.clone(), error);
@@ -225,9 +238,11 @@ async fn api(State(shared): State<Shared>, Json(request): Json<Value>) -> Json<V
 
 #[tokio::main]
 async fn main() {
-    let path = std::path::Path::new(DATABASE);
-    std::fs::create_dir_all(path.parent().expect("the database has a folder"))
-        .expect("could not create the data folder");
+    let database = database();
+    let path = std::path::Path::new(&database);
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder).expect("could not create the data folder");
+    }
     let store = Store::open(path).expect("could not open the DuckDB database");
     let shared: Shared = Arc::new(Mutex::new(store));
 
@@ -241,6 +256,6 @@ async fn main() {
     let listener = tokio::net::TcpListener::bind(&address)
         .await
         .unwrap_or_else(|error| panic!("could not bind {address}: {error}"));
-    println!("jmap stub listening on http://{address}, tasks in {DATABASE}");
+    println!("jmap stub listening on http://{address}, tasks in {database}");
     axum::serve(listener, app).await.expect("server stopped");
 }

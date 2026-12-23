@@ -18,6 +18,8 @@ pub struct Task {
     pub progress: String,
     pub percent_complete: Option<i32>,
     pub due: Option<String>,
+    /// When the task last changed, as a UTC timestamp. The server sets it on every write.
+    pub updated: String,
 }
 
 pub struct Store {
@@ -37,8 +39,10 @@ impl Store {
                  progress VARCHAR NOT NULL,
                  percent_complete INTEGER,
                  due VARCHAR,
-                 seq BIGINT NOT NULL
-             );",
+                 seq BIGINT NOT NULL,
+                 updated VARCHAR
+             );
+             ALTER TABLE tasks ADD COLUMN IF NOT EXISTS updated VARCHAR;",
         )?;
         let store = Store { conn };
         if !store.meta_exists("state")? {
@@ -56,7 +60,7 @@ impl Store {
     /// Every task, in creation order.
     pub fn list(&self) -> duckdb::Result<Vec<Task>> {
         let mut statement = self.conn.prepare(
-            "SELECT id, title, description, progress, percent_complete, due FROM tasks ORDER BY seq",
+            "SELECT id, title, description, progress, percent_complete, due, COALESCE(updated, '1970-01-01T00:00:00.000Z') FROM tasks ORDER BY seq",
         )?;
         let rows = statement.query_map(params![], read_task)?;
         rows.collect()
@@ -65,7 +69,7 @@ impl Store {
     /// One task by id, or None.
     pub fn get(&self, id: &str) -> duckdb::Result<Option<Task>> {
         match self.conn.query_row(
-            "SELECT id, title, description, progress, percent_complete, due FROM tasks WHERE id = ?",
+            "SELECT id, title, description, progress, percent_complete, due, COALESCE(updated, '1970-01-01T00:00:00.000Z') FROM tasks WHERE id = ?",
             params![id],
             read_task,
         ) {
@@ -86,8 +90,8 @@ impl Store {
     /// Replace the stored values of a task that exists. Returns false when it does not.
     pub fn replace(&mut self, task: &Task) -> duckdb::Result<bool> {
         let changed = self.conn.execute(
-            "UPDATE tasks SET title = ?, description = ?, progress = ?, percent_complete = ?, due = ? WHERE id = ?",
-            params![task.title, task.description, task.progress, task.percent_complete, task.due, task.id],
+            "UPDATE tasks SET title = ?, description = ?, progress = ?, percent_complete = ?, due = ?, updated = ? WHERE id = ?",
+            params![task.title, task.description, task.progress, task.percent_complete, task.due, now_utc(), task.id],
         )?;
         if changed > 0 {
             self.bump_state()?;
@@ -106,7 +110,7 @@ impl Store {
 
     fn insert_with_seq(&self, task: &Task, seq: i64) -> duckdb::Result<()> {
         self.conn.execute(
-            "INSERT INTO tasks (id, title, description, progress, percent_complete, due, seq) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO tasks (id, title, description, progress, percent_complete, due, seq, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             params![
                 task.id,
                 task.title,
@@ -114,7 +118,8 @@ impl Store {
                 task.progress,
                 task.percent_complete,
                 task.due,
-                seq
+                seq,
+                now_utc()
             ],
         )?;
         Ok(())
@@ -143,5 +148,11 @@ fn read_task(row: &Row) -> duckdb::Result<Task> {
         progress: row.get(3)?,
         percent_complete: row.get(4)?,
         due: row.get(5)?,
+        updated: row.get(6)?,
     })
+}
+
+/// The current time as a UTC timestamp with milliseconds, which sorts as text.
+fn now_utc() -> String {
+    chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
 }
