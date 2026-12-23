@@ -9,6 +9,7 @@ module Main exposing (main)
     > / <         indent / outdent the selected task and its subtree
     e / E         edit the title / the description of the selected task
     Enter         TODO, DOING, DONE (a parent sets its whole subtree)
+    u, Ctrl-r     undo, redo the last change
     x or dd       delete the task and its subtree (pushed onto a stack)
     p / P         paste the most recently deleted subtree below / above the selected task
     f             cycle filter (all, open, done)
@@ -30,6 +31,7 @@ import Browser
 import Browser.Events
 import Commands
 import Editor
+import History
 import File
 import Json.Decode as Decode
 import Load
@@ -57,7 +59,7 @@ main =
 subscriptions : Model -> Sub Msg
 subscriptions _ =
     Sub.batch
-        [ Browser.Events.onKeyDown (Decode.map KeyPressed (Decode.field "key" Decode.string))
+        [ Browser.Events.onKeyDown (Decode.map KeyPressed keyDecoder)
         , Ports.orgParsed OrgParsed
         , Ports.itemsLoaded ItemsLoaded
         , Ports.debugLoaded DebugLoaded
@@ -69,14 +71,52 @@ subscriptions _ =
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     let
-        ( next, cmd ) =
+        ( stepped, cmd ) =
             step msg model
+
+        next =
+            track msg model stepped
     in
     if next.items == model.items then
         ( next, cmd )
 
     else
         ( next, Cmd.batch [ cmd, Ports.saveItems (Store.encodeItems next.items) ] )
+
+
+{-| Keep the undo history: a change to the outline is recorded, an undo or redo
+is not (it is the history itself), and a loaded file starts a new history.
+-}
+track : Msg -> Model -> Model -> Model
+track msg before after =
+    case msg of
+        ItemsLoaded _ ->
+            History.clear after
+
+        OrgParsed _ ->
+            History.clear after
+
+        KeyPressed key ->
+            if before.mode == Normal && (key == "u" || key == "Ctrl-r") then
+                after
+
+            else
+                recordIfChanged before after
+
+        ClickedNew ->
+            recordIfChanged before after
+
+        _ ->
+            after
+
+
+recordIfChanged : Model -> Model -> Model
+recordIfChanged before after =
+    if after.items == before.items then
+        after
+
+    else
+        History.record before after
 
 
 step : Msg -> Model -> ( Model, Cmd Msg )
@@ -168,6 +208,12 @@ runAction action model =
         Vim.CycleState ->
             Actions.cycleSelected model
 
+        Vim.Undo ->
+            History.undo model
+
+        Vim.Redo ->
+            History.redo model
+
         Vim.Delete ->
             Actions.deleteSelected model
 
@@ -243,3 +289,19 @@ commandKey key line model =
 
             else
                 ( model, Cmd.none )
+
+
+{-| The key that was pressed. Ctrl is kept as a prefix, so Ctrl-r can redo.
+-}
+keyDecoder : Decode.Decoder String
+keyDecoder =
+    Decode.map2
+        (\ctrl key ->
+            if ctrl then
+                "Ctrl-" ++ key
+
+            else
+                key
+        )
+        (Decode.field "ctrlKey" Decode.bool)
+        (Decode.field "key" Decode.string)

@@ -260,6 +260,8 @@ hints =
         , hint "s" "subtask"
         , hint "> <" "indent"
         , hint "Tab" "indent cycle"
+        , hint "u" "undo"
+        , hint "Ctrl-r" "redo"
         , hint "Enter" "state"
         , hint "x" "delete"
         , hint "p P" "paste"

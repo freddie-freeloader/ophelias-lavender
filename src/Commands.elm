@@ -88,5 +88,5 @@ run command model =
 
 helpText : String
 helpText =
-    "j/k move  o/O add  s subtask  > < indent  e title  E description  Enter state  x delete  p/P paste  f filter  : command"
+    "j/k move  o/O add  s subtask  > < indent  e title  E description  Enter state  u undo  Ctrl-r redo  x delete  p/P paste  f filter  : command"
 

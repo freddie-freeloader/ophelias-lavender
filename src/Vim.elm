@@ -24,6 +24,8 @@ type Action
     | Top
     | Bottom
     | CycleState
+    | Undo
+    | Redo
     | Delete
     | Edit
     | EditDescription
@@ -84,6 +86,12 @@ single key =
 
         "Enter" ->
             ( Nothing, Just CycleState )
+
+        "u" ->
+            ( Nothing, Just Undo )
+
+        "Ctrl-r" ->
+            ( Nothing, Just Redo )
 
         "e" ->
             ( Nothing, Just Edit )

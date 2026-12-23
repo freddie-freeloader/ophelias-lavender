@@ -1,6 +1,7 @@
 module Model exposing
     ( DebugPanel(..)
     , Filter(..)
+    , Snapshot
     , Step(..)
     , Mode(..)
     , Model
@@ -11,7 +12,7 @@ module Model exposing
 
 {-| The app's state and the messages that change it.
 
-@docs Filter, Mode, Part, DebugPanel, Step, Model, Msg, initialModel
+@docs Filter, Mode, Part, DebugPanel, Step, Snapshot, Model, Msg, initialModel
 
 -}
 
@@ -49,6 +50,14 @@ type Part
     | DescriptionPart
 
 
+{-| The outline and cursor as they were before a change, for undo and redo.
+-}
+type alias Snapshot =
+    { items : List Item
+    , cursor : Int
+    }
+
+
 {-| Which way Tab indents next: deeper, or back out.
 -}
 type Step
@@ -80,6 +89,8 @@ type alias Model =
     , status : String
     , debug : DebugPanel
     , tabStep : Step
+    , undo : List Snapshot
+    , redo : List Snapshot
     }
 
 
@@ -113,4 +124,6 @@ initialModel =
     , status = "Press ? for help"
     , debug = Hidden
     , tabStep = Increment
+    , undo = []
+    , redo = []
     }

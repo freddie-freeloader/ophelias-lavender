@@ -51,6 +51,8 @@
     // Tab cycles the indent of the selected task; it must not move keyboard focus.
     document.addEventListener("keydown", (event) => {
       if (event.key === "Tab") event.preventDefault();
+      // Ctrl-r is redo here, not a page reload.
+      if (event.ctrlKey && event.key === "r") event.preventDefault();
     });
   </script>
   <script>

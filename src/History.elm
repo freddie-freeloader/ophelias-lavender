@@ -1,0 +1,85 @@
+module History exposing (clear, record, redo, undo)
+
+{-| Undo and redo for the outline.
+
+Each change keeps a snapshot of the items and cursor from before it. Undo
+swaps the current state with the latest snapshot, and redo swaps back.
+A new change clears the redo stack, as in any editor.
+
+Snapshots are plain data, so this is not Elm's time-travelling debugger, which
+replays messages and only works in debug builds.
+
+@docs record, undo, redo, clear
+
+-}
+
+import Model exposing (Model, Snapshot)
+import Selection
+
+
+{-| The most snapshots kept for undo.
+-}
+limit : Int
+limit =
+    100
+
+
+{-| Record a change: `before` is the model before it, and `after` is the model after it.
+-}
+record : Model -> Model -> Model
+record before after =
+    { after
+        | undo = List.take limit (snapshot before :: before.undo)
+        , redo = []
+    }
+
+
+{-| Go back to the state before the latest change.
+-}
+undo : Model -> Model
+undo model =
+    case model.undo of
+        [] ->
+            { model | status = "Nothing to undo" }
+
+        latest :: older ->
+            restore latest
+                { model
+                    | undo = older
+                    , redo = snapshot model :: model.redo
+                    , status = "Undone"
+                }
+
+
+{-| Put back the change that the latest undo took away.
+-}
+redo : Model -> Model
+redo model =
+    case model.redo of
+        [] ->
+            { model | status = "Nothing to redo" }
+
+        next :: later ->
+            restore next
+                { model
+                    | redo = later
+                    , undo = snapshot model :: model.undo
+                    , status = "Redone"
+                }
+
+
+{-| Forget the history, for example when a file is loaded.
+-}
+clear : Model -> Model
+clear model =
+    { model | undo = [], redo = [] }
+
+
+snapshot : Model -> Snapshot
+snapshot model =
+    { items = model.items, cursor = model.cursor }
+
+
+restore : Snapshot -> Model -> Model
+restore saved model =
+    Selection.moveCursor 0 { model | items = saved.items, cursor = saved.cursor }

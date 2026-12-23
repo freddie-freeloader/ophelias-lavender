@@ -26,6 +26,8 @@ suite =
                 \_ -> [ press "o", press "O" ] |> Expect.equal [ Just (Add Below), Just (Add Above) ]
             , test "Enter cycles TODO, DOING, DONE" <|
                 \_ -> press "Enter" |> Expect.equal (Just CycleState)
+            , test "u undoes and Ctrl-r redoes" <|
+                \_ -> [ press "u", press "Ctrl-r" ] |> Expect.equal [ Just Undo, Just Redo ]
             , test "an unknown key does nothing" <|
                 \_ -> press "q" |> Expect.equal Nothing
             ]
