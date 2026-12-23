@@ -231,6 +231,41 @@ suite =
                                 |> typeText "Y"
                     in
                     Buffer.toString model.field |> Expect.equal "onYe\ntwo"
+            , test "o in a description opens a new line in the same field" <|
+                \_ ->
+                    let
+                        described =
+                            modelWith 0 [ { id = 1, title = "A", description = "one\ntwo", done = False, level = 1 } ]
+
+                        model =
+                            Editor.startEdit DescriptionPart described
+                                |> Editor.fieldKey "Escape"
+                                |> Editor.fieldKey "o"
+                                |> typeText "x"
+                    in
+                    ( model.mode, model.items |> List.map .description, Buffer.toString model.field )
+                        |> Expect.equal ( Editing 1 DescriptionPart, [ "one\ntwo" ], "one\ntwo\nx" )
+            , test "O in a description opens a line above the current one" <|
+                \_ ->
+                    let
+                        described =
+                            modelWith 0 [ { id = 1, title = "A", description = "one\ntwo", done = False, level = 1 } ]
+
+                        model =
+                            Editor.startEdit DescriptionPart described
+                                |> Editor.fieldKey "Escape"
+                                |> Editor.fieldKey "O"
+                    in
+                    ( model.fieldInsert, Buffer.toString model.field ) |> Expect.equal ( True, "one\n\ntwo" )
+            , test "o on a title still opens a new task" <|
+                \_ ->
+                    let
+                        model =
+                            Editor.startEdit TitlePart (modelWith 0 sample)
+                                |> Editor.fieldKey "Escape"
+                                |> Editor.fieldKey "o"
+                    in
+                    ( model.mode, model.insertLevel ) |> Expect.equal ( Insert, 1 )
             , test "Enter in a title still saves" <|
                 \_ ->
                     let

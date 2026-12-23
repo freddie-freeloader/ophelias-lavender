@@ -1,6 +1,6 @@
 module BufferLinesTest exposing (suite)
 
-import Buffer exposing (Buffer, Motion(..))
+import Buffer exposing (Buffer, Entry(..), Motion(..))
 import Expect
 import Test exposing (Test, describe, test)
 
@@ -48,5 +48,36 @@ suite =
                 \_ -> (Buffer.move LineEnd (at "ab\ncde" 3)).cursor |> Expect.equal 5
             , test "$ on a one-line text still goes to its last character" <|
                 \_ -> (Buffer.move LineEnd (at "abc" 0)).cursor |> Expect.equal 2
+            ]
+        , describe "I and A on the current line"
+            [ test "I goes to the start of the current line" <|
+                \_ -> (Buffer.enterInsert FirstColumn (at "ab\ncde" 4)).cursor |> Expect.equal 3
+            , test "A goes to the end of the current line" <|
+                \_ -> (Buffer.enterInsert LastColumn (at "ab\ncde" 3)).cursor |> Expect.equal 6
+            , test "A on a one-line text goes to its end" <|
+                \_ -> (Buffer.enterInsert LastColumn (at "abc" 0)).cursor |> Expect.equal 3
+            ]
+        , describe "openLine (o and O in a description)"
+            [ test "below opens an empty line under the cursor's line" <|
+                \_ ->
+                    let
+                        opened =
+                            Buffer.openLine True (at "ab\ncd" 1)
+                    in
+                    ( Buffer.toString opened, opened.cursor ) |> Expect.equal ( "ab\n\ncd", 3 )
+            , test "above opens an empty line over the cursor's line" <|
+                \_ ->
+                    let
+                        opened =
+                            Buffer.openLine False (at "ab\ncd" 4)
+                    in
+                    ( Buffer.toString opened, opened.cursor ) |> Expect.equal ( "ab\n\ncd", 3 )
+            , test "below on the last line adds a line at the end" <|
+                \_ ->
+                    let
+                        opened =
+                            Buffer.openLine True (at "ab\ncd" 4)
+                    in
+                    ( Buffer.toString opened, opened.cursor ) |> Expect.equal ( "ab\ncd\n", 6 )
             ]
         ]

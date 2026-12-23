@@ -1,7 +1,7 @@
 module Buffer exposing
     ( Buffer, Motion(..), Scope(..), Target(..), Operator(..), Entry(..)
     , empty, fromString, toString, length
-    , insert, backspace, shift, moveLines, move, enterInsert, clampNormal
+    , insert, backspace, shift, moveLines, move, enterInsert, openLine, clampNormal
     , operate, undo
     )
 
@@ -16,7 +16,7 @@ whole sentence is a single undo step.
 
 @docs Buffer, Motion, Scope, Target, Operator, Entry
 @docs empty, fromString, toString, length
-@docs insert, backspace, shift, moveLines, move, enterInsert, clampNormal
+@docs insert, backspace, shift, moveLines, move, enterInsert, openLine, clampNormal
 @docs operate, undo
 
 -}
@@ -179,12 +179,37 @@ enterInsert entry buffer =
                     saved.cursor + 1
 
                 FirstColumn ->
-                    0
+                    lineStartOf (Array.fromList saved.chars) saved.cursor
 
                 LastColumn ->
-                    length saved
+                    lineEndOf (Array.fromList saved.chars) saved.cursor
     in
     { saved | cursor = clampTo 0 (length saved) cursor }
+
+
+{-| Open a new empty line below (`True`) or above (`False`) the cursor's line,
+and put the cursor on it, ready for insert mode.
+-}
+openLine : Bool -> Buffer -> Buffer
+openLine below buffer =
+    let
+        saved =
+            checkpoint buffer
+
+        arr =
+            Array.fromList saved.chars
+
+        at =
+            if below then
+                lineEndOf arr saved.cursor
+
+            else
+                lineStartOf arr saved.cursor
+    in
+    { saved
+        | chars = List.take at saved.chars ++ [ '\n' ] ++ List.drop at saved.chars
+        , cursor = at + (if below then 1 else 0)
+    }
 
 
 {-| Apply an operator to the text a target covers. Returns the new buffer, and

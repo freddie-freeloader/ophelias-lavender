@@ -181,10 +181,18 @@ applyField command model =
             { model | field = Buffer.clampNormal (Buffer.undo model.field) }
 
         FieldVim.OpenBelow ->
-            addBelow (submitField model)
+            if isDescription model then
+                openLine True model
+
+            else
+                addBelow (submitField model)
 
         FieldVim.OpenAbove ->
-            addAbove (submitField model)
+            if isDescription model then
+                openLine False model
+
+            else
+                addAbove (submitField model)
 
 
 {-| Save what the field holds, and leave the field.
@@ -285,6 +293,13 @@ modeLabel model =
 
         _ ->
             "FIELD"
+
+
+{-| In a description, `o` and `O` start a new line in the same field, not a new task.
+-}
+openLine : Bool -> Model -> Model
+openLine below model =
+    withStatus { model | field = Buffer.openLine below model.field, fieldInsert = True }
 
 
 isDescription : Model -> Bool
