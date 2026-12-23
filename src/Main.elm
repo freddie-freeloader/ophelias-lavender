@@ -917,6 +917,9 @@ editsOutline msg =
         ChoosePick _ _ _ ->
             True
 
+        ConnectThought _ _ ->
+            True
+
         _ ->
             False
 
@@ -1016,6 +1019,30 @@ step msg model =
 
         OpenFlower id ->
             openFlower id model
+
+        ConnectThought itemId otherId ->
+            case List.filter (\item -> item.id == otherId) model.items of
+                other :: _ ->
+                    let
+                        connected =
+                            { model
+                                | items =
+                                    List.map
+                                        (\item ->
+                                            if item.id == itemId then
+                                                Links.connect other.orgId other.title item
+
+                                            else
+                                                item
+                                        )
+                                        model.items
+                                , status = "Connected"
+                            }
+                    in
+                    ( History.recordChange model connected, Cmd.none )
+
+                [] ->
+                    ( model, Cmd.none )
 
         ChooseSuggestion id ->
             openFlower id model
@@ -1289,24 +1316,27 @@ step msg model =
             -- The thought being typed is kept on its page, a tick at a time, so a
             -- reload does not lose it. Typing is saved on the current page; leaving
             -- typing clears the draft on the page it was typed on.
-            if model.mode == Insert then
-                let
-                    text =
-                        Buffer.toString model.field
-                in
-                if model.fileName /= model.draftFile || text /= model.draftText then
-                    ( { ticked | draftFile = model.fileName, draftText = text }
-                    , Ports.saveDraft { file = model.fileName, text = text }
-                    )
-
-                else
+            case Rooms.draftWrites model of
+                [] ->
                     ( ticked, Cmd.none )
 
-            else if model.draftText /= "" then
-                ( { ticked | draftText = "" }, Ports.saveDraft { file = model.draftFile, text = "" } )
+                writes ->
+                    ( { ticked
+                        | draftFile =
+                            if model.mode == Insert then
+                                model.fileName
 
-            else
-                ( ticked, Cmd.none )
+                            else
+                                model.draftFile
+                        , draftText =
+                            if model.mode == Insert then
+                                Buffer.toString model.field
+
+                            else
+                                ""
+                      }
+                    , Cmd.batch (List.map Ports.saveDraft writes)
+                    )
 
         FieldTyped text at ->
             case model.mode of

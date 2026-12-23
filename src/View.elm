@@ -23,6 +23,7 @@ import Outline exposing (Item, isDone, keywordName)
 import Selection exposing (fullIndexOf, visible)
 import Set
 import Book
+import Flora
 import Quiet
 import Rooms
 import Garden
@@ -261,7 +262,10 @@ restView model =
 
             Nothing ->
                 div [ Attr.class "rest" ]
-                    [ Html.h2 [ Attr.class "rest-title" ] [ text (Quiet.heading model) ]
+                    [ Html.header []
+                        [ Html.h2 [ Attr.class "rest-title" ] [ text (Quiet.heading model) ]
+                        , p [ Attr.class "rest-day" ] [ text (Quiet.dayLine model.fileName) ]
+                        ]
                     , picksView model
                     , undoDry model
                     , Garden.gardenView model
@@ -271,16 +275,20 @@ restView model =
                       else
                         div [ Attr.class "rest-choices" ]
                             [ Button.view Button.Primary [ Events.onClick KeepWriting ] [ text "Keep writing" ]
-                            , Button.view Button.Ghost [ Events.onClick StartAddToFile ] [ text "Add to a file" ]
-                            , Button.view Button.Ghost [ Events.onClick MakeNewFile ] [ text "Make it a new file" ]
+                            , Button.view Button.Ghost [ Events.onClick StartAddToFile ] [ text "Put it somewhere" ]
                             ]
                     , p [ Attr.class "rest-saved" ] [ text "Or close the tab. This page is already saved." ]
                     , Html.nav [ Attr.class "doors", Attr.attribute "aria-label" "Other rooms" ]
-                        [ Button.view Button.Plain [ Events.onClick LookBack ] [ text "Earlier pages" ]
-                        , Button.view Button.Plain [ Events.onClick OpenBook ] [ text "Book" ]
-                        , Button.view Button.Plain [ Events.onClick GoToFiles ] [ text "Files" ]
+                        [ door LookBack "M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M9 3v4M15 3v4" "Earlier pages"
+                        , door OpenBook "M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13" "Book"
+                        , door GoToFiles "M4 8h16l-2 11H6zM8 8l3-4M16 8l-3-4" "Files"
                         ]
                     ]
+
+
+door : Msg -> String -> String -> Html Msg
+door msg drawing label_ =
+    Button.view Button.Plain [ Events.onClick msg ] [ Flora.icon drawing, text label_ ]
 
 
 {-| Straight after drying, a button to take it back.
@@ -324,7 +332,7 @@ pickView model =
             List.filter (\name -> name /= "" && name /= model.fileName) model.files
     in
     div [ Attr.class "rest-pick" ]
-        [ label [ Attr.class "rest-pick-label", Attr.for "rest-file" ] [ text "Add to which file?" ]
+        [ label [ Attr.class "rest-pick-label", Attr.for "rest-file" ] [ text "Put these thoughts in which file?" ]
         , select
             [ Attr.id "rest-file"
             , Attr.class "file-select"
@@ -336,6 +344,7 @@ pickView model =
             )
         , div [ Attr.class "rest-choices" ]
             [ Button.view Button.Primary [ Events.onClick ConfirmAddToFile ] [ text "Add these thoughts" ]
+            , Button.view Button.Ghost [ Events.onClick MakeNewFile ] [ text "Make it a new file" ]
             , Button.view Button.Plain [ Events.onClick CancelAddToFile ] [ text "Cancel" ]
             ]
         ]

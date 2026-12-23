@@ -387,40 +387,49 @@
   color: var(--color-ink-soft);
 }
 
-/* Garden, flowers and the book (OML0040 to OML0049) */
-.garden {
-  list-style: none;
-  margin: 16px 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px 28px;
-}
-
-.garden-group {
-  list-style: none;
-}
-
-.garden-row {
+/* Garden, flowers and the book (OML0040 to OML0049), drawn after mockups 8 and 9 */
+.garden,
+.garden-row,
+.garden-group,
+.garden-thought {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+.garden,
+.garden-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+}
+
+/* No gap between neighbours, so the soil under each row reads as one bed. */
+.garden {
+  margin: 16px 0;
+  row-gap: 28px;
+  justify-content: center;
 }
 
 .garden-path {
-  width: 28px;
-  height: 2px;
-  background: var(--color-ink-soft);
-  opacity: 0.5;
-  border-radius: 2px;
+  width: 1.75rem;
+  height: 130px;
+  box-sizing: border-box;
+  border-bottom: 18px solid var(--color-sheet);
+  background: radial-gradient(circle, #d4bc8e 3px, transparent 4px) center bottom 22px / 9px 8px repeat-x;
 }
 
-.garden-thought {
-  list-style: none;
+.flower-plot {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  width: 100%;
+  height: 130px;
+  box-sizing: border-box;
+  border-bottom: 18px solid var(--color-sheet);
+}
+
+.flower-plot .flower {
+  height: 108px;
 }
 
 .flower-button,
@@ -429,7 +438,7 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  max-width: 9rem;
+  width: 8.75rem;
   border: 0;
   background: none;
   color: var(--color-ink);
@@ -446,9 +455,27 @@
   outline-offset: 2px;
 }
 
+.flower-button {
+  padding: 0;
+  gap: 10px;
+}
+
+.flower-button .flower-title {
+  padding: 0 6px;
+}
+
 .flower {
-  font-size: 2.2rem;
-  line-height: 1;
+  display: block;
+  flex: none;
+  width: auto;
+  height: 72px;
+}
+
+.icon {
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 0.45em;
+  vertical-align: -0.2em;
 }
 
 .flower-soft {
@@ -473,17 +500,64 @@
   display: flex;
 }
 
-.flower-head .flower {
-  font-size: 3.5rem;
+.flower-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+}
+
+/* The big flower stands in an arched window. */
+.flower-arch {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  height: 20rem;
+  padding-bottom: 2rem;
+  box-sizing: border-box;
+  border-radius: 7rem 7rem 1.75rem 1.75rem;
+  background: var(--color-sheet);
+}
+
+.flower-arch .flower {
+  height: 15rem;
+}
+
+.flower-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.flower-detail h3 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--color-ink-soft);
 }
 
 .flower-big {
   font-family: var(--font-serif);
-  font-size: 1.9rem;
+  font-weight: 500;
+  font-size: 2rem;
+  line-height: 1.2;
   margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.flower-meta,
+.rest-day {
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: 0.95rem;
+}
+
+.flower-meta {
+  margin-top: -0.75rem;
 }
 
 .flower-words {
+  margin: 0;
   font-family: var(--font-serif);
   color: var(--color-ink-soft);
   white-space: pre-wrap;
@@ -495,18 +569,116 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+}
+
+.flower-list li {
+  list-style: none;
+}
+
+.flower-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  min-height: 72px;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--color-sheet);
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.flower-card .flower {
+  height: 52px;
+}
+
+.card-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.card-place {
+  color: var(--color-ink-soft);
+  font-size: 0.85rem;
 }
 
 .suggest {
-  border-left: 3px solid var(--color-ink-soft);
-  padding-left: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
   color: var(--color-ink-soft);
 }
 
+.suggest p {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+
 .suggest-title {
-  font-family: var(--font-serif);
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--color-ink);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.flower-card:focus-visible,
+.suggest-title:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.flower-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 1rem;
+}
+
+.flower-actions .btn {
+  min-height: 44px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+@media (max-width: 34rem) {
+  .flower-stage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .flower-arch {
+    height: 11rem;
+    padding-bottom: 1rem;
+    background: none;
+  }
+
+  .flower-arch .flower {
+    height: 9.5rem;
+  }
+
+  .spacer {
+    display: none;
+  }
+
+  .flower-actions .btn {
+    flex: 1;
+  }
+
+  .flower-actions .btn-primary {
+    flex: 1 0 100%;
+  }
 }
 
 .book-month + .book-month {
@@ -606,4 +778,55 @@
 
 .quiet-status {
   color: var(--color-ink-soft);
+}
+
+/* The garden's choices sit in the middle, and its doors are quiet. */
+.rest > .rest-choices,
+.doors {
+  justify-content: center;
+}
+
+.rest-saved {
+  text-align: center;
+}
+
+.doors .btn {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-ink-soft);
+  box-shadow: none;
+}
+
+.suggest p {
+  flex-basis: 100%;
+}
+
+.flower-nav .btn,
+.suggest .btn:last-child {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-ink-soft);
+  box-shadow: none;
+}
+
+/* All three doors stay on one line on a phone. */
+.doors {
+  gap: 0.25rem;
+}
+
+.doors .btn {
+  padding-left: 0.6rem;
+  padding-right: 0.6rem;
+}
+
+@media (max-width: 34rem) {
+  .doors {
+    gap: 0;
+  }
+
+  .doors .btn {
+    min-width: 0;
+    padding: 0 0.45rem;
+    font-size: 0.9rem;
+  }
 }

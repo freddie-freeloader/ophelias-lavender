@@ -202,6 +202,7 @@ type Msg
     | OpenFlower Int
     | BackFlower
     | DryFlower Int
+    | ConnectThought Int Int
     | BacklinksFound Decode.Value
     | ChooseSuggestion Int
     | NotNowSuggestion String

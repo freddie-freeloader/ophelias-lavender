@@ -7,6 +7,7 @@ were dried. It opens only when asked, and shows no counts or reminders.
 
 -}
 
+import Flora
 import Flowers.Button as Button
 import Garden
 import Html exposing (Html, button, div, h2, h3, li, p, section, span, text, ul)
@@ -86,8 +87,7 @@ flowerItem file batch =
             , Attr.type_ "button"
             , Events.onClick (OpenShelved file batch.driedAt)
             ]
-            [ span [ Attr.class "flower flower-soft", Attr.attribute "aria-hidden" "true" ]
-                [ text (rootOf batch |> Maybe.map (\root -> Garden.flowerOf root.orgId) |> Maybe.withDefault "🌸") ]
+            [ Flora.flower True (rootOf batch |> Maybe.map (\root -> Garden.flowerOf root.orgId) |> Maybe.withDefault Flora.Daisy)
             , span [ Attr.class "flower-title" ]
                 [ text
                     (if batch.folded then
@@ -161,8 +161,7 @@ batchView model batch =
         [ div [ Attr.class "flower-nav" ]
             [ Button.view Button.Ghost [ Events.onClick CloseBatch ] [ text "Back to the book" ] ]
         , div [ Attr.class "flower-head" ]
-            [ span [ Attr.class "flower flower-soft", Attr.attribute "aria-hidden" "true" ]
-                [ text (rootOf batch |> Maybe.map (\root -> Garden.flowerOf root.orgId) |> Maybe.withDefault "🌸") ]
+            [ Flora.flower True (rootOf batch |> Maybe.map (\root -> Garden.flowerOf root.orgId) |> Maybe.withDefault Flora.Daisy) 
             ]
         , if batch.folded then
             p [ Attr.class "flower-words" ] [ text "This thought is folded shut. Its words are kept in the archive, but not shown here." ]

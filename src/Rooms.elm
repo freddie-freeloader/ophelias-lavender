@@ -1,13 +1,14 @@
-module Rooms exposing (arrive, canUndoDry, isDatedPage, keepCatching, newPage, showLoaded)
+module Rooms exposing (arrive, canUndoDry, draftWrites, isDatedPage, keepCatching, newPage, showLoaded)
 
 {-| Moving between the rooms. The quiet rooms (Catch, the garden, a thought, earlier
 pages and the book) are the front door; Files, the outliner, is entered on purpose
 (`tending`).
 
-@docs arrive, canUndoDry, isDatedPage, keepCatching, newPage, showLoaded
+@docs arrive, canUndoDry, draftWrites, isDatedPage, keepCatching, newPage, showLoaded
 
 -}
 
+import Buffer
 import Dict
 import Editor
 import History
@@ -135,3 +136,34 @@ canUndoDry model =
 
         [] ->
             False
+
+
+{-| The drafts to write on a tick. The thought being typed is kept on its page, and a
+draft left under another name, such as the empty name of a page that has just been
+named, is cleared, so it does not come back as a thought still to be written.
+-}
+draftWrites : Model -> List { file : String, text : String }
+draftWrites model =
+    let
+        text =
+            Buffer.toString model.field
+
+        stale =
+            if model.draftText /= "" && model.draftFile /= model.fileName then
+                [ { file = model.draftFile, text = "" } ]
+
+            else
+                []
+    in
+    if model.mode == Insert then
+        if model.fileName /= model.draftFile || text /= model.draftText then
+            stale ++ [ { file = model.fileName, text = text } ]
+
+        else
+            []
+
+    else if model.draftText /= "" then
+        [ { file = model.draftFile, text = "" } ]
+
+    else
+        []

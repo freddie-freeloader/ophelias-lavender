@@ -769,6 +769,8 @@ Mockup: screen 5, "This sounds like...".
 - One button moves a page or a thought to a file, existing or new.
 - The `:keep`, `:append` and `:refile` commands stay in Files.
 
+**Part done:** The garden has one "Put it somewhere" button, which offers a file or a new file. On one thought it still opens the Files room to type the file name.
+
 ## OML0054: Drawn flowers and the two-page book
 
 **Type:** Feature · **Phase:** 5b · **Status:** Open · **Depends on:** OML0052
@@ -779,12 +781,16 @@ Mockups: screens 4, 5 and 7.
 - The flowers are the drawn ones from the mockups, not emoji.
 - The book is two paper pages, one month at a time.
 
+**Part done:** Drawn flowers, and the garden and single thought follow mockups 8 and 9. The two-page book is still to do.
+
 ## OML0055: A suggestion can connect the two thoughts
 
-**Type:** Feature · **Phase:** 5b · **Status:** Open · **Depends on:** OML0041
+**Type:** Feature · **Phase:** 5b · **Status:** Done · **Depends on:** OML0041
 
 **Acceptance**
 - The suggestion offers "Connect", which links the two, and "Not now".
+
+**Done:** The suggestion has a "Connect" button that adds a link to the other thought. Checked in the browser.
 
 ## OML0011: Due dates, stored as org `DEADLINE`
 

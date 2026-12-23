@@ -1,4 +1,4 @@
-module Links exposing (Option, Pick, applyPick, display, settle, takeTags, targetIds)
+module Links exposing (Option, Pick, applyPick, connect, display, onlyLinks, settle, takeTags, targetIds)
 
 {-| Links and tags between thoughts.
 
@@ -8,7 +8,7 @@ with that title, written in org-roam's form `[[id:ID][tea shelf]]`, and `#home`
 becomes the tag `home`. A name that several thoughts share is a question: the
 pick says which options there are, and the user chooses one.
 
-@docs Option, Pick, applyPick, display, settle, takeTags, targetIds
+@docs Option, Pick, applyPick, connect, display, onlyLinks, settle, takeTags, targetIds
 
 -}
 
@@ -256,6 +256,46 @@ settle items item =
       }
     , titlePicks ++ descriptionPicks
     )
+
+
+{-| Add a link to another thought at the end of this one's description.
+-}
+connect : String -> String -> Item -> Item
+connect orgId title item =
+    let
+        label =
+            display title |> String.replace "[" "" |> String.replace "]" ""
+
+        link =
+            render [ Linked orgId label ]
+    in
+    { item
+        | description =
+            if item.description == "" then
+                link
+
+            else
+                item.description ++ "\n" ++ link
+    }
+
+
+{-| True when the text holds nothing but links, so there are no words of its own to show.
+-}
+onlyLinks : String -> Bool
+onlyLinks text =
+    pieces text
+        |> List.all
+            (\p ->
+                case p of
+                    Text t ->
+                        String.trim t == ""
+
+                    Linked _ _ ->
+                        True
+
+                    Named _ ->
+                        False
+            )
 
 
 {-| Link every `[[name]]` in the title and description that means `name`, to the

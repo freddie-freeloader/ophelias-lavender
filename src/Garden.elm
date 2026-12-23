@@ -13,6 +13,7 @@ suggested, gently; "Not now" leaves that pair alone.
 -}
 
 import Dict exposing (Dict)
+import Flora
 import Flowers.Button as Button
 import Html exposing (Html, button, div, h2, h3, li, p, section, span, text, ul)
 import Html.Attributes as Attr
@@ -20,42 +21,29 @@ import Html.Events as Events
 import Links
 import Model exposing (Model, Msg(..))
 import Outline exposing (Item)
+import Quiet
+import Rooms
 import Set exposing (Set)
 import Store
 
 
-flowers : List String
-flowers =
-    [ "🌸", "🌼", "🌺", "🌷", "🌻", "🌹" ]
-
-
 {-| The flower of a thought, from its org id, so it is the same every time.
 -}
-flowerOf : String -> String
+flowerOf : String -> Flora.Kind
 flowerOf key =
     let
         hash =
             String.foldl (\c acc -> modBy 1000003 (acc * 31 + Char.toCode c)) 7 key
     in
-    flowers
-        |> List.drop (modBy (List.length flowers) hash)
+    Flora.kinds
+        |> List.drop (modBy (List.length Flora.kinds) hash)
         |> List.head
-        |> Maybe.withDefault "🌸"
+        |> Maybe.withDefault Flora.Daisy
 
 
-flowerEl : Bool -> String -> Html msg
-flowerEl soft key =
-    span
-        [ Attr.class
-            (if soft then
-                "flower flower-soft"
-
-             else
-                "flower"
-            )
-        , Attr.attribute "aria-hidden" "true"
-        ]
-        [ text (flowerOf key) ]
+flowerEl : String -> Html msg
+flowerEl key =
+    Flora.flower False (flowerOf key)
 
 
 keyOf : Item -> String
@@ -175,7 +163,7 @@ memberView item =
             , Attr.type_ "button"
             , Events.onClick (OpenFlower item.id)
             ]
-            [ flowerEl False item.orgId
+            [ span [ Attr.class "flower-plot" ] [ flowerEl item.orgId ]
             , span [ Attr.class "flower-title" ] [ text (Links.display item.title) ]
             ]
         ]
@@ -294,23 +282,45 @@ connections model item =
     List.filter (\other -> other.id /= item.id && List.member other.orgId targets) model.items
 
 
-backlinkView : Store.Hit -> Html Msg
-backlinkView hit =
+{-| A thought as a soft card: its flower, its words and where it lives.
+-}
+card : Flora.Kind -> String -> String -> Msg -> Html Msg
+card kind words place msg =
     li []
-        [ Button.view Button.Plain [ Events.onClick (OpenHit hit.file hit.id) ]
-            [ span [ Attr.class "hit-file" ] [ text hit.file ]
-            , text " "
-            , span [ Attr.class "hit-title" ]
-                [ text
-                    (if hit.folded then
-                        "A folded thought"
-
-                     else
-                        Links.display hit.title
-                    )
+        [ button [ Attr.class "flower-card", Attr.type_ "button", Events.onClick msg ]
+            [ Flora.flower False kind
+            , span [ Attr.class "card-text" ]
+                [ span [ Attr.class "card-words" ] [ text words ]
+                , span [ Attr.class "card-place" ] [ text place ]
                 ]
             ]
         ]
+
+
+backlinkView : Model -> Store.Hit -> Html Msg
+backlinkView model hit =
+    let
+        -- A thought on this page has its own flower; one from elsewhere shows as a sprout.
+        kind =
+            if hit.file == model.fileName then
+                model.items
+                    |> List.filter (\item -> item.id == hit.id)
+                    |> List.head
+                    |> Maybe.map (\item -> flowerOf item.orgId)
+                    |> Maybe.withDefault Flora.Sprout
+
+            else
+                Flora.Sprout
+    in
+    card kind
+        (if hit.folded then
+            "A folded thought"
+
+         else
+            Links.display hit.title
+        )
+        (String.replace ".org" "" hit.file)
+        (OpenHit hit.file hit.id)
 
 
 suggestionView : Model -> Item -> Html Msg
@@ -321,13 +331,44 @@ suggestionView model item =
 
         Just other ->
             div [ Attr.class "suggest" ]
-                [ p [] [ text "This sounds like\u{2026}" ]
-                , p [ Attr.class "suggest-title" ] [ text (Links.display other.title) ]
-                , div [ Attr.class "rest-choices" ]
-                    [ Button.view Button.Ghost [ Events.onClick (ChooseSuggestion other.id) ] [ text "Open it" ]
-                    , Button.view Button.Plain [ Events.onClick (NotNowSuggestion (pairKey item other)) ] [ text "Not now" ]
+                [ p []
+                    [ text "This sounds like "
+                    , button [ Attr.class "suggest-title", Attr.type_ "button", Events.onClick (ChooseSuggestion other.id) ]
+                        [ text ("\u{201C}" ++ Links.display other.title ++ "\u{201D}") ]
                     ]
+                , if other.orgId == "" then
+                    text ""
+
+                  else
+                    Button.view Button.Ghost [ Events.onClick (ConnectThought item.id other.id) ] [ text "Connect" ]
+                , Button.view Button.Plain [ Events.onClick (NotNowSuggestion (pairKey item other)) ] [ text "Not now" ]
                 ]
+
+
+{-| The day or file a thought is from, and its tags.
+-}
+metaLine : Model -> Item -> String
+metaLine model item =
+    let
+        place =
+            if Rooms.isDatedPage model.fileName then
+                "Written " ++ Quiet.shortDay model.fileName
+
+            else if model.fileName == "" then
+                ""
+
+            else
+                "In " ++ String.replace ".org" "" model.fileName
+
+        tags =
+            String.split ":" item.tags
+                |> List.filter ((/=) "")
+                |> List.map (\tag -> "#" ++ tag)
+                |> String.join " "
+    in
+    [ place, tags ]
+        |> List.filter ((/=) "")
+        |> String.join " \u{00B7} "
 
 
 {-| One flower opened: its words, what it is connected to, what mentions it, and what to do with it.
@@ -344,46 +385,40 @@ flowerView model item =
 
             else
                 "Back"
+
+        group title_ cards =
+            if List.isEmpty cards then
+                text ""
+
+            else
+                section []
+                    [ h3 [] [ text title_ ]
+                    , ul [ Attr.class "flower-list" ] cards
+                    ]
     in
     div [ Attr.class "flower-open" ]
         [ div [ Attr.class "flower-nav" ]
-            [ Button.view Button.Ghost [ Events.onClick BackFlower ] [ text back ] ]
-        , div [ Attr.class "flower-head" ] [ flowerEl False item.orgId ]
-        , h2 [ Attr.class "flower-big" ] [ text (Links.display item.title) ]
-        , if String.isEmpty item.description then
-            text ""
+            [ Button.view Button.Plain [ Events.onClick BackFlower ] [ Flora.icon "M14 6l-6 6 6 6", text back ] ]
+        , div [ Attr.class "flower-stage" ]
+            [ div [ Attr.class "flower-arch" ] [ flowerEl item.orgId ]
+            , div [ Attr.class "flower-detail" ]
+                [ h2 [ Attr.class "flower-big" ] [ text (Links.display item.title) ]
+                , p [ Attr.class "flower-meta" ] [ text (metaLine model item) ]
+                , if Links.onlyLinks item.description then
+                    text ""
 
-          else
-            p [ Attr.class "flower-words" ] [ text (Links.display item.description) ]
-        , section []
-            [ h3 [] [ text "Connected to" ]
-            , if List.isEmpty linked then
-                p [ Attr.class "empty" ] [ text "Nothing yet." ]
-
-              else
-                ul [ Attr.class "flower-list" ]
-                    (List.map
-                        (\other ->
-                            li []
-                                [ Button.view Button.Plain [ Events.onClick (OpenFlower other.id) ]
-                                    [ text (Links.display other.title) ]
-                                ]
-                        )
-                        linked
-                    )
+                  else
+                    p [ Attr.class "flower-words" ] [ text (Links.display item.description) ]
+                , group "Connected to"
+                    (List.map (\other -> card (flowerOf other.orgId) (Links.display other.title) "On this page" (OpenFlower other.id)) linked)
+                , group "Also mentioned in" (List.map (backlinkView model) model.backlinks)
+                , suggestionView model item
+                ]
             ]
-        , section []
-            [ h3 [] [ text "Also mentioned in" ]
-            , if List.isEmpty model.backlinks then
-                p [ Attr.class "empty" ] [ text "Nothing mentions it yet." ]
-
-              else
-                ul [ Attr.class "flower-list" ] (List.map backlinkView model.backlinks)
-            ]
-        , suggestionView model item
-        , div [ Attr.class "rest-choices" ]
+        , div [ Attr.class "flower-actions" ]
             [ Button.view Button.Primary [ Events.onClick (EditFlower item.id) ] [ text "Edit" ]
-            , Button.view Button.Ghost [ Events.onClick (RefileFlower item.id) ] [ text "Refile to a file" ]
+            , Button.view Button.Ghost [ Events.onClick (RefileFlower item.id) ] [ text "Put it somewhere" ]
+            , span [ Attr.class "spacer" ] []
             , Button.view Button.Ghost [ Events.onClick (DryFlower item.id) ] [ text "Dry this flower" ]
             ]
         ]

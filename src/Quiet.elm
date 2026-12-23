@@ -1,8 +1,8 @@
-module Quiet exposing (earlierView, heading)
+module Quiet exposing (dayLine, earlierView, heading, shortDay)
 
 {-| The quiet screens that are not the garden or the book.
 
-@docs earlierView, heading
+@docs dayLine, earlierView, heading, shortDay
 
 -}
 
@@ -29,6 +29,53 @@ heading model =
 
     else
         String.replace ".org" "" model.fileName
+
+
+monthNames : List String
+monthNames =
+    [ "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" ]
+
+
+{-| "23 December", from a name that starts `YYYY-MM-DD`.
+-}
+shortDay : String -> String
+shortDay name =
+    case List.map String.toInt (String.split "-" (String.left 10 name)) of
+        [ Just _, Just month, Just day ] ->
+            String.fromInt day ++ " " ++ (List.head (List.drop (month - 1) monthNames) |> Maybe.withDefault "")
+
+        _ ->
+            ""
+
+
+{-| "Wednesday 23 December" for a dated page, and nothing for a named file.
+-}
+dayLine : String -> String
+dayLine name =
+    case List.map String.toInt (String.split "-" (String.left 10 name)) of
+        [ Just year, Just month, Just day ] ->
+            let
+                -- Sakamoto's method: 0 is Sunday.
+                y =
+                    if month < 3 then
+                        year - 1
+
+                    else
+                        year
+
+                offset =
+                    List.head (List.drop (month - 1) [ 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 ]) |> Maybe.withDefault 0
+
+                weekday =
+                    modBy 7 (y + y // 4 - y // 100 + y // 400 + offset + day)
+
+                word =
+                    List.head (List.drop weekday [ "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" ]) |> Maybe.withDefault ""
+            in
+            word ++ " " ++ shortDay name
+
+        _ ->
+            ""
 
 
 pageButton : String -> String -> Html Msg

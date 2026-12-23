@@ -86,8 +86,8 @@ The page's thoughts as flowers, linked ones side by side. Choose a flower to ope
 it. Below the garden:
 
 - **Keep writing** goes back to the page.
-- **Add to a file** appends the thoughts to a saved file (see `:append`).
-- **Make it a new file** keeps the page as a file of its own (see `:keep`).
+- **Put it somewhere** appends the thoughts to a saved file (see `:append`), or
+  keeps the page as a new file of its own (see `:keep`).
 - **Earlier pages**, **Book** and **Files** lead to the other rooms.
 
 Nothing pops up, and closing the tab is always fine: every change is saved.
@@ -95,8 +95,8 @@ Nothing pops up, and closing the tab is always fine: every change is saved.
 ### One thought
 
 Its words in large letters, what it is **connected to**, what **mentions** it in any
-file, and at most one similar thought ("Not now" leaves that pair alone). From here
-you can edit it, refile it, or **dry** it. **Bring it back**, or `u`, undoes a dry
+file, and at most one similar thought (**Connect** links the two; "Not now" leaves
+that pair alone). From here you can edit it, put it in another file, or **dry** it. **Bring it back**, or `u`, undoes a dry
 straight away.
 
 Write `[[tea shelf]]` to link to a thought of that name, and `#home` to tag one.
