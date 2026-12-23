@@ -1,5 +1,5 @@
 port module Ports exposing
-    ( debugLoaded
+    (bookLoaded, requestBook,  debugLoaded
     , download
     , itemsLoaded
     , filesLoaded
@@ -24,7 +24,7 @@ port module Ports exposing
 The glue in index.html answers each request: the saved outline (DuckDB in OPFS),
 and the store's state for the debug panel. Org files are read in Elm (see Org).
 
-@docs download, saveItems, loadStored, itemsLoaded, filesLoaded, requestDebug, debugLoaded
+@docs bookLoaded, requestBook, download, saveItems, loadStored, itemsLoaded, filesLoaded, requestDebug, debugLoaded
 @docs saveDraft, loadDraft, draftLoaded, fieldCursor
 
 -}
@@ -125,3 +125,13 @@ port debugLoaded : (Decode.Value -> msg) -> Sub msg
 {-| The names of the files that have a saved outline, sent when the page starts.
 -}
 port filesLoaded : (Decode.Value -> msg) -> Sub msg
+
+
+{-| Ask the store for the dried thoughts of every file.
+-}
+port requestBook : () -> Cmd msg
+
+
+{-| The dried thoughts of every file.
+-}
+port bookLoaded : (Decode.Value -> msg) -> Sub msg

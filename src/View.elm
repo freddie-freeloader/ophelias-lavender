@@ -23,6 +23,8 @@ import Outline exposing (Item, isDone, keywordName)
 import Selection exposing (fullIndexOf, visible)
 import Set
 import Book
+import Quiet
+import Rooms
 import Garden
 import Links
 import Store
@@ -40,13 +42,17 @@ view model =
                 ]
             ]
         , if model.resting then
-            Html.main_ [ Attr.class "todo-panel" ] [ restView model, statusBar model ]
+            Html.main_ [ Attr.class "todo-panel" ] [ restView model, quietStatus model ]
+
+          else if not model.tending then
+            Html.main_ [ Attr.class "todo-panel" ] [ catchView model ]
 
           else if typing model then
             Html.main_ [ Attr.class "todo-panel" ]
                 [ listOrResults model
                 , DebugView.view model
                 , statusBar model
+                , Button.view Button.Ghost [ Events.onClick StopTyping ] [ text "Stop typing" ]
                 ]
 
           else
@@ -57,6 +63,53 @@ view model =
                 , statusBar model
                 , hints
                 ]
+        ]
+
+
+{-| The front door: the page's thoughts as they were written, and a field.
+-}
+catchView : Model -> Html Msg
+catchView model =
+    let
+        empty =
+            List.isEmpty model.items
+
+        blank =
+            empty && Buffer.toString model.field == ""
+    in
+    div [ Attr.class "catch" ]
+        [ div []
+            (List.map
+                (\item ->
+                    p [ Attr.class "catch-thought", Attr.style "padding-left" (indent item.level) ]
+                        [ text (Links.display item.title) ]
+                )
+                model.items
+            )
+        , picksView model
+        , fieldView model
+        , div [ Attr.class "catch-doors" ]
+            [ if blank then
+                Button.view Button.Plain [ Events.onClick LookBack ] [ text "Look back" ]
+
+              else
+                Button.view Button.Plain [ Events.onClick ClickedDone ] [ text "Done for now" ]
+            ]
+        ]
+
+
+{-| In the quiet rooms a message is shown as words, with no mode or command.
+-}
+quietStatus : Model -> Html Msg
+quietStatus model =
+    p [ Attr.class "quiet-status", Attr.attribute "aria-live" "polite" ]
+        [ text
+            (if String.startsWith "--" model.status then
+                ""
+
+             else
+                model.status
+            )
         ]
 
 
@@ -186,7 +239,10 @@ hitRow hit =
 -}
 restView : Model -> Html Msg
 restView model =
-    if model.book then
+    if model.looking then
+        div [ Attr.class "rest" ] [ Quiet.earlierView model ]
+
+    else if model.book then
         div [ Attr.class "rest" ] [ Book.bookView model ]
 
     else
@@ -194,6 +250,7 @@ restView model =
             Just id ->
                 div [ Attr.class "rest" ]
                     [ picksView model
+                    , undoDry model
                     , case List.filter (\item -> item.id == id) model.items |> List.head of
                         Just item ->
                             Garden.flowerView model item
@@ -204,8 +261,9 @@ restView model =
 
             Nothing ->
                 div [ Attr.class "rest" ]
-                    [ Html.h2 [ Attr.class "rest-title" ] [ text "Thoughts from today" ]
+                    [ Html.h2 [ Attr.class "rest-title" ] [ text (Quiet.heading model) ]
                     , picksView model
+                    , undoDry model
                     , Garden.gardenView model
                     , if model.picking then
                         pickView model
@@ -217,7 +275,24 @@ restView model =
                             , Button.view Button.Ghost [ Events.onClick MakeNewFile ] [ text "Make it a new file" ]
                             ]
                     , p [ Attr.class "rest-saved" ] [ text "Or close the tab. This page is already saved." ]
+                    , Html.nav [ Attr.class "doors", Attr.attribute "aria-label" "Other rooms" ]
+                        [ Button.view Button.Plain [ Events.onClick LookBack ] [ text "Earlier pages" ]
+                        , Button.view Button.Plain [ Events.onClick OpenBook ] [ text "Book" ]
+                        , Button.view Button.Plain [ Events.onClick GoToFiles ] [ text "Files" ]
+                        ]
                     ]
+
+
+{-| Straight after drying, a button to take it back.
+-}
+undoDry : Model -> Html Msg
+undoDry model =
+    if Rooms.canUndoDry model then
+        div [ Attr.class "rest-choices" ]
+            [ Button.view Button.Ghost [ Events.onClick UndoDry ] [ text "Bring it back" ] ]
+
+    else
+        text ""
 
 
 {-| The first name that several thoughts share, with its options. Shown until chosen or kept as text.
@@ -269,7 +344,8 @@ pickView model =
 toolbar : Model -> Html Msg
 toolbar model =
     div [ Attr.class "toolbar" ]
-        [ Button.view Button.Primary [ Events.onClick ClickedNew ] [ text "New item" ]
+        [ Button.view Button.Ghost [ Events.onClick NewPage ] [ text "Back to writing" ]
+        , Button.view Button.Primary [ Events.onClick ClickedNew ] [ text "New item" ]
         , Button.view Button.Ghost [ Events.onClick ClickedNewFile ] [ text "New file" ]
         , Button.view Button.Ghost [ Events.onClick ClickedDone ] [ text "Done for now" ]
         , label [ Attr.class "btn btn-plain file-pick" ]
@@ -497,7 +573,14 @@ placeholder model =
             "Describe it..."
 
         _ ->
-            "What needs doing?"
+            if model.tending then
+                "What needs doing?"
+
+            else if List.isEmpty model.items then
+                "What is on your mind?"
+
+            else
+                ""
 
 
 {-| The indent the field is drawn at: the new level while adding, the item's own level while editing.

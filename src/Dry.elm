@@ -77,7 +77,7 @@ branch id model =
                 | items = Outline.deleteSubtree index model.items
                 , dried = model.dried ++ [ batch ]
                 , flower = flower
-                , status = "Dried " ++ title ++ ". The book keeps it; u brings it back"
+                , status = "Dried " ++ title ++ ". The book keeps it"
             }
 
 

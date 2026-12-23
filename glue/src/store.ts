@@ -653,6 +653,18 @@ export async function backlinksTo(orgId: string): Promise<BacklinkHit[]> {
 }
 
 /** The names of the files that have a saved outline, in name order. Call after `openStore`. */
+/** The dried thoughts of every file, for the book. */
+export async function driedShelves(): Promise<{ file: string; dried: StoredDried[] }[]> {
+  await writes;
+  const shelves: { file: string; dried: StoredDried[] }[] = [];
+  const rows = (await requireConnection().query("SELECT DISTINCT file FROM dried ORDER BY file")).toArray();
+  for (const file of rows.map((row) => String(row.file))) {
+    const { dried } = await loadItems(file);
+    shelves.push({ file, dried });
+  }
+  return shelves;
+}
+
 export async function listFiles(): Promise<string[]> {
   const rows = (await requireConnection().query("SELECT name FROM files ORDER BY name")).toArray();
   return rows.map((row) => String(row.name));

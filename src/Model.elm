@@ -1,5 +1,5 @@
 module Model exposing
-    ( DebugPanel(..)
+    (Show(..),  DebugPanel(..)
     , Filter(..)
     , Opening
     , Appended
@@ -14,7 +14,7 @@ module Model exposing
 
 {-| The app's state and the messages that change it.
 
-@docs Filter, Mode, Part, DebugPanel, Step, Snapshot, Appended, Opening, Model, Msg, initialModel
+@docs Show, Filter, Mode, Part, DebugPanel, Step, Snapshot, Appended, Opening, Model, Msg, initialModel
 
 -}
 
@@ -113,6 +113,14 @@ type DebugPanel
     | Shown Store.DebugInfo
 
 
+{-| What to show once a page asked for from a quiet room has been read.
+-}
+type Show
+    = ShowGarden
+    | ShowFlower Int
+    | ShowBatch Int
+
+
 type alias Model =
     { items : List Item
     , nextId : Int
@@ -166,6 +174,11 @@ type alias Model =
     , pendingSelect : Maybe Int
     , draftFile : String
     , draftText : String
+    , tending : Bool
+    , looking : Bool
+    , pendingShow : Maybe Show
+    , shelf : Maybe (List Store.Shelf)
+    , bookHome : String
     }
 
 
@@ -202,6 +215,16 @@ type Msg
     | EditFlower Int
     | RefileFlower Int
     | CloseBook
+    | LookBack
+    | LeaveRoom
+    | OpenPage String
+    | OpenBook
+    | BookLoaded Decode.Value
+    | OpenShelved String Int
+    | GoToFiles
+    | NewPage
+    | StopTyping
+    | UndoDry
     | KeepPick Int String
     | FoldClicked Int
     | ZoomClicked Int
@@ -275,4 +298,9 @@ initialModel =
     , pendingSelect = Nothing
     , draftFile = ""
     , draftText = ""
+    , tending = True
+    , looking = False
+    , pendingShow = Nothing
+    , shelf = Nothing
+    , bookHome = ""
     }

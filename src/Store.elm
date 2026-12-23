@@ -1,11 +1,11 @@
-module Store exposing (DebugInfo, DriedBatch, Hit, Results, Stored, StoredFile, TableRow, debugDecoder, driedItems, encodeItems, encodeSave, filesDecoder, hitsDecoder, itemsDecoder, linksDecoder, nextIdAfter, storedDecoder)
+module Store exposing (Shelf, shelfDecoder, DebugInfo, DriedBatch, Hit, Results, Stored, StoredFile, TableRow, debugDecoder, driedItems, encodeItems, encodeSave, filesDecoder, hitsDecoder, itemsDecoder, linksDecoder, nextIdAfter, storedDecoder)
 
 {-| Turning the outline into JSON for the DuckDB store, and back.
 
 The browser side (glue/src/store.ts) keeps the rows in DuckDB-WASM, which is
 persisted in OPFS. Elm only needs the JSON shape.
 
-@docs encodeItems, encodeSave, itemsDecoder, storedDecoder, filesDecoder, nextIdAfter, debugDecoder
+@docs Shelf, shelfDecoder, encodeItems, encodeSave, itemsDecoder, storedDecoder, filesDecoder, nextIdAfter, debugDecoder
 @docs DebugInfo, Stored, TableRow, StoredFile
 
 -}
@@ -108,15 +108,12 @@ encodeDriedBatch batch =
 
 driedDecoder : Decoder (List DriedBatch)
 driedDecoder =
-    Decode.oneOf
-        [ Decode.list
-            (Decode.map3 DriedBatch
-                (Decode.field "batch" Decode.int)
-                (Decode.field "folded" Decode.bool)
-                (Decode.field "items" itemsDecoder)
-            )
-        , Decode.succeed []
-        ]
+    Decode.list
+        (Decode.map3 DriedBatch
+            (Decode.field "batch" Decode.int)
+            (Decode.field "folded" Decode.bool)
+            (Decode.field "items" itemsDecoder)
+        )
 
 
 {-| Every thought that has been dried, in the order they were dried.
@@ -187,7 +184,18 @@ storedDecoder =
         linksDecoder
         (optionalString "preamble")
         (Decode.oneOf [ Decode.field "folded" (Decode.list Decode.int), Decode.succeed [] ])
-        driedDecoder
+        -- Only a missing list is empty. One that cannot be read fails the load, so that
+        -- the next save cannot write over it.
+        (Decode.maybe (Decode.field "dried" Decode.value)
+            |> Decode.andThen
+                (\found ->
+                    if found == Nothing then
+                        Decode.succeed []
+
+                    else
+                        Decode.field "dried" driedDecoder
+                )
+        )
 
 
 {-| The id to use for the next new item, so that it does not clash with the loaded ones.
@@ -307,3 +315,18 @@ andMap value fn =
 filesDecoder : Decoder (List String)
 filesDecoder =
     Decode.list Decode.string
+
+
+{-| The dried thoughts of one file, for the book.
+-}
+type alias Shelf =
+    { file : String
+    , dried : List DriedBatch
+    }
+
+
+{-| What the store answers when the book is opened.
+-}
+shelfDecoder : Decode.Decoder (List Shelf)
+shelfDecoder =
+    Decode.list (Decode.map2 Shelf (Decode.field "file" Decode.string) (Decode.field "dried" driedDecoder))

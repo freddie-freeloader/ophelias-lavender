@@ -550,3 +550,60 @@
     transition: none;
   }
 }
+
+/* The quiet rooms: Catch, earlier pages and the doors (OML0050 to OML0052) */
+.catch {
+  padding-top: 12vh;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.catch-thought,
+.catch .vim-field {
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.catch-thought {
+  color: var(--color-ink-soft);
+}
+
+.catch .field-wrap,
+.catch .vim-field {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.catch .vim-field {
+  min-height: 3rem;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-ink);
+  font-family: inherit;
+}
+
+.catch-doors {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 2rem;
+}
+
+.doors,
+.earlier-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quiet-status {
+  color: var(--color-ink-soft);
+}

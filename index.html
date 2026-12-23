@@ -12,7 +12,7 @@
   <script type="module">
     // Glue between Elm's ports and the browser side: DuckDB-WASM in OPFS for the
     // saved outline. Built by `glue-build`.
-    import { openStore, listFiles, loadItems, saveItems, deleteFile, searchAll, taggedAcross, backlinksTo, saveDraft, flushDrafts, loadDraft, debugInfo } from "./glue/dist/store.bundle.js";
+    import { openStore, listFiles, loadItems, saveItems, deleteFile, searchAll, taggedAcross, backlinksTo, driedShelves, saveDraft, flushDrafts, loadDraft, debugInfo } from "./glue/dist/store.bundle.js";
 
     await openStore("./glue/node_modules/@duckdb/duckdb-wasm/dist/");
     const app = Elm.Main.init({
@@ -41,6 +41,13 @@
         .then((hits) => app.ports.backlinksFound.send(hits))
         .catch((error) => console.error("could not find the links", error));
     });
+    app.ports.requestBook.subscribe(() => {
+      driedShelves()
+        .then((shelves) => app.ports.bookLoaded.send(shelves))
+        .catch((error) => console.error("could not open the book", error));
+    });
+    // The page opens ready to type: its field is drawn before the ports are listening.
+    requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("field")?.focus()));
     // Garden and suggestion settings are kept in this browser, so they hold on the next visit.
     app.ports.saveSetting.subscribe(({ name, value }) => localStorage.setItem(`mentalLog.${name}`, value));
     app.ports.deleteFile.subscribe((file) => deleteFile(file).catch((error) => console.error("could not delete the file", error)));

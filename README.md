@@ -29,7 +29,7 @@ devenv shell -- glue-build  # rebuild the store's TypeScript (and the unused org
 
 ## Keys
 
-Normal mode:
+These are the keys of the Files room, in normal mode:
 
 | Key | Action |
 | --- | --- |
@@ -64,35 +64,59 @@ is read-only and the vim keys above act on it. The field is labelled for screen
 
 The command line (`:`) is a real field too, so a phone keyboard can type a command. Esc cancels it, Enter runs it.
 
-## Starting
+## The rooms
 
-The app opens on an empty page, ready for typing, even when saved files exist.
+The quiet garden is the front door. The outliner is a room of its own. Every door
+is a button; keys are shortcuts.
+
+### Catch
+
+The app opens on an empty page with its field ready: "What is on your mind?".
+`Enter` keeps a thought and opens a fresh line. **Done for now**, or `Esc`, keeps
+what is typed and shows the garden. There is no toolbar, mode or key list here.
+
 Your first thought names the page with today's local date, for example
 `2026-12-23 thoughts.org`; a second page that day gets ` 2`. An empty page is
-never saved. While you type, the toolbar and key hints step aside.
+never saved. A thought you are still typing is kept: reloading brings it back.
+An empty page has one door, **Look back**, to your earlier pages.
 
-Typing a new thought on the capture page (the page you start on, and the one
-named from your first thought) keeps going: `Enter` saves the thought and opens
-a fresh line below it, an empty `Enter` adds nothing, and `Esc` saves what is
-typed and stops. On a saved file `Enter` still leaves typing mode.
+### The garden
 
-A thought you are still typing is kept on its page: after a short pause, and
-when the tab is hidden or closed, it is written to the browser store. Reloading
-brings it back on the same page, in typing mode. `Esc` saves it and clears it.
+The page's thoughts as flowers, linked ones side by side. Choose a flower to open
+it. Below the garden:
 
-## A calm place to stop
+- **Keep writing** goes back to the page.
+- **Add to a file** appends the thoughts to a saved file (see `:append`).
+- **Make it a new file** keeps the page as a file of its own (see `:keep`).
+- **Earlier pages**, **Book** and **Files** lead to the other rooms.
 
-Press `Esc` in normal mode, or the **Done for now** button, to see the page's
-thoughts with three choices (keyboard, mouse and touch all work):
+Nothing pops up, and closing the tab is always fine: every change is saved.
 
-- **Keep writing** goes back to the page with a new thought ready.
-- **Add to a file** appends this page's thoughts to the end of a saved file you
-  pick, and opens that file (see `:append` below).
-- **Make it a new file** keeps the page as a file of its own: type its name,
-  then press Enter (see `:keep` below).
+### One thought
 
-`Esc` on this screen goes back to the page. Nothing pops up, and closing the tab
-is always fine: every change is already saved.
+Its words in large letters, what it is **connected to**, what **mentions** it in any
+file, and at most one similar thought ("Not now" leaves that pair alone). From here
+you can edit it, refile it, or **dry** it. **Bring it back**, or `u`, undoes a dry
+straight away.
+
+Write `[[tea shelf]]` to link to a thought of that name, and `#home` to tag one.
+Both settle when you stop typing.
+
+### Earlier pages
+
+Pages by day, newest first, then your named files. Opening one shows its garden,
+and **Keep writing** carries on with a dated page.
+
+### The pressed-flower book
+
+The dried thoughts of every file, by month. Plant one again (in the file it came
+from), fold it shut, or delete it for good, which asks first. A folded thought's
+words are hidden, not encrypted: they are still in the file's archive.
+
+### Files
+
+The vim-key outliner described under Keys and Commands. **Back to writing** starts
+a new page. **Stop typing** saves the field where there is no `Esc` key.
 
 A **note** is a thought, not a task: it has no TODO state. Thoughts typed on the
 capture page start as notes. Notes show under All only, do not count in
@@ -115,7 +139,13 @@ Type `:` then one of:
 | `:append name` | add this page's thoughts to the end of a saved file, in order, and open that file. The thoughts get new ids and lose their sync links, so they are sent to that file's list as new tasks. The page leaves the file list. `u` takes them back out and brings the page back, as long as nothing else has changed the file. An unknown name changes nothing. |
 | `:find text` | search every saved file, and list each match with its file name. Choosing one opens its file with that task selected. |
 | `:jmap` | sync tasks with the JMAP stub (see below) |
-| `:clear` | remove finished subtrees |
+| `:clear` | dry finished branches into the book |
+| `:refile name` | move the selected thought, with everything under it, to another file; `u` takes it back |
+| `:book` | open the pressed-flower book |
+| `:archive` | download this file's dried thoughts as an org archive |
+| `:tag name` | list the thoughts with that tag, from every file |
+| `:garden flowers` / `:garden list` | show the garden as flowers or as a plain list |
+| `:suggest on` / `:suggest off` | turn the "This sounds like" suggestion on or off |
 | `:debug` | show the state of the DuckDB store |
 | `:help` | show the key summary in the status line |
 | `:q` | does nothing here; close the tab |
@@ -129,8 +159,6 @@ saved files.
 
 - Each file has its own saved outline, keyed by its file name. The page
   saves after every change to the outline.
-- When the page starts, it lists the saved files and opens the first one by
-  name, with its tasks.
 - Choosing a file in the dropdown loads that file's saved tasks.
 - The app starts on an empty page, shown as "new page". Its first thought
   names it with today's local date, for example `2026-12-23 thoughts.org`; a
@@ -150,7 +178,8 @@ saved files.
 - Every thought gets a lasting id, written as `:ID:` in its property drawer
   (the form org-roam reads). An id already in a file is kept, and ids are never
   shown on screen.
-- Files can be created, but not yet renamed or deleted.
+- Dried thoughts are kept beside the file in the browser store. A saved `.org`
+  download does not include them; `:archive` does.
 
 ## Sync with a JMAP Task server
 

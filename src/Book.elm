@@ -78,13 +78,13 @@ titleOf batch =
         |> Maybe.withDefault ""
 
 
-flowerItem : DriedBatch -> Html Msg
-flowerItem batch =
+flowerItem : String -> DriedBatch -> Html Msg
+flowerItem file batch =
     li []
         [ button
             [ Attr.class "book-flower"
             , Attr.type_ "button"
-            , Events.onClick (OpenBatch batch.driedAt)
+            , Events.onClick (OpenShelved file batch.driedAt)
             ]
             [ span [ Attr.class "flower flower-soft", Attr.attribute "aria-hidden" "true" ]
                 [ text (rootOf batch |> Maybe.map (\root -> Garden.flowerOf root.orgId) |> Maybe.withDefault "🌸") ]
@@ -103,8 +103,27 @@ flowerItem batch =
 
 listView : Model -> Html Msg
 listView model =
-    if List.isEmpty model.dried then
-        p [ Attr.class "empty" ] [ text "Nothing has been dried in this file yet. Dry a flower from the garden, and it waits here." ]
+    let
+        -- This page as it is now, and every other file as the store has it.
+        shelves =
+            { file = model.fileName, dried = model.dried }
+                :: List.filter (\shelf -> shelf.file /= model.fileName) (Maybe.withDefault [] model.shelf)
+
+        batchesAll =
+            List.concatMap .dried shelves
+
+        fileOf batch =
+            shelves
+                |> List.filter (\shelf -> List.any (\other -> other.driedAt == batch.driedAt) shelf.dried)
+                |> List.head
+                |> Maybe.map .file
+                |> Maybe.withDefault model.fileName
+    in
+    if List.isEmpty batchesAll && model.shelf == Nothing then
+        p [ Attr.class "empty" ] [ text "Opening the book\u{2026}" ]
+
+    else if List.isEmpty batchesAll then
+        p [ Attr.class "empty" ] [ text "Nothing has been dried yet. Dry a flower from the garden, and it waits here." ]
 
     else
         div []
@@ -113,10 +132,10 @@ listView model =
                     section [ Attr.class "book-month" ]
                         [ h3 [] [ text (monthLabel key) ]
                         , ul [ Attr.class "book-list", Attr.attribute "aria-label" (monthLabel key) ]
-                            (List.map flowerItem batches)
+                            (List.map (\batch -> flowerItem (fileOf batch) batch) batches)
                         ]
                 )
-                (months model.zone model.dried)
+                (months model.zone batchesAll)
             )
 
 
@@ -215,6 +234,6 @@ bookView model =
                 div []
                     [ listView model
                     , div [ Attr.class "rest-choices" ]
-                        [ Button.view Button.Ghost [ Events.onClick CloseBook ] [ text "Back to the page" ] ]
+                        [ Button.view Button.Ghost [ Events.onClick CloseBook ] [ text "Back" ] ]
                     ]
         ]

@@ -42,12 +42,13 @@ import Links
 import Garden
 import Book
 import Archive
+import Rooms
 import Dry
 import File
 import Json.Decode as Decode
 import Files
 import Load
-import Model exposing (DebugPanel(..), Filter(..), Mode(..), Model, Msg(..), Part(..), initialModel)
+import Model exposing (DebugPanel(..), Filter(..), Mode(..), Model, Msg(..), Part(..), Show(..), initialModel)
 import Org
 import Outline
 import Ports
@@ -74,11 +75,12 @@ main =
     Browser.document
         { init =
             \flags ->
-                ( { initialModel
-                    | gardenFlowers = flags.garden /= "list"
-                    , suggestOn = flags.suggest /= "off"
-                    , notNow = Set.fromList (List.filter (not << String.isEmpty) (String.split "," flags.notNow))
-                  }
+                ( Rooms.arrive
+                    { initialModel
+                        | gardenFlowers = flags.garden /= "list"
+                        , suggestOn = flags.suggest /= "off"
+                        , notNow = Set.fromList (List.filter (not << String.isEmpty) (String.split "," flags.notNow))
+                    }
                 , Cmd.batch [ Task.perform Tick Time.now, Task.perform GotZone Time.here ]
                 )
         , view = \model -> { title = "Mental log", body = [ View.view model ] }
@@ -96,6 +98,7 @@ subscriptions _ =
         , Ports.debugLoaded DebugLoaded
         , Ports.searchResults SearchResults
         , Ports.backlinksFound BacklinksFound
+        , Ports.bookLoaded BookLoaded
         , Ports.filesLoaded FilesLoaded
         , Time.every 200 Tick
         ]
@@ -680,8 +683,12 @@ update msg model =
             stamped =
                 { next | items = Outline.giveIds next.nowMillis next.items }
         in
-        ( keepAppend model stamped
-        , Cmd.batch [ cmd, fieldCursorFor msg model next ]
+        let
+            settledIn =
+                Rooms.keepCatching stamped
+        in
+        ( keepAppend model settledIn
+        , Cmd.batch [ cmd, fieldCursorFor msg model settledIn ]
         )
 
 
@@ -791,7 +798,7 @@ updateNow msg model =
                     tidied =
                         settleAll recorded
                 in
-                if model.mode == Insert && not (List.isEmpty tidied.items) then
+                if model.mode == Insert && not model.tending && not (List.isEmpty tidied.items) then
                     { tidied | resting = True, picking = False }
 
                 else
@@ -836,7 +843,25 @@ needsSave msg before after =
 -}
 leavesTyping : Msg -> Model -> Bool
 leavesTyping msg before =
+    let
+        typingNow =
+            case before.mode of
+                Insert ->
+                    True
+
+                Editing _ _ ->
+                    True
+
+                _ ->
+                    False
+    in
     case msg of
+        StopTyping ->
+            typingNow
+
+        ClickedDone ->
+            typingNow
+
         KeyPressed "Escape" ->
             case before.mode of
                 Insert ->
@@ -883,6 +908,12 @@ editsOutline msg =
         ClickedNew ->
             True
 
+        StopTyping ->
+            True
+
+        ClickedDone ->
+            True
+
         ChoosePick _ _ _ ->
             True
 
@@ -912,6 +943,12 @@ track msg before after =
         ClickedNew ->
             History.recordChange before after
 
+        StopTyping ->
+            History.recordChange before after
+
+        ClickedDone ->
+            History.recordChange before after
+
         SyncFetched _ ->
             History.clear after
 
@@ -938,7 +975,21 @@ step msg model =
                         ( loaded, cmd ) =
                             loadedSaved value model
                     in
-                    ( selectPending loaded, Cmd.batch [ cmd, Ports.loadDraft loaded.fileName ] )
+                    case model.pendingShow of
+                        Just show ->
+                            let
+                                shown =
+                                    Rooms.showLoaded show loaded
+                            in
+                            case shown.flower of
+                                Just id ->
+                                    openFlower id { shown | flower = Nothing }
+
+                                Nothing ->
+                                    ( shown, cmd )
+
+                        Nothing ->
+                            ( selectPending loaded, Cmd.batch [ cmd, Ports.loadDraft loaded.fileName ] )
 
         FoldClicked id ->
             ( case itemById id model of
@@ -984,10 +1035,10 @@ step msg model =
             ( History.recordChange model (Dry.branch id model), Cmd.none )
 
         EditFlower id ->
-            ( Editor.startEdit TitlePart (Selection.selectById id { model | flower = Nothing, flowerTrail = [], backlinks = [], resting = False, picking = False }), Cmd.none )
+            ( Editor.startEdit TitlePart (Selection.selectById id { model | tending = True, flower = Nothing, flowerTrail = [], backlinks = [], resting = False, picking = False }), Cmd.none )
 
         RefileFlower id ->
-            ( Selection.selectById id { model | flower = Nothing, flowerTrail = [], backlinks = [], resting = False, picking = False, mode = Command "refile ", status = "Refile to which file? Type its name, then Enter" }, Cmd.none )
+            ( Selection.selectById id { model | tending = True, flower = Nothing, flowerTrail = [], backlinks = [], resting = False, picking = False, mode = Command "refile ", status = "Refile to which file? Type its name, then Enter" }, Cmd.none )
 
         NotNowSuggestion key ->
             let
@@ -1005,7 +1056,58 @@ step msg model =
             ( { model | bookOpen = Nothing, forgetting = Nothing }, Cmd.none )
 
         CloseBook ->
-            ( { model | book = False, resting = False, bookOpen = Nothing, forgetting = Nothing }, Cmd.none )
+            leaveBook model
+
+        LeaveRoom ->
+            leaveRest model
+
+        LookBack ->
+            ( { model | resting = True, looking = True, mode = Normal, field = Buffer.empty, status = "" }, Cmd.none )
+
+        OpenPage name ->
+            if name == model.fileName then
+                ( { model | looking = False, resting = not (List.isEmpty model.items) }, Cmd.none )
+
+            else
+                ( { model | pendingShow = Just ShowGarden }, Ports.loadStored name )
+
+        OpenBook ->
+            openBook model
+
+        BookLoaded value ->
+            case Decode.decodeValue Store.shelfDecoder value of
+                Ok shelf ->
+                    ( { model | shelf = Just shelf }, Cmd.none )
+
+                Err _ ->
+                    ( { model | status = "Could not open the book" }, Cmd.none )
+
+        OpenShelved file stamp ->
+            if file == model.fileName then
+                ( { model | bookOpen = Just stamp, forgetting = Nothing }, Cmd.none )
+
+            else
+                ( { model | pendingShow = Just (ShowBatch stamp) }, Ports.loadStored file )
+
+        GoToFiles ->
+            ( { model | tending = True, resting = False, looking = False, book = False, flower = Nothing, flowerTrail = [], mode = Normal, field = Buffer.empty }, Cmd.none )
+
+        NewPage ->
+            ( Rooms.newPage model, Ports.loadDraft "" )
+
+        StopTyping ->
+            case model.mode of
+                Command _ ->
+                    ( { model | mode = Normal }, Cmd.none )
+
+                Normal ->
+                    ( model, Cmd.none )
+
+                _ ->
+                    ( Editor.submitField model, Cmd.none )
+
+        UndoDry ->
+            ( History.undo model, Cmd.none )
 
         PlantBatch stamp ->
             ( History.recordChange model (plant stamp model), Cmd.none )
@@ -1057,7 +1159,14 @@ step msg model =
                     ( { model | status = "Could not search the files" }, Cmd.none )
 
         OpenHit file id ->
-            if file == model.fileName then
+            if model.resting then
+                if file == model.fileName then
+                    openFlower id model
+
+                else
+                    ( { model | pendingShow = Just (ShowFlower id) }, Ports.loadStored file )
+
+            else if file == model.fileName then
                 ( Selection.selectById id { model | results = Nothing }, Cmd.none )
 
             else
@@ -1069,13 +1178,22 @@ step msg model =
             ( { model | results = Nothing }, Cmd.none )
 
         ClickedDone ->
-            ( restPage model, Cmd.none )
+            case model.mode of
+                Insert ->
+                    ( restPage (Editor.submitField model), Cmd.none )
+
+                _ ->
+                    ( restPage model, Cmd.none )
 
         KeepWriting ->
-            ( Editor.addBelow { model | resting = False }, Cmd.none )
+            if model.tending then
+                ( Editor.addBelow { model | resting = False }, Cmd.none )
+
+            else
+                ( { model | resting = False, looking = False }, Ports.loadDraft model.fileName )
 
         MakeNewFile ->
-            ( { model | resting = False, mode = Command "keep ", status = "Name the file to keep this page as, then press Enter" }
+            ( { model | tending = True, resting = False, mode = Command "keep ", status = "Name the file to keep this page as, then press Enter" }
             , Cmd.none
             )
 
@@ -1201,7 +1319,11 @@ step msg model =
         DraftLoaded value ->
             case Decode.decodeValue draftDecoder value of
                 Ok draft ->
-                    if draft.file == model.fileName && not (String.isEmpty draft.text) && model.mode == Normal then
+                    let
+                        free =
+                            model.mode == Normal || (model.mode == Insert && Buffer.toString model.field == "")
+                    in
+                    if draft.file == model.fileName && not (String.isEmpty draft.text) && free && not model.resting then
                         let
                             typing =
                                 Editor.addBelow model
@@ -1264,18 +1386,48 @@ then an open flower, and then the rest screen itself.
 -}
 leaveRest : Model -> ( Model, Cmd Msg )
 leaveRest model =
-    case ( model.bookOpen, model.book, model.flower ) of
-        ( Just _, _, _ ) ->
-            ( { model | bookOpen = Nothing, forgetting = Nothing }, Cmd.none )
+    if model.looking then
+        ( { model | looking = False, resting = not (List.isEmpty model.items) }, Cmd.none )
 
-        ( Nothing, True, _ ) ->
-            ( { model | book = False, resting = False }, Cmd.none )
+    else
+        case ( model.bookOpen, model.book, model.flower ) of
+            ( Just _, True, _ ) ->
+                ( { model | bookOpen = Nothing, forgetting = Nothing }, Cmd.none )
 
-        ( Nothing, False, Just _ ) ->
-            backFlower model
+            ( _, True, _ ) ->
+                leaveBook model
 
-        ( Nothing, False, Nothing ) ->
-            ( { model | resting = False, picking = False }, Cmd.none )
+            ( _, False, Just _ ) ->
+                backFlower model
+
+            ( _, False, Nothing ) ->
+                ( { model | resting = False, picking = False }, Cmd.none )
+
+
+openBook : Model -> ( Model, Cmd Msg )
+openBook model =
+    ( { model | resting = True, book = True, bookOpen = Nothing, picking = False, looking = False, flower = Nothing, flowerTrail = [], bookHome = model.fileName, status = "" }
+    , Ports.requestBook ()
+    )
+
+
+{-| Close the book and go back to the page it was opened from, which may not be the
+one a dried thought was read from.
+-}
+leaveBook : Model -> ( Model, Cmd Msg )
+leaveBook model =
+    let
+        closed =
+            { model | book = False, bookOpen = Nothing, forgetting = Nothing }
+    in
+    if model.fileName == model.bookHome then
+        ( { closed | resting = not (List.isEmpty model.items) }, Cmd.none )
+
+    else if model.bookHome == "" then
+        ( Rooms.newPage closed, Ports.loadDraft "" )
+
+    else
+        ( { closed | pendingShow = Just ShowGarden }, Ports.loadStored model.bookHome )
 
 
 {-| On the rest screen only Esc does anything: it goes back to the page. Otherwise keys go by mode.
@@ -1285,6 +1437,9 @@ handleKey key model =
     if model.resting then
         if key == "Escape" then
             leaveRest model
+
+        else if key == "u" && Rooms.canUndoDry model && not model.book then
+            ( History.undo model, Cmd.none )
 
         else
             ( model, Cmd.none )
@@ -1513,7 +1668,7 @@ commandKey key line model =
                     )
 
                 Commands.Book ->
-                    ( { left | resting = True, book = True, bookOpen = Nothing, picking = False, status = "The pressed-flower book. Esc goes back" }, Cmd.none )
+                    openBook left
 
                 Commands.Garden setting ->
                     if setting == "list" || setting == "flowers" then

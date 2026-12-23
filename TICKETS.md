@@ -23,6 +23,33 @@ Every ticket keeps these:
 - **Yours:** plain `.org` files that Emacs can read. Sync is optional.
 - **For everyone:** works by keyboard, touch and screen reader, at phone width, and with reduced motion.
 
+## The journey 🌷
+
+Decided 2026-12-23: **the quiet garden is the front door.** The outliner is a room of its
+own, entered when you want to tend. Every door is a button; keys are shortcuts.
+
+```text
+ Catch  --Done for now-->  Rest (garden)  --a flower-->  One thought
+   ^                        |   |   |                        |
+   +------Keep writing------+   |   +--> Book <-----Dry------+
+                                |   +--> Earlier pages
+                                +------> Files (outline, TODO, vim, sync)
+```
+
+| Room | One job | Shows | Doors |
+| --- | --- | --- | --- |
+| Catch | Let it out | Your words and a field | Done for now; Look back (empty page) |
+| Rest | See it land | The page's flowers | Keep writing, add or keep, Earlier pages, Book, Files |
+| Thought | Wander | One thought and its links | Back, Edit, Refile, Dry |
+| Earlier pages | Come back | Pages by day, then your files | Back |
+| Book | Remember | Dried flowers by month, from every file | Back, Plant again |
+| Files | Tend | The outliner | New page |
+
+The quiet rooms show no mode, file commands or TODO words.
+
+Garden tickets OML0038 to OML0049 were built in commit `a9932fd`. Not all of them have
+been checked in the browser, and their entries below still say Open.
+
 ## Roadmap 🗺️
 
 Phases and tickets are in building order. IDs are never reused.
@@ -99,6 +126,17 @@ Thoughts grow connections, as in org-roam.
 | OML0049 | Feature | Fold a dried thought shut | OML0048 |
 | OML0043 | Feature | Suggest one connection, gently | OML0041 |
 | OML0044 | Feature | Tags | OML0032 |
+
+### 5b. Garden first 🚪
+
+| ID | Type | Title | Depends on |
+| --- | --- | --- | --- |
+| OML0050 | Bug | A phone can stop typing, and a dry can be undone where it happens | |
+| OML0051 | Feature | Catch: open ready to type | OML0050 |
+| OML0052 | Feature | Doors: earlier pages, one book, files | OML0051 |
+| OML0053 | Feature | One "Put it somewhere" action | OML0052 |
+| OML0054 | Feature | Drawn flowers and the two-page book | OML0052 |
+| OML0055 | Feature | A suggestion can connect the two thoughts | OML0041 |
 
 ### 6. Later 🌙
 
@@ -689,6 +727,64 @@ Mockup: screen 5, "This sounds like...".
 - Choosing a tag gathers its thoughts across files.
 
 **Files:** `src/Outline.elm`, `src/Org.elm`, `src/Store.elm`, `glue/src/store.ts`, `src/View.elm`, `tests/OrgTest.elm`
+
+## OML0050: A phone can stop typing, and a dry can be undone where it happens
+
+**Type:** Bug · **Phase:** 5b · **Status:** Done
+
+**Acceptance**
+- Every typing screen has a button that stops typing; no Esc key is needed.
+- After drying from the garden, `u` and a button both bring the thought back.
+
+**Done:** Catch has a "Done for now" button and the outliner a "Stop typing" button. After a dry, `u` or "Bring it back" works in the garden. Tests in `tests/RoomsTest.elm`; checked in the browser at phone width.
+
+## OML0051: Catch: open ready to type
+
+**Type:** Feature · **Phase:** 5b · **Status:** Done · **Depends on:** OML0050
+
+**Acceptance**
+- The app opens on an empty page with a focused field, "What is on your mind?".
+- No toolbar, mode, key hints or TODO words.
+- "Done for now" keeps what is typed and shows the garden.
+
+**Done:** The app opens on a focused field (`Rooms.arrive`). Checked in the browser at phone width, not on a real phone, where the keyboard may wait for a tap.
+
+## OML0052: Doors: earlier pages, one book, files
+
+**Type:** Feature · **Phase:** 5b · **Status:** Done · **Depends on:** OML0051
+
+**Acceptance**
+- The rest screen has buttons for earlier pages, the book and files.
+- Earlier pages are listed by day; opening one shows its garden, and you can keep writing on it.
+- The book holds the dried thoughts of every file.
+- Files is the outliner, with a button back to a new page.
+
+**Done:** Earlier pages (`Quiet.earlierView`), one book over every file, and Files with "Back to writing". Fixed on the way: reopening a file dropped its dried thoughts, and a later save would have erased them (`Store.storedDecoder`; test in `tests/DriedStoreTest.elm`).
+
+## OML0053: One "Put it somewhere" action
+
+**Type:** Feature · **Phase:** 5b · **Status:** Open · **Depends on:** OML0052
+
+**Acceptance**
+- One button moves a page or a thought to a file, existing or new.
+- The `:keep`, `:append` and `:refile` commands stay in Files.
+
+## OML0054: Drawn flowers and the two-page book
+
+**Type:** Feature · **Phase:** 5b · **Status:** Open · **Depends on:** OML0052
+
+Mockups: screens 4, 5 and 7.
+
+**Acceptance**
+- The flowers are the drawn ones from the mockups, not emoji.
+- The book is two paper pages, one month at a time.
+
+## OML0055: A suggestion can connect the two thoughts
+
+**Type:** Feature · **Phase:** 5b · **Status:** Open · **Depends on:** OML0041
+
+**Acceptance**
+- The suggestion offers "Connect", which links the two, and "Not now".
 
 ## OML0011: Due dates, stored as org `DEADLINE`
 
