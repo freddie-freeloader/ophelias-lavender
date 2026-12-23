@@ -38,7 +38,7 @@ These are the keys of the Files room, in normal mode:
 | `o` / `O` | new task below / above, at the same level |
 | `s` | new subtask under the selected task |
 | `>` / `<` | indent / outdent the task and its subtree |
-| `Tab` | cycles indent levels (1 to 5, then back) while the outline has focus (or nothing does). Elsewhere, and for Shift-Tab, it moves keyboard focus: toolbar, then the outline. |
+| `Tab` | cycles indent levels (1 to 5, then back) while the outline has focus (or nothing does). Elsewhere, and for Shift-Tab, it moves keyboard focus: the side list and filters, then the outline. |
 | `e` / `E` | edit the title / the description |
 | `Enter` | cycle the state: TODO → DOING → DONE → TODO. A parent sets its whole subtree (notes under it keep theirs). |
 | `n` | turn a task into a note, or a note into a TODO. Only that item changes. |
@@ -104,23 +104,29 @@ Both settle when you stop typing.
 
 ### Earlier pages
 
-Pages by day, newest first, then your named files. Opening one shows its garden,
+Pages by day, newest first, each a small garden bed with its flowers and first
+thought, then your named files. Opening one shows its garden,
 and **Keep writing** carries on with a dated page.
 
 ### The pressed-flower book
 
-The dried thoughts of every file, by month. Plant one again (in the file it came
-from), fold it shut, or delete it for good, which asks first. A folded thought's
+The dried thoughts of every file, a month to a pair of paper pages; the buttons
+below turn to the months before and after. Open one to plant it again (in the
+file it came from), fold it shut, or delete it for good, which asks first. A folded thought's
 words are hidden, not encrypted: they are still in the file's archive.
 
 ### Files
 
-The vim-key outliner described under Keys and Commands. **Back to writing** starts
+The vim-key outliner described under Keys and Commands. Beside it are your files
+and your pages (a menu on a narrow screen), with **New file**, **Open .org** and
+**Done for now** at the foot. A thought's state is a drawn ring: open (to do),
+half full (doing), ticked (done), or a dot (note). **+ Add a thought** adds one,
+and `?` lists the keys. **Back to writing** starts
 a new page. **Stop typing** saves the field where there is no `Esc` key.
 
 A **note** is a thought, not a task: it has no TODO state. Thoughts typed on the
 capture page start as notes. Notes show under All only, do not count in
-`[done/total]`, are never synced to the JMAP server, and are written to the
+"done of total", are never synced to the JMAP server, and are written to the
 `.org` file without a keyword (and read back as notes). A task turned into a
 note stays on the server as it was, and comes back to sync if it becomes a TODO
 again. `:clear` keeps notes.
@@ -147,13 +153,12 @@ Type `:` then one of:
 | `:garden flowers` / `:garden list` | show the garden as flowers or as a plain list |
 | `:suggest on` / `:suggest off` | turn the "This sounds like" suggestion on or off |
 | `:debug` | show the state of the DuckDB store |
-| `:help` | show the key summary in the status line |
+| `:help` | show the key list under the outline |
 | `:q` | does nothing here; close the tab |
 
-The toolbar has **New item** (adds a task at the end), **New file** (opens
-the command line with `:new ` ready for a name), **Open .org** (opens an
-`.org` file from disk), and a **file dropdown** that switches between the
-saved files.
+**+ Add a thought** adds a task at the end. **New file** opens the command line
+with `:new ` ready for a name, and **Open .org** opens an `.org` file from disk.
+The side list, or the menu on a narrow screen, switches between the saved files.
 
 ## Files and saving
 

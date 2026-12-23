@@ -1,11 +1,11 @@
-module Store exposing (Shelf, shelfDecoder, DebugInfo, DriedBatch, Hit, Results, Stored, StoredFile, TableRow, debugDecoder, driedItems, encodeItems, encodeSave, filesDecoder, hitsDecoder, itemsDecoder, linksDecoder, nextIdAfter, storedDecoder)
+module Store exposing (PagePreview, Preview, previewsDecoder, Shelf, shelfDecoder, DebugInfo, DriedBatch, Hit, Results, Stored, StoredFile, TableRow, debugDecoder, driedItems, encodeItems, encodeSave, filesDecoder, hitsDecoder, itemsDecoder, linksDecoder, nextIdAfter, storedDecoder)
 
 {-| Turning the outline into JSON for the DuckDB store, and back.
 
 The browser side (glue/src/store.ts) keeps the rows in DuckDB-WASM, which is
 persisted in OPFS. Elm only needs the JSON shape.
 
-@docs Shelf, shelfDecoder, encodeItems, encodeSave, itemsDecoder, storedDecoder, filesDecoder, nextIdAfter, debugDecoder
+@docs PagePreview, Preview, previewsDecoder, Shelf, shelfDecoder, encodeItems, encodeSave, itemsDecoder, storedDecoder, filesDecoder, nextIdAfter, debugDecoder
 @docs DebugInfo, Stored, TableRow, StoredFile
 
 -}
@@ -330,3 +330,33 @@ type alias Shelf =
 shelfDecoder : Decode.Decoder (List Shelf)
 shelfDecoder =
     Decode.list (Decode.map2 Shelf (Decode.field "file" Decode.string) (Decode.field "dried" driedDecoder))
+
+
+{-| As much of a thought as a garden bed needs.
+-}
+type alias Preview =
+    { title : String, orgId : String }
+
+
+{-| A saved file's thoughts, in order.
+-}
+type alias PagePreview =
+    { file : String, thoughts : List Preview }
+
+
+{-| What `pagesLoaded` sends: every file that has thoughts.
+-}
+previewsDecoder : Decode.Decoder (List PagePreview)
+previewsDecoder =
+    Decode.list
+        (Decode.map2 PagePreview
+            (Decode.field "file" Decode.string)
+            (Decode.field "thoughts"
+                (Decode.list
+                    (Decode.map2 Preview
+                        (Decode.field "title" Decode.string)
+                        (Decode.field "orgId" Decode.string)
+                    )
+                )
+            )
+        )

@@ -1,9 +1,9 @@
-module Book exposing (bookView, months)
+module Book exposing (bookView, months, turnTo)
 
-{-| The pressed-flower book: the thoughts dried in this file, kept by the month they
-were dried. It opens only when asked, and shows no counts or reminders.
+{-| The pressed-flower book: the thoughts dried in every file, a month to a pair of
+paper pages, after mockup 11. It opens only when asked, and shows no counts or reminders.
 
-@docs bookView, months
+@docs bookView, months, turnTo
 
 -}
 
@@ -16,6 +16,7 @@ import Html.Events as Events
 import Links
 import Model exposing (Model, Msg(..))
 import Outline exposing (Item)
+import Quiet
 import Store exposing (DriedBatch)
 import Time
 import Timestamp
@@ -79,30 +80,111 @@ titleOf batch =
         |> Maybe.withDefault ""
 
 
-flowerItem : String -> DriedBatch -> Html Msg
-flowerItem file batch =
-    li []
-        [ button
-            [ Attr.class "book-flower"
-            , Attr.type_ "button"
-            , Events.onClick (OpenShelved file batch.driedAt)
-            ]
-            [ Flora.flower True (rootOf batch |> Maybe.map (\root -> Garden.flowerOf root.orgId) |> Maybe.withDefault Flora.Daisy)
-            , span [ Attr.class "flower-title" ]
-                [ text
-                    (if batch.folded then
-                        "A folded thought"
+kindOf : DriedBatch -> Flora.Kind
+kindOf batch =
+    rootOf batch |> Maybe.map (\root -> Garden.flowerOf root.orgId) |> Maybe.withDefault Flora.Daisy
 
-                     else
-                        titleOf batch
-                    )
+
+{-| One pressed flower on its page. A folded one lies beside a shut note, and can be
+unfolded here when it belongs to the open file.
+-}
+pressed : Model -> String -> DriedBatch -> Html Msg
+pressed model file batch =
+    let
+        open =
+            Events.onClick (OpenShelved file batch.driedAt)
+
+        date =
+            "Dried " ++ Quiet.shortDay (Timestamp.localDate model.zone (Time.millisToPosix batch.driedAt))
+
+        taped =
+            span [ Attr.class "pressed-flower" ]
+                [ Flora.flower True (kindOf batch)
+                , span [ Attr.class "tape", Attr.attribute "aria-hidden" "true" ] []
                 ]
-            ]
+    in
+    li []
+        [ if batch.folded then
+            div [ Attr.class "pressed" ]
+                [ button [ Attr.class "pressed-open", Attr.type_ "button", Attr.attribute "aria-label" "Open this folded thought", open ] [ taped ]
+                , div [ Attr.class "folded-note" ]
+                    [ Flora.envelope
+                    , if file == model.fileName then
+                        button [ Attr.class "unfold", Attr.type_ "button", Events.onClick (FoldBatch batch.driedAt) ] [ text "Unfold" ]
+
+                      else
+                        -- Another file's note has to be opened before it can be unfolded.
+                        button [ Attr.class "unfold", Attr.type_ "button", open ] [ text "Open" ]
+                    ]
+                ]
+
+          else
+            button [ Attr.class "pressed pressed-open", Attr.type_ "button", open ]
+                [ taped
+                , span [ Attr.class "pressed-text" ]
+                    [ span [ Attr.class "pressed-words" ] [ text (titleOf batch) ]
+                    , span [ Attr.class "pressed-date" ] [ text date ]
+                    ]
+                ]
         ]
 
 
-listView : Model -> Html Msg
-listView model =
+{-| The month on screen, with the months on either side. `keys` are newest first, and
+the newest is shown when nothing was chosen or the chosen month is now empty.
+-}
+turnTo : Maybe String -> List String -> { shown : Maybe String, older : Maybe String, newer : Maybe String }
+turnTo chosen keys =
+    let
+        shown =
+            case chosen of
+                Just key ->
+                    if List.member key keys then
+                        Just key
+
+                    else
+                        List.head keys
+
+                Nothing ->
+                    List.head keys
+
+        beside pick =
+            shown |> Maybe.andThen (\key -> pick (List.filter (\other -> other /= key) keys) key)
+    in
+    { shown = shown
+    , older = beside (\others key -> List.head (List.filter (\other -> other < key) others))
+    , newer = beside (\others key -> List.head (List.reverse (List.filter (\other -> other > key) others)))
+    }
+
+
+{-| "December", or "December 2025" for a month of another year.
+-}
+pageTitle : Model -> String -> String
+pageTitle model key =
+    let
+        year =
+            String.left 4 (Timestamp.localDate model.zone (Time.millisToPosix model.nowMillis))
+    in
+    if String.startsWith year key then
+        String.replace (" " ++ year) "" (monthLabel key)
+
+    else
+        monthLabel key
+
+
+turnButton : Model -> Bool -> String -> Html Msg
+turnButton model back key =
+    Button.view Button.Ghost
+        [ Events.onClick (TurnTo key) ]
+        (if back then
+            [ Flora.icon "M14 6l-6 6 6 6", text (pageTitle model key) ]
+
+         else
+            [ text (pageTitle model key), Flora.icon "M10 6l6 6-6 6" ]
+        )
+
+
+spreadView : Model -> Html Msg
+spreadView model =
     let
         -- This page as it is now, and every other file as the store has it.
         shelves =
@@ -118,25 +200,53 @@ listView model =
                 |> List.head
                 |> Maybe.map .file
                 |> Maybe.withDefault model.fileName
+
+        byMonth =
+            months model.zone batchesAll
+
+        turn =
+            turnTo model.bookMonth (List.map Tuple.first byMonth)
     in
-    if List.isEmpty batchesAll && model.shelf == Nothing then
-        p [ Attr.class "empty" ] [ text "Opening the book\u{2026}" ]
+    case turn.shown of
+        Nothing ->
+            p [ Attr.class "empty" ]
+                [ text
+                    (if model.shelf == Nothing then
+                        "Opening the book\u{2026}"
 
-    else if List.isEmpty batchesAll then
-        p [ Attr.class "empty" ] [ text "Nothing has been dried yet. Dry a flower from the garden, and it waits here." ]
+                     else
+                        "Nothing has been dried yet. Dry a flower from the garden, and it waits here."
+                    )
+                ]
 
-    else
-        div []
-            (List.map
-                (\( key, batches ) ->
-                    section [ Attr.class "book-month" ]
-                        [ h3 [] [ text (monthLabel key) ]
-                        , ul [ Attr.class "book-list", Attr.attribute "aria-label" (monthLabel key) ]
-                            (List.map (\batch -> flowerItem (fileOf batch) batch) batches)
+        Just key ->
+            let
+                -- Read like a diary: the first dried is at the top of the left page.
+                batches =
+                    byMonth
+                        |> List.filter (\( other, _ ) -> other == key)
+                        |> List.concatMap Tuple.second
+                        |> List.sortBy .driedAt
+
+                ( left, right ) =
+                    ( List.take ((List.length batches + 1) // 2) batches, List.drop ((List.length batches + 1) // 2) batches )
+
+                leaf side heading entries =
+                    section [ Attr.class ("leaf leaf-" ++ side) ]
+                        [ heading
+                        , ul [ Attr.class "leaf-list" ] (List.map (\batch -> pressed model (fileOf batch) batch) entries)
                         ]
-                )
-                (months model.zone batchesAll)
-            )
+            in
+            div []
+                [ div [ Attr.class "spread", Attr.attribute "aria-label" (monthLabel key) ]
+                    [ leaf "left" (h3 [] [ text (pageTitle model key) ]) left
+                    , leaf "right" (text "") right
+                    ]
+                , div [ Attr.class "turns" ]
+                    [ Maybe.withDefault (span [] []) (Maybe.map (turnButton model True) turn.older)
+                    , Maybe.withDefault (span [] []) (Maybe.map (turnButton model False) turn.newer)
+                    ]
+                ]
 
 
 batchView : Model -> DriedBatch -> Html Msg
@@ -214,7 +324,7 @@ actions batch =
         ]
 
 
-{-| The book: the list of months, or one dried thought open.
+{-| The book: a month's two pages, or one dried thought open.
 -}
 bookView : Model -> Html Msg
 bookView model =
@@ -224,15 +334,14 @@ bookView model =
                 |> Maybe.andThen (\stamp -> List.filter (\batch -> batch.driedAt == stamp) model.dried |> List.head)
     in
     div [ Attr.class "book" ]
-        [ h2 [ Attr.class "rest-title" ] [ text "The pressed-flower book" ]
-        , case opened of
+        (case opened of
             Just batch ->
-                batchView model batch
+                [ batchView model batch ]
 
             Nothing ->
-                div []
-                    [ listView model
-                    , div [ Attr.class "rest-choices" ]
-                        [ Button.view Button.Ghost [ Events.onClick CloseBook ] [ text "Back" ] ]
-                    ]
-        ]
+                [ div [ Attr.class "flower-nav" ]
+                    [ Button.view Button.Plain [ Events.onClick CloseBook ] [ Flora.icon "M14 6l-6 6 6 6", text "Back" ] ]
+                , h2 [ Attr.class "sr-only" ] [ text "The pressed-flower book" ]
+                , spreadView model
+                ]
+        )

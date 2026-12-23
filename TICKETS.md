@@ -773,7 +773,7 @@ Mockup: screen 5, "This sounds like...".
 
 ## OML0054: Drawn flowers and the two-page book
 
-**Type:** Feature · **Phase:** 5b · **Status:** Open · **Depends on:** OML0052
+**Type:** Feature · **Phase:** 5b · **Status:** Done · **Depends on:** OML0052
 
 Mockups: screens 4, 5 and 7.
 
@@ -781,7 +781,7 @@ Mockups: screens 4, 5 and 7.
 - The flowers are the drawn ones from the mockups, not emoji.
 - The book is two paper pages, one month at a time.
 
-**Part done:** Drawn flowers, and the garden and single thought follow mockups 8 and 9. The two-page book is still to do.
+**Done:** Drawn flowers, the garden and single thought (mockups 8 and 9), and the two-page book (mockup 11). Checked in the browser.
 
 ## OML0055: A suggestion can connect the two thoughts
 

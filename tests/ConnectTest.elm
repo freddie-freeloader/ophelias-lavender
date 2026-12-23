@@ -1,5 +1,6 @@
-module ConnectTest exposing (suite)
+module ConnectTest exposing (pages, suite)
 
+import Book
 import Expect
 import Fixtures exposing (item)
 import Links
@@ -36,4 +37,22 @@ suite =
             \_ ->
                 Quiet.dayLine "picnic.org"
                     |> Expect.equal ""
+        ]
+
+
+pages : Test
+pages =
+    describe "Turning the book's pages"
+        [ test "the newest month is shown first, with the older one beside it" <|
+            \_ ->
+                Book.turnTo Nothing [ "2026-12", "2026-11", "2026-09" ]
+                    |> Expect.equal { shown = Just "2026-12", older = Just "2026-11", newer = Nothing }
+        , test "a middle month has a neighbour on each side" <|
+            \_ ->
+                Book.turnTo (Just "2026-11") [ "2026-12", "2026-11", "2026-09" ]
+                    |> Expect.equal { shown = Just "2026-11", older = Just "2026-09", newer = Just "2026-12" }
+        , test "a month that has emptied gives way to the newest" <|
+            \_ ->
+                (Book.turnTo (Just "2026-10") [ "2026-12" ]).shown
+                    |> Expect.equal (Just "2026-12")
         ]

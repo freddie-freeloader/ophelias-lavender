@@ -99,6 +99,7 @@ subscriptions _ =
         , Ports.searchResults SearchResults
         , Ports.backlinksFound BacklinksFound
         , Ports.bookLoaded BookLoaded
+        , Ports.pagesLoaded PagesLoaded
         , Ports.filesLoaded FilesLoaded
         , Time.every 200 Tick
         ]
@@ -1085,11 +1086,14 @@ step msg model =
         CloseBook ->
             leaveBook model
 
+        TurnTo month ->
+            ( { model | bookMonth = Just month }, Cmd.none )
+
         LeaveRoom ->
             leaveRest model
 
         LookBack ->
-            ( { model | resting = True, looking = True, mode = Normal, field = Buffer.empty, status = "" }, Cmd.none )
+            ( { model | resting = True, looking = True, mode = Normal, field = Buffer.empty, status = "" }, Ports.requestPages () )
 
         OpenPage name ->
             if name == model.fileName then
@@ -1100,6 +1104,14 @@ step msg model =
 
         OpenBook ->
             openBook model
+
+        PagesLoaded value ->
+            case Decode.decodeValue Store.previewsDecoder value of
+                Ok previews ->
+                    ( { model | previews = Just previews }, Cmd.none )
+
+                Err _ ->
+                    ( { model | status = "Could not look at the pages" }, Cmd.none )
 
         BookLoaded value ->
             case Decode.decodeValue Store.shelfDecoder value of
@@ -1436,7 +1448,7 @@ leaveRest model =
 
 openBook : Model -> ( Model, Cmd Msg )
 openBook model =
-    ( { model | resting = True, book = True, bookOpen = Nothing, picking = False, looking = False, flower = Nothing, flowerTrail = [], bookHome = model.fileName, status = "" }
+    ( { model | resting = True, book = True, bookOpen = Nothing, bookMonth = Nothing, picking = False, looking = False, flower = Nothing, flowerTrail = [], bookHome = model.fileName, status = "" }
     , Ports.requestBook ()
     )
 

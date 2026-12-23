@@ -8,7 +8,6 @@ module View exposing (typing, view)
 
 import DebugView
 import Editor
-import File
 import Flowers.Button as Button
 import Flowers.Choice as Choice
 import Flowers.TopBar as TopBar
@@ -19,11 +18,14 @@ import Html.Keyed as Keyed
 import Html.Events as Events
 import Json.Decode as Decode
 import Model exposing (Filter(..), Mode(..), Model, Msg(..), Part(..))
-import Outline exposing (Item, isDone, keywordName)
+import Outline exposing (Item, isDone)
 import Selection exposing (fullIndexOf, visible)
 import Set
 import Book
+import Earlier
 import Flora
+import FilesRoom
+import Commands
 import Quiet
 import Rooms
 import Garden
@@ -33,7 +35,7 @@ import Store
 
 view : Model -> Html Msg
 view model =
-    div [ Attr.class "app" ]
+    div [ Attr.classList [ ( "app", True ), ( "app-files", model.tending && not model.resting ), ( "app-book", model.resting && model.book ) ] ]
         [ TopBar.view []
             [ div [ Attr.class "brand" ]
                 [ div [ Attr.class "brand-copy" ]
@@ -48,23 +50,58 @@ view model =
           else if not model.tending then
             Html.main_ [ Attr.class "todo-panel" ] [ catchView model ]
 
-          else if typing model then
-            Html.main_ [ Attr.class "todo-panel" ]
-                [ listOrResults model
-                , DebugView.view model
-                , statusBar model
-                , Button.view Button.Ghost [ Events.onClick StopTyping ] [ text "Stop typing" ]
-                ]
-
           else
-            Html.main_ [ Attr.class "todo-panel" ]
-                [ toolbar model
-                , listOrResults model
-                , DebugView.view model
-                , statusBar model
-                , hints
+            Html.main_ [ Attr.classList [ ( "todo-panel", True ), ( "files", True ), ( "is-typing", typing model ) ] ]
+                [ FilesRoom.side model
+                , div [ Attr.class "files-main" ]
+                    [ filesHead model
+                    , listOrResults model
+                    , addThought model
+                    , DebugView.view model
+                    , statusBar model
+                    , if typing model then
+                        Button.view Button.Ghost [ Events.onClick StopTyping ] [ text "Stop typing" ]
+
+                      else
+                        keyHelp model
+                    ]
                 ]
         ]
+
+
+{-| The file's name, and which thoughts to show.
+-}
+filesHead : Model -> Html Msg
+filesHead model =
+    Html.header [ Attr.class "files-head" ]
+        [ Html.h2 [ Attr.class "rest-title" ] [ text (FilesRoom.title model.fileName) ]
+        , filterChoices model
+        ]
+
+
+addThought : Model -> Html Msg
+addThought model =
+    if typing model || model.results /= Nothing then
+        text ""
+
+    else
+        div [ Attr.class "files-add" ]
+            [ Button.view Button.Ghost [ Events.onClick ClickedNew ] [ text "+ Add a thought" ] ]
+
+
+{-| One quiet line about the keys; `?` opens the whole list.
+-}
+keyHelp : Model -> Html Msg
+keyHelp model =
+    if model.status == Commands.helpText then
+        hints
+
+    else
+        p [ Attr.class "key-help" ]
+            [ text "The vim keys still work here. Press "
+            , button [ Attr.class "key-help-button", Attr.type_ "button", Events.onClick (KeyPressed "?") ] [ kbd [] [ text "?" ] ]
+            , text " to see them."
+            ]
 
 
 {-| The front door: the page's thoughts as they were written, and a field.
@@ -241,7 +278,7 @@ hitRow hit =
 restView : Model -> Html Msg
 restView model =
     if model.looking then
-        div [ Attr.class "rest" ] [ Quiet.earlierView model ]
+        div [ Attr.class "rest" ] [ Earlier.earlierView model ]
 
     else if model.book then
         div [ Attr.class "rest" ] [ Book.bookView model ]
@@ -350,39 +387,6 @@ pickView model =
         ]
 
 
-toolbar : Model -> Html Msg
-toolbar model =
-    div [ Attr.class "toolbar" ]
-        [ Button.view Button.Ghost [ Events.onClick NewPage ] [ text "Back to writing" ]
-        , Button.view Button.Primary [ Events.onClick ClickedNew ] [ text "New item" ]
-        , Button.view Button.Ghost [ Events.onClick ClickedNewFile ] [ text "New file" ]
-        , Button.view Button.Ghost [ Events.onClick ClickedDone ] [ text "Done for now" ]
-        , label [ Attr.class "btn btn-plain file-pick" ]
-            [ text "Open .org"
-            , input
-                [ Attr.type_ "file"
-                , Attr.accept ".org"
-                , Attr.class "file-input"
-                , Events.on "change" (Decode.map FileChosen (Decode.at [ "target", "files", "0" ] File.decoder))
-                ]
-                []
-            ]
-        , select
-            [ Attr.class "file-select"
-            , Attr.value model.fileName
-            , Events.onInput SelectFile
-            , Attr.attribute "aria-label" "Choose a file"
-            ]
-            (if model.fileName == "" then
-                option [ Attr.value "", Attr.selected True ] [ text "new page" ] :: List.map (fileOption model.fileName) model.files
-
-             else
-                List.map (fileOption model.fileName) model.files
-            )
-        , filterChoices model
-        ]
-
-
 filterChoices : Model -> Html Msg
 filterChoices model =
     div
@@ -411,7 +415,7 @@ viewList model =
                     rows
     in
     if List.isEmpty withInput then
-        p [ Attr.class "empty" ] [ text "Nothing here yet. Press o to add an item." ]
+        p [ Attr.class "empty" ] [ text "Nothing here yet." ]
 
     else
         -- Focusable, so Tab can reach the outline from the toolbar. Tab indents here.
@@ -452,13 +456,12 @@ todoRow model index item =
             ]
         , Attr.style "padding-left" (indent item.level)
         ]
-        [ span [ Attr.class "todo-stars" ] [ text (String.repeat item.level "*") ]
-        , span [ Attr.class "todo-mark" ] [ text (keywordName item.keyword) ]
-        , progressBadge model item
-        , branchButtons model item
-        , tagChips item
+        [ Flora.state item.keyword
         , div [ Attr.class "todo-body" ]
             (span [ Attr.class "todo-text" ] [ text (Links.display item.title) ] :: descriptionLines item)
+        , branchButtons model item
+        , tagChips item
+        , progressBadge model item
         ]
 
 
@@ -496,7 +499,7 @@ progressBadge model item =
 
         Just ( done, total ) ->
             span [ Attr.class "todo-progress" ]
-                [ text ("[" ++ String.fromInt done ++ "/" ++ String.fromInt total ++ "]") ]
+                [ text (String.fromInt done ++ " of " ++ String.fromInt total ++ " done") ]
 
 
 inputRow : Model -> Html Msg
@@ -624,7 +627,15 @@ statusBar model =
                     ( Editor.modeLabel model, model.status )
     in
     div [ Attr.class "statusbar" ]
-        [ span [ Attr.class "mode-pill" ] [ text label_ ]
+        [ case model.mode of
+            Normal ->
+                text ""
+
+            Command _ ->
+                text ""
+
+            _ ->
+                span [ Attr.class "mode-pill" ] [ text label_ ]
         , case model.mode of
             Command _ ->
                 -- A real field, so a phone keyboard can type the command.
@@ -649,7 +660,16 @@ statusBar model =
                     ]
 
             _ ->
-                span [ Attr.class "status-text", Attr.attribute "aria-live" "polite" ] [ text detail ]
+                span [ Attr.class "status-text", Attr.attribute "aria-live" "polite" ]
+                    [ text
+                        -- The key list has its own place, and "--" lines name a mode.
+                        (if detail == Commands.helpText || String.startsWith "--" detail then
+                            ""
+
+                         else
+                            detail
+                        )
+                    ]
         ]
 
 
@@ -675,9 +695,3 @@ hints =
 hint : String -> String -> Html msg
 hint key label_ =
     span [ Attr.class "hint" ] [ kbd [] [ text key ], text (" " ++ label_) ]
-
-
-
-fileOption : String -> String -> Html Msg
-fileOption current name =
-    option [ Attr.value name, Attr.selected (name == current) ] [ text name ]

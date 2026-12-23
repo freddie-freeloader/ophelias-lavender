@@ -653,6 +653,23 @@ export async function backlinksTo(orgId: string): Promise<BacklinkHit[]> {
 }
 
 /** The names of the files that have a saved outline, in name order. Call after `openStore`. */
+/** The thoughts of every file, only as much as the earlier pages draw. */
+export async function pagePreviews(): Promise<{ file: string; thoughts: { title: string; orgId: string }[] }[]> {
+  await writes;
+  const rows = (await requireConnection().query("SELECT file, title, org_id FROM outlines ORDER BY file, pos")).toArray();
+  const pages: { file: string; thoughts: { title: string; orgId: string }[] }[] = [];
+  for (const row of rows) {
+    const file = String(row.file);
+    let page = pages[pages.length - 1];
+    if (page?.file !== file) {
+      page = { file, thoughts: [] };
+      pages.push(page);
+    }
+    page.thoughts.push({ title: String(row.title ?? ""), orgId: String(row.org_id ?? "") });
+  }
+  return pages;
+}
+
 /** The dried thoughts of every file, for the book. */
 export async function driedShelves(): Promise<{ file: string; dried: StoredDried[] }[]> {
   await writes;

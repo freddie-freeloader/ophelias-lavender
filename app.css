@@ -830,3 +830,510 @@
     font-size: 0.9rem;
   }
 }
+
+/* The Files room, drawn after mockup 12: a side list, a calm outline, drawn states. */
+.app-files {
+  max-width: 68rem;
+}
+
+.files {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 2.5rem;
+  align-items: start;
+}
+
+/* While typing the side list steps aside, but keeps its place so nothing jumps. */
+.files.is-typing .files-side {
+  visibility: hidden;
+}
+
+.files-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.25rem 0.9rem;
+  border-radius: 24px;
+  background: var(--color-sheet);
+}
+
+.side-label {
+  margin: 0 0 4px 0.75rem;
+  color: var(--color-ink-soft);
+  font-size: 0.85rem;
+}
+
+.side-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.side-list li {
+  list-style: none;
+}
+
+.side-entry {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.side-entry[aria-current="true"] {
+  background: var(--color-info-bg);
+}
+
+.side-entry:focus-visible,
+.key-help-button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.side-menu {
+  display: none;
+}
+
+.side-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.side-foot .btn {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-ink-soft);
+  box-shadow: none;
+}
+
+.files-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.files .todo-list {
+  border: 0;
+}
+
+.files .todo-item {
+  align-items: center;
+  min-height: 48px;
+  border: 0;
+  border-radius: 16px;
+  box-sizing: border-box;
+}
+
+.files .todo-item.is-cursor,
+.files .todo-item.is-match {
+  box-shadow: none;
+  background: var(--color-sheet);
+}
+
+.files .todo-item.is-match {
+  outline: 1px solid var(--color-wait);
+}
+
+.files .todo-body {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.state-mark {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+.files .todo-progress {
+  margin-left: 0;
+  font-family: var(--font-sans);
+}
+
+.files-add {
+  margin-top: 1rem;
+}
+
+.files-add .btn {
+  min-height: 44px;
+}
+
+.files .mode-pill {
+  background: var(--color-info-bg);
+  color: var(--color-ink-soft);
+}
+
+.key-help {
+  margin-top: 2rem;
+  color: var(--color-ink-soft);
+  font-size: 0.9rem;
+}
+
+.key-help-button {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.key-help-button kbd {
+  padding: 0 0.45rem;
+  border: 1px solid var(--color-line);
+  border-radius: 5px;
+  font-family: inherit;
+}
+
+@media (max-width: 44rem) {
+  .files {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  /* One menu stands in for the two lists, and the foot goes below the outline. */
+  .files-side {
+    display: contents;
+  }
+
+  .side-foot {
+    order: 1;
+  }
+
+  .side-group,
+  .key-help {
+    display: none;
+  }
+
+  .side-menu {
+    display: block;
+    min-height: 44px;
+  }
+
+  .side-foot {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+
+  .side-foot .btn {
+    padding: 0 0.5rem;
+  }
+
+  .files.is-typing .files-side {
+    display: none;
+  }
+
+  .files-add .btn {
+    width: 100%;
+  }
+}
+
+.files {
+  font-family: var(--font-sans);
+}
+
+.files .statusbar {
+  font-family: var(--font-sans);
+  color: var(--color-ink-soft);
+}
+
+.files .statusbar .status-text {
+  color: inherit;
+}
+
+/* Earlier pages as garden beds, after mockup 10. */
+.earlier {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.earlier-days {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.earlier h3 {
+  margin: 0 0 0.6rem;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 1.15rem;
+}
+
+.earlier .earlier-list {
+  margin: 0;
+}
+
+.earlier-list li {
+  list-style: none;
+}
+
+.beds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.beds li {
+  display: flex;
+  list-style: none;
+}
+
+.bed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 9rem;
+  padding: 0.75rem 0.85rem 0.85rem;
+  border: 0;
+  border-radius: 24px;
+  background: var(--color-sheet);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.bed:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.bed-flowers {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.bed-flowers .flower {
+  height: 56px;
+}
+
+/* Two lines of the first thought, then an ellipsis. */
+.bed-words {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* The book: two paper pages, after mockup 11. Paper stays paper in either theme. */
+.app-book {
+  max-width: 62rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.spread {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.leaf {
+  min-height: 28rem;
+  padding: 2rem 1.75rem;
+  background: #f6f1e6;
+  color: #1c2820;
+}
+
+.leaf-left {
+  border-radius: 14px 4px 4px 14px;
+  border-right: 1px solid #cdbd99;
+  box-shadow: inset -22px 0 26px -22px rgba(90, 70, 30, 0.35);
+}
+
+.leaf-right {
+  border-radius: 4px 14px 14px 4px;
+  box-shadow: inset 22px 0 26px -22px rgba(90, 70, 30, 0.35);
+  padding-top: 5rem;
+}
+
+.leaf h3 {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 1.8rem;
+  color: inherit;
+}
+
+.leaf-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.leaf-list li {
+  list-style: none;
+}
+
+.pressed {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  width: 100%;
+  min-height: 10rem;
+}
+
+.pressed-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.folded-note .unfold {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid #7d5c34;
+  border-radius: 22px;
+  background: #fffaf4;
+  color: #2c261e;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pressed-open:focus-visible,
+.folded-note .unfold:focus-visible {
+  outline: 3px solid #1f4d38;
+  outline-offset: 2px;
+}
+
+div.pressed > .pressed-open {
+  width: auto;
+}
+
+.pressed-flower {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: 6rem;
+  flex: none;
+  transform: rotate(-6deg);
+}
+
+.leaf-list li:nth-child(even) .pressed-flower {
+  transform: rotate(5deg);
+}
+
+.pressed-flower .flower {
+  height: 8rem;
+}
+
+.leaf .flower-soft {
+  opacity: 0.85;
+}
+
+.tape {
+  position: absolute;
+  left: 30%;
+  bottom: 14px;
+  width: 40%;
+  height: 12px;
+  background: #d9c9a3;
+  transform: rotate(12deg);
+}
+
+.pressed-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pressed-words {
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+  line-height: 1.35;
+}
+
+.pressed-date {
+  font-size: 0.85rem;
+  color: #4d5c52;
+}
+
+.folded-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.envelope {
+  width: 100%;
+  max-width: 11rem;
+}
+
+.turns {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 1rem;
+}
+
+/* On a narrow screen the two pages stack, as one long leaf. */
+@media (max-width: 44rem) {
+  .spread {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .leaf {
+    min-height: 0;
+    padding: 1.25rem 1rem;
+  }
+
+  .leaf-left {
+    border-radius: 14px 14px 0 0;
+    border-right: 0;
+    box-shadow: none;
+  }
+
+  .leaf-right {
+    border-radius: 0 0 14px 14px;
+    box-shadow: none;
+    padding-top: 0;
+  }
+}
+
+.app-book .rest {
+  max-width: none;
+}
+
+/* A cream daisy would vanish on cream paper. */
+.leaf .flower ellipse[fill="#f6f1e6"] {
+  fill: #dcc9a0;
+}

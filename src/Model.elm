@@ -165,6 +165,7 @@ type alias Model =
     , notNow : Set String
     , book : Bool
     , bookOpen : Maybe Int
+    , bookMonth : Maybe String
     , forgetting : Maybe Int
     , pendingRefile : Maybe ( String, Int )
     , picks : List Links.Pick
@@ -178,6 +179,7 @@ type alias Model =
     , looking : Bool
     , pendingShow : Maybe Show
     , shelf : Maybe (List Store.Shelf)
+    , previews : Maybe (List Store.PagePreview)
     , bookHome : String
     }
 
@@ -221,6 +223,8 @@ type Msg
     | OpenPage String
     | OpenBook
     | BookLoaded Decode.Value
+    | PagesLoaded Decode.Value
+    | TurnTo String
     | OpenShelved String Int
     | GoToFiles
     | NewPage
@@ -290,6 +294,7 @@ initialModel =
     , notNow = Set.empty
     , book = False
     , bookOpen = Nothing
+    , bookMonth = Nothing
     , forgetting = Nothing
     , pendingRefile = Nothing
     , picks = []
@@ -303,5 +308,6 @@ initialModel =
     , looking = False
     , pendingShow = Nothing
     , shelf = Nothing
+    , previews = Nothing
     , bookHome = ""
     }

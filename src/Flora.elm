@@ -1,13 +1,14 @@
-module Flora exposing (Kind(..), flower, icon, kinds)
+module Flora exposing (Kind(..), envelope, flower, icon, kinds, state)
 
 {-| The drawn flowers and the small icons, as inline SVG, after mockups 8 and 9.
 
-@docs Kind, flower, icon, kinds
+@docs Kind, envelope, flower, icon, kinds, state
 
 -}
 
 import Html exposing (Attribute, Html)
 import Html.Attributes as Attr
+import Outline exposing (Keyword(..))
 import VirtualDom
 
 
@@ -188,3 +189,44 @@ icon d =
     svgNode "svg"
         [ at "viewBox" "0 0 24 24", at "aria-hidden" "true", at "class" "icon" ]
         [ line d "currentColor" "1.6" ]
+
+
+{-| A thought's state as a drawn mark: an open ring to do, half full while doing,
+ticked when done, and a small dot for a note.
+-}
+state : Keyword -> Html msg
+state keyword =
+    let
+        ring colour =
+            oval ( 12, 12 ) ( 8, 8 ) "none" [ at "stroke" colour, at "stroke-width" "2" ]
+
+        mark name shapes =
+            svgNode "svg"
+                [ at "viewBox" "0 0 24 24", at "class" "state-mark", at "role" "img", at "aria-label" name ]
+                shapes
+    in
+    case keyword of
+        Todo ->
+            mark "To do" [ ring "var(--color-wait)" ]
+
+        Doing ->
+            mark "Doing" [ ring "#5f9c7c", path "M12 6a6 6 0 0 1 0 12z" "#5f9c7c" ]
+
+        Done ->
+            mark "Done" [ ring "#5f9c7c", line "M8 12l3 3 5-6" "#5f9c7c" "2.4" ]
+
+        Note ->
+            mark "Note" [ oval ( 12, 12 ) ( 3.5, 3.5 ) "var(--color-line)" [] ]
+
+
+{-| A note folded shut.
+-}
+envelope : Html msg
+envelope =
+    let
+        fold d fill =
+            svgNode "path" [ at "d" d, at "fill" fill, at "stroke" "#b9a47c", at "stroke-width" "1.5", at "stroke-linejoin" "round" ] []
+    in
+    svgNode "svg"
+        [ at "viewBox" "0 0 200 92", at "class" "envelope", at "role" "img", at "aria-label" "A note, folded shut" ]
+        [ fold "M2 2h196v88H2z" "#e6d9bd", fold "M2 2l98 52 98-52" "#efe5ce" ]
