@@ -12,8 +12,10 @@ import File
 import Flowers.Button as Button
 import Flowers.Choice as Choice
 import Flowers.TopBar as TopBar
+import Buffer
 import Html exposing (Html, div, input, kbd, label, li, option, p, select, span, text, ul)
 import Html.Attributes as Attr
+import Html.Keyed as Keyed
 import Html.Events as Events
 import Json.Decode as Decode
 import Model exposing (Filter(..), Mode(..), Model, Msg(..), Part(..))
@@ -32,12 +34,61 @@ view model =
                     ]
                 ]
             ]
-        , Html.main_ [ Attr.class "todo-panel" ]
-            [ toolbar model
-            , viewList model
-            , DebugView.view model
-            , statusBar model
-            , hints
+        , if model.resting then
+            Html.main_ [ Attr.class "todo-panel" ] [ restView model, statusBar model ]
+
+          else
+            Html.main_ [ Attr.class "todo-panel" ]
+                [ toolbar model
+                , viewList model
+                , DebugView.view model
+                , statusBar model
+                , hints
+                ]
+        ]
+
+
+{-| The calm stop: this page's thoughts, and three choices for them. The page is already saved.
+-}
+restView : Model -> Html Msg
+restView model =
+    div [ Attr.class "rest" ]
+        [ Html.h2 [ Attr.class "rest-title" ] [ text "Thoughts from today" ]
+        , ul [ Attr.class "rest-list" ]
+            (List.map (\item -> li [] [ text item.title ]) model.items)
+        , if model.picking then
+            pickView model
+
+          else
+            div [ Attr.class "rest-choices" ]
+                [ Button.view Button.Primary [ Events.onClick KeepWriting ] [ text "Keep writing" ]
+                , Button.view Button.Ghost [ Events.onClick StartAddToFile ] [ text "Add to a file" ]
+                , Button.view Button.Ghost [ Events.onClick MakeNewFile ] [ text "Make it a new file" ]
+                ]
+        , p [ Attr.class "rest-saved" ] [ text "Or close the tab. This page is already saved." ]
+        ]
+
+
+pickView : Model -> Html Msg
+pickView model =
+    let
+        others =
+            List.filter (\name -> name /= "" && name /= model.fileName) model.files
+    in
+    div [ Attr.class "rest-pick" ]
+        [ label [ Attr.class "rest-pick-label", Attr.for "rest-file" ] [ text "Add to which file?" ]
+        , select
+            [ Attr.id "rest-file"
+            , Attr.class "file-select"
+            , Attr.value model.pickedFile
+            , Events.onInput PickFile
+            ]
+            (option [ Attr.value "" ] [ text "Choose a file" ]
+                :: List.map (\name -> option [ Attr.value name ] [ text name ]) others
+            )
+        , div [ Attr.class "rest-choices" ]
+            [ Button.view Button.Primary [ Events.onClick ConfirmAddToFile ] [ text "Add these thoughts" ]
+            , Button.view Button.Plain [ Events.onClick CancelAddToFile ] [ text "Cancel" ]
             ]
         ]
 
@@ -47,6 +98,7 @@ toolbar model =
     div [ Attr.class "toolbar" ]
         [ Button.view Button.Primary [ Events.onClick ClickedNew ] [ text "New item" ]
         , Button.view Button.Ghost [ Events.onClick ClickedNewFile ] [ text "New file" ]
+        , Button.view Button.Ghost [ Events.onClick ClickedDone ] [ text "Done for now" ]
         , label [ Attr.class "btn btn-plain file-pick" ]
             [ text "Open .org"
             , input
@@ -57,15 +109,29 @@ toolbar model =
                 ]
                 []
             ]
-        , select [ Attr.class "file-select", Attr.value model.fileName, Events.onInput SelectFile ]
-            (List.map (fileOption model.fileName) model.files)
+        , select
+            [ Attr.class "file-select"
+            , Attr.value model.fileName
+            , Events.onInput SelectFile
+            , Attr.attribute "aria-label" "Choose a file"
+            ]
+            (if model.fileName == "" then
+                option [ Attr.value "", Attr.selected True ] [ text "new page" ] :: List.map (fileOption model.fileName) model.files
+
+             else
+                List.map (fileOption model.fileName) model.files
+            )
         , filterChoices model
         ]
 
 
 filterChoices : Model -> Html Msg
 filterChoices model =
-    div [ Attr.class "choices" ]
+    div
+        [ Attr.class "choices"
+        , Attr.attribute "role" "group"
+        , Attr.attribute "aria-label" "Show"
+        ]
         [ Choice.view { label = "All", pressed = model.filter == All, onPress = SetFilter All }
         , Choice.view { label = "Open", pressed = model.filter == Open, onPress = SetFilter Open }
         , Choice.view { label = "Done", pressed = model.filter == Done, onPress = SetFilter Done }
@@ -90,7 +156,14 @@ viewList model =
         p [ Attr.class "empty" ] [ text "Nothing here yet. Press o to add an item." ]
 
     else
-        ul [ Attr.class "todo-list" ] withInput
+        -- Focusable, so Tab can reach the outline from the toolbar. Tab indents here.
+        ul
+            [ Attr.class "todo-list"
+            , Attr.id "outline"
+            , Attr.tabindex 0
+            , Attr.attribute "aria-label" "Thoughts and tasks"
+            ]
+            withInput
 
 
 {-| The row for an item: the field itself while that item is being edited.
@@ -166,46 +239,67 @@ inputRow model =
         [ fieldView model ]
 
 
-{-| The field's text with its cursor: a bar in insert mode, a block on the character in normal mode.
+{-| The field the text is typed into: a real input (a textarea for a description),
+so phone keyboards, paste, dictation and accents work. Outside insert mode it is
+read-only, and its keys are vim's. The caret is put in place by the page (see Ports).
 -}
 fieldView : Model -> Html Msg
 fieldView model =
     let
-        chars =
-            model.field.chars
-
-        cursor =
-            model.field.cursor
-
-        before =
-            String.fromList (List.take cursor chars)
-
-        rest =
-            String.fromList (List.drop cursor chars)
-
-        under =
-            List.drop cursor chars
-                |> List.head
-                |> Maybe.map String.fromChar
-                |> Maybe.withDefault " "
+        attributes =
+            [ Attr.id "field"
+            , Attr.class "vim-field"
+            , Attr.classList [ ( "is-normal", not model.fieldInsert ) ]
+            , Attr.value (Buffer.toString model.field)
+            , Attr.readonly (not model.fieldInsert)
+            , Attr.placeholder (placeholder model)
+            , Attr.attribute "aria-label" (fieldLabel model)
+            , Events.on "input" (Decode.map2 FieldTyped (Decode.at [ "target", "value" ] Decode.string) (Decode.at [ "target", "selectionStart" ] Decode.int))
+            ]
     in
-    if model.fieldInsert then
-        div [ Attr.class "vim-field" ]
-            [ text before
-            , span [ Attr.class "vim-bar" ] []
-            , if List.isEmpty chars then
-                span [ Attr.class "vim-placeholder" ] [ text (placeholder model) ]
+    -- Keyed by the session, so each new field starts as a fresh element with the
+    -- model's text, rather than reusing one that still shows the last thought.
+    Keyed.node "span"
+        [ Attr.class "field-wrap" ]
+        [ ( fieldKeyOf model
+          , case model.mode of
+                Editing _ DescriptionPart ->
+                    Html.textarea (attributes ++ [ Attr.rows 3 ]) []
 
-              else
-                text rest
-            ]
+                _ ->
+                    input (attributes ++ [ Attr.type_ "text", Attr.autocomplete False ]) []
+          )
+        ]
 
-    else
-        div [ Attr.class "vim-field" ]
-            [ text before
-            , span [ Attr.class "vim-block" ] [ text under ]
-            , text (String.fromList (List.drop (cursor + 1) chars))
-            ]
+
+{-| Names the field's session: an edit of one task part, or a new thought numbered by the next id.
+-}
+fieldKeyOf : Model -> String
+fieldKeyOf model =
+    case model.mode of
+        Editing todoId TitlePart ->
+            "edit-" ++ String.fromInt todoId ++ "-title"
+
+        Editing todoId DescriptionPart ->
+            "edit-" ++ String.fromInt todoId ++ "-description"
+
+        _ ->
+            "new-" ++ String.fromInt model.nextId
+
+
+{-| What a screen reader says the field is.
+-}
+fieldLabel : Model -> String
+fieldLabel model =
+    case model.mode of
+        Editing _ DescriptionPart ->
+            "Description"
+
+        Editing _ TitlePart ->
+            "Title"
+
+        _ ->
+            "New thought"
 
 
 placeholder : Model -> String
@@ -244,14 +338,32 @@ statusBar model =
                     ( "NORMAL", model.status )
 
                 Command line ->
-                    ( "COMMAND", ":" ++ line )
+                    ( "COMMAND", line )
 
                 _ ->
                     ( Editor.modeLabel model, model.status )
     in
     div [ Attr.class "statusbar" ]
         [ span [ Attr.class "mode-pill" ] [ text label_ ]
-        , span [ Attr.class "status-text" ] [ text detail ]
+        , case model.mode of
+            Command _ ->
+                -- A real field, so a phone keyboard can type the command.
+                span [ Attr.class "status-text command-line" ]
+                    [ text ":"
+                    , input
+                        [ Attr.id "field"
+                        , Attr.class "command-input"
+                        , Attr.value detail
+                        , Attr.attribute "aria-label" "Command"
+                        , Attr.autocomplete False
+                        , Attr.type_ "text"
+                        , Events.on "input" (Decode.map2 FieldTyped (Decode.at [ "target", "value" ] Decode.string) (Decode.at [ "target", "selectionStart" ] Decode.int))
+                        ]
+                        []
+                    ]
+
+            _ ->
+                span [ Attr.class "status-text", Attr.attribute "aria-live" "polite" ] [ text detail ]
         ]
 
 

@@ -1,4 +1,4 @@
-module Load exposing (addFile, fromOrgText, fromStore, savedIsNewer, useSaved)
+module Load exposing (addFile, fromOrgText, fromStore, mergeInto, savedIsNewer, useSaved)
 
 {-| Putting the outline back from the two sources the app reads: the saved
 database on page start, and an org file the user opened.
@@ -10,6 +10,7 @@ database on page start, and an org file the user opened.
 import Dict
 import Json.Decode as Decode
 import Model exposing (Model)
+import Outline
 import Org
 import Sync
 import Selection
@@ -39,6 +40,7 @@ useSaved stored model =
             , nextId = Store.nextIdAfter stored.items
             , links = stored.links
             , preamble = stored.preamble
+            , capturing = False
             , cursor = 0
             , fileName = stored.file
             , status = "Restored " ++ String.fromInt (List.length stored.items) ++ " item(s) from " ++ stored.file
@@ -72,12 +74,27 @@ fromOrgText text model =
             | items = parsed.items
             , nextId = parsed.nextId
             , preamble = parsed.preamble
+            , capturing = False
             , links = Dict.union (Sync.linksOf parsed.items) (Sync.tombstonesOf parsed.preamble)
             , cursor = 0
             , filter = Model.All
             , status = "Opened " ++ String.fromInt (List.length parsed.items) ++ " item(s)"
         }
 
+
+
+{-| The saved outline of a file, with the given thoughts added at its end. They get new
+ids after the file's own, and lose their sync links: they belong to the file now, and
+will be sent to its list as new tasks.
+-}
+mergeInto : List Outline.Item -> Store.Stored -> List Outline.Item
+mergeInto moved stored =
+    let
+        base =
+            Store.nextIdAfter stored.items
+    in
+    stored.items
+        ++ List.indexedMap (\index item -> { item | id = base + index }) (Sync.fileItems Dict.empty moved)
 
 
 {-| Add a file name to the list of files, once, in name order.

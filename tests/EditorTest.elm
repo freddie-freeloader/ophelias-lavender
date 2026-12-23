@@ -3,17 +3,10 @@ module EditorTest exposing (suite)
 import Buffer
 import Editor
 import Expect
-import Fixtures exposing (item, modelWith, sample)
+import Fixtures exposing (backspace, item, modelWith, sample, typeText)
 import Model exposing (Mode(..), Model, Part(..))
 import Outline exposing (Item)
 import Test exposing (Test, describe, test)
-
-
-{-| Type each character of the text into the field.
--}
-typeText : String -> Model -> Model
-typeText text model =
-    List.foldl Editor.fieldKey model (List.map String.fromChar (String.toList text))
 
 
 pressEnter : Model -> Model
@@ -107,7 +100,7 @@ suite =
 
                         model =
                             Editor.startEdit TitlePart described
-                                |> Editor.fieldKey "Backspace"
+                                |> backspace
                                 |> typeText "Renamed"
                                 |> pressEnter
                     in
@@ -119,7 +112,7 @@ suite =
                     let
                         model =
                             Editor.startEdit TitlePart (modelWith 0 sample)
-                                |> Editor.fieldKey "Backspace"
+                                |> backspace
                                 |> pressEnter
                     in
                     find 1 model.items |> Maybe.map .title |> Expect.equal (Just "A")
@@ -143,11 +136,11 @@ suite =
 
                         model =
                             Editor.startEdit DescriptionPart described
-                                |> Editor.fieldKey "Backspace"
-                                |> Editor.fieldKey "Backspace"
-                                |> Editor.fieldKey "Backspace"
-                                |> Editor.fieldKey "Backspace"
-                                |> Editor.fieldKey "Backspace"
+                                |> backspace
+                                |> backspace
+                                |> backspace
+                                |> backspace
+                                |> backspace
                                 |> Editor.fieldKey "Escape"
                                 |> pressEnter
                     in
@@ -169,10 +162,10 @@ suite =
 
                         model =
                             Editor.startEdit DescriptionPart described
-                                |> Editor.fieldKey "Backspace"
-                                |> Editor.fieldKey "Backspace"
-                                |> Editor.fieldKey "Backspace"
-                                |> Editor.fieldKey "Backspace"
+                                |> backspace
+                                |> backspace
+                                |> backspace
+                                |> backspace
                                 |> typeText "new"
                                 |> Editor.fieldKey "Escape"
                                 |> pressEnter
@@ -200,7 +193,7 @@ suite =
                         model =
                             Editor.startEdit DescriptionPart described
                                 |> pressEnter
-                                |> typeText "two"
+                                |> typeText "\ntwo"
                     in
                     ( model.mode, Buffer.toString model.field ) |> Expect.equal ( Editing 1 DescriptionPart, "one\ntwo" )
             , test "Esc then Enter saves a multi-line description" <|
@@ -212,7 +205,7 @@ suite =
                         model =
                             Editor.startEdit DescriptionPart described
                                 |> pressEnter
-                                |> typeText "two"
+                                |> typeText "\ntwo"
                                 |> Editor.fieldKey "Escape"
                                 |> pressEnter
                     in

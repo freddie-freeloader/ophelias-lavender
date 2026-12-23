@@ -24,6 +24,7 @@ type Action
     | Top
     | Bottom
     | CycleState
+    | ToggleNote
     | Undo
     | Redo
     | Delete
@@ -37,6 +38,7 @@ type Action
     | Add Direction
     | CycleFilter
     | OpenCommand
+    | Rest
     | Help
     | TabIndent
 
@@ -52,6 +54,9 @@ normal pending key =
 
         ( Just "g", "g" ) ->
             ( Nothing, Just Top )
+
+        ( Nothing, "Escape" ) ->
+            ( Nothing, Just Rest )
 
         _ ->
             single key
@@ -86,6 +91,9 @@ single key =
 
         "Enter" ->
             ( Nothing, Just CycleState )
+
+        "n" ->
+            ( Nothing, Just ToggleNote )
 
         "u" ->
             ( Nothing, Just Undo )

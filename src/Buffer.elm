@@ -1,7 +1,7 @@
 module Buffer exposing
     ( Buffer, Motion(..), Scope(..), Target(..), Operator(..), Entry(..)
     , empty, fromString, toString, length
-    , insert, backspace, shift, moveLines, move, enterInsert, openLine, clampNormal
+    , insert, replaceText, caret, backspace, shift, moveLines, move, enterInsert, openLine, clampNormal
     , operate, undo
     )
 
@@ -16,7 +16,7 @@ whole sentence is a single undo step.
 
 @docs Buffer, Motion, Scope, Target, Operator, Entry
 @docs empty, fromString, toString, length
-@docs insert, backspace, shift, moveLines, move, enterInsert, openLine, clampNormal
+@docs insert, replaceText, caret, backspace, shift, moveLines, move, enterInsert, openLine, clampNormal
 @docs operate, undo
 
 -}
@@ -117,6 +117,25 @@ insert text buffer =
         | chars = List.take buffer.cursor buffer.chars ++ new ++ List.drop buffer.cursor buffer.chars
         , cursor = buffer.cursor + List.length new
     }
+
+
+{-| Put in the text the browser's field now holds, with the caret where the browser
+has it. The undo history is kept: a whole typed run is one undo step.
+-}
+replaceText : String -> Int -> Buffer -> Buffer
+replaceText text at buffer =
+    let
+        chars =
+            String.toList text
+    in
+    { buffer | chars = chars, cursor = min (List.length chars) (max 0 at) }
+
+
+{-| Where the cursor sits, as a count of characters before it.
+-}
+caret : Buffer -> Int
+caret buffer =
+    buffer.cursor
 
 
 {-| Delete the character before the cursor.

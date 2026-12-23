@@ -312,6 +312,12 @@ syncItem :
     -> { items : List Item, writes : List Write, links : Dict Int Link, pulled : Int, dropped : Int, creates : Dict String Int }
     -> { items : List Item, writes : List Write, links : Dict Int Link, pulled : Int, dropped : Int, creates : Dict String Int }
 syncItem remoteById listId item acc =
+    if Outline.isNote item then
+        -- A note stays local: it is not pushed or pulled. Its link, if any, is kept,
+        -- so a note turned back into a TODO syncs as an update.
+        { acc | items = item :: acc.items }
+
+    else
     let
         link =
             Dict.get item.id acc.links |> Maybe.withDefault unlinked
@@ -434,7 +440,8 @@ applyResult creates result links =
     withUpdated
 
 
-{-| The progress a keyword is written as on the server.
+{-| The progress a keyword is written as on the server. A note is never sent,
+so it has no progress; it reads as not started.
 -}
 progressOf : Keyword -> String
 progressOf keyword =
@@ -447,6 +454,9 @@ progressOf keyword =
 
         Done ->
             "completed"
+
+        Note ->
+            "needs-action"
 
 
 {-| The keyword a server progress reads as. Anything not listed is a TODO.

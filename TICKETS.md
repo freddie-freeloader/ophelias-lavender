@@ -266,7 +266,7 @@ unique within one file: two files can both send `"1"`.
 
 ## OML0025: Capture: start on a new, empty page
 
-**Type:** Feature · **Phase:** 2 · **Status:** Open
+**Type:** Feature · **Phase:** 2 · **Status:** In progress
 
 The app opens the first saved file by name. It should open an empty page, ready for typing.
 
@@ -276,14 +276,18 @@ The app opens the first saved file by name. It should open an empty page, ready 
 - A page left empty is not saved and does not appear in the file list.
 - A page closed without a choice stays in the file list, and the next visit starts on a new page.
 - The toolbar and key hints stay out of sight while typing.
-- A page is not synced until it is added to a file or kept; `:jmap` on it says so. This still holds when it is reopened from the list.
+- A page is not synced until it is added to a file or kept; `:jmap` on it says so. This still holds when it is reopened from the list. (Decided: a named page is in the file list, so it syncs straight away; no separate keep step.)
 - The README describes how the app starts.
+
+**Done so far:** the app starts on an empty "new page"; the first thought names it with the local date (a second page that day gets ` 2`); an empty page is not saved, and `:jmap` and `:w` say so; the page is in the file list after it is named. Tests in `tests/CaptureTest.elm`; checked in the browser.
+
+**Still open:** the toolbar and key hints do not hide while typing; decided: a named page syncs straight away, with no separate "keep" step. Still open: closing an unnamed page with a choice is not built.
 
 **Files:** `index.html`, `src/Main.elm`, `src/Model.elm`, `src/Files.elm`, `src/Timestamp.elm` (UTC only today), `src/Store.elm`, `src/View.elm`, `glue/src/store.ts`, `README.md`
 
 ## OML0026: Keep typing after `Enter` on a page
 
-**Type:** Feature · **Phase:** 2 · **Status:** Open · **Depends on:** OML0025
+**Type:** Feature · **Phase:** 2 · **Status:** Done · **Depends on:** OML0025
 
 `Enter` adds the task and returns to normal mode, so each new thought needs `o` again.
 
@@ -294,11 +298,13 @@ The app opens the first saved file by name. It should open an empty page, ready 
 - `Enter` in other files works as it does now.
 - The README key table matches.
 
+**Done:** On the capture page, `Enter` saves and opens a fresh line; an empty `Enter` adds nothing; `Esc` saves what is typed and stops (no question). The capture page is the start page and the page named from its first thought; a saved file keeps the old behaviour. Tests in `tests/CaptureTest.elm`; the README key table has the rule.
+
 **Files:** `src/Editor.elm`, `src/FieldVim.elm`, `tests/EditorTest.elm`, `README.md`
 
 ## OML0027: Save a thought while it is being typed
 
-**Type:** Feature · **Phase:** 2 · **Status:** Open · **Depends on:** OML0025
+**Type:** Feature · **Phase:** 2 · **Status:** Done · **Depends on:** OML0025
 
 Only finished tasks are saved, so a reload loses the text in the field.
 
@@ -307,11 +313,13 @@ Only finished tasks are saved, so a reload loses the text in the field.
 - Saving does not slow typing down (for example, save after a short pause and when the page is hidden).
 - A test covers restoring a half-typed thought.
 
+**Done:** A thought still being typed is kept per page in a `drafts` table. Elm sends it on each change; the glue waits for a 400 ms pause (or the tab hiding) before writing, then checkpoints, so a reload keeps it. `Esc` saves the thought and clears the draft. Found on the way: draft writes were not checkpointed, so a clear could be lost on reload; fixed by checkpointing. Tests in `tests/CaptureTest.elm`; checked in the browser (type then reload, and Esc then reload).
+
 **Files:** `src/Main.elm`, `src/Store.elm`, `glue/src/store.ts`, `index.html`, `tests/StoreTest.elm`
 
 ## OML0028: Plain notes: a thought without a state
 
-**Type:** Feature · **Phase:** 2 · **Status:** Open · **Depends on:** OML0032
+**Type:** Feature · **Phase:** 2 · **Status:** Done · **Depends on:** OML0032
 
 Every item is TODO, DOING or DONE, and an org headline without a keyword is read as TODO.
 
@@ -322,11 +330,13 @@ Every item is TODO, DOING or DONE, and an org headline without a keyword is read
 - Notes do not count in `[done/total]`.
 - Decide how the open and done filters and `:clear` treat notes, and whether notes sync.
 
+**Done:** A new `Note` state with no keyword. Thoughts on the capture page start as notes; `n` turns a task into a note and a note into a TODO (this item only). Decided: notes show under All only (not Open or Done); they do not count in `[done/total]`; `:clear` keeps them; they are never pushed or pulled, but keep their link so a note turned back into a TODO syncs as an update. Enter on a parent leaves notes under it alone. Headlines with no keyword in a file now read as notes (they used to read as TODO). Tests in `tests/NoteTest.elm`; README updated.
+
 **Files:** `src/Outline.elm`, `src/Org.elm`, `src/Actions.elm`, `src/Sync.elm`, `src/View.elm`, `tests/OrgTest.elm`, `tests/OutlineTest.elm`, `README.md`
 
 ## OML0031: Use a real text field for typing
 
-**Type:** Feature · **Phase:** 2 · **Status:** Open
+**Type:** Feature · **Phase:** 2 · **Status:** Done
 
 The field is drawn from key presses and is not a text input. A phone keyboard has nothing to
 open for, and `Cmd-V` types a "v" instead of pasting.
@@ -336,11 +346,15 @@ open for, and `Cmd-V` types a "v" instead of pasting.
 - The vim keys in the field still work with a hardware keyboard.
 - Screen readers announce the field and its text.
 
+**Done:** The field is a real `<input>` (a `<textarea>` for descriptions). In insert mode the browser types into it and sends each change with its caret (`FieldTyped`); Elm keeps the text. Outside insert mode it is read-only and the vim keys act on it. Insert-mode keys in Elm are only Esc, and Enter (saves; a description's Enter is a new line). A keyed span gives each field session a fresh element, so a new thought after Enter starts empty. A port puts the caret in place and focuses the field when one opens; typed changes are not sent back, so the caret never jumps during fast typing. Labelled "New thought", "Title" or "Description" for screen readers. Tests in `tests/FieldInputTest.elm` and `tests/Fixtures.elm` (typeText, backspace). Checked in the browser with accented text, Enter, and vim keys.
+
+**Known limit:** arrow keys in insert mode move the browser's caret, but Elm learns the caret only with the next typed change. Esc straight after moving the caret can land a little off.
+
 **Files:** `src/View.elm`, `src/Main.elm`, `src/Editor.elm`, `src/Buffer.elm`, `index.html`, `app.css`
 
 ## OML0035: A calm place to stop
 
-**Type:** Feature · **Phase:** 2 · **Status:** Open · **Depends on:** OML0025
+**Type:** Feature · **Phase:** 2 · **Status:** Done · **Depends on:** OML0025
 
 Mockup: screen 3, "Done for now".
 
@@ -349,21 +363,27 @@ Mockup: screen 3, "Done for now".
 - Nothing pops up, and closing the tab is always fine. The page says it is saved.
 - The choices work by keyboard, mouse and touch.
 
+**Done:** `Esc` (normal mode) or the "Done for now" button shows the rest screen: this page's thoughts, and the three choices. Choices are buttons, so keyboard, mouse and touch all work. "Keep writing" returns to the page. "Add to a file" appends the thoughts to a chosen file (new ids, sync links dropped, the target is saved, the page's own saved copy is deleted, and a fresh page starts). "Make it a new file" opens the `new` command. Esc on the rest screen goes back.
+
+**Decided:** "Make it a new file" starts a new file by name, and the current thoughts stay in their own file (a page is already a file once named). Thoughts moved to another file lose their sync links and become new tasks there. Checked in the browser: add-to-file moved the thought, removed the page's saved copy and left a fresh page; Keep writing kept the thought; Esc returned from the rest screen.
+
 **Files:** `src/View.elm`, `src/Main.elm`, `src/Model.elm`, `app.css`
 
 ## OML0020: Narrow-screen layout pass
 
-**Type:** Feature · **Phase:** 2 · **Status:** Open
+**Type:** Feature · **Phase:** 2 · **Status:** Done
 
 **Acceptance**
 - At a phone width, the outline, toolbar and command line are all usable.
 - The keyboard-only flow still works where a keyboard is present.
 
+**Done:** Checked at 375 px wide: the header, toolbar, file list, outline and key hints all fit without changes. The command line was the gap: it was drawn from key presses, so a phone could not type a command. It is now a real input (`id="field"`, labelled "Command"), using the same typed-text message as the thought field; Esc and Enter stay in Elm. The keyboard flow is covered by tests (`:` opens it). Checked in the browser at phone width.
+
 **Files:** `app.css`, `src/View.elm`
 
 ## OML0021: Accessibility: labels and focus order for toolbar buttons
 
-**Type:** Chore · **Phase:** 2 · **Status:** Open
+**Type:** Chore · **Phase:** 2 · **Status:** Done
 
 `Tab` indents the selected task, and `index.html` blocks its default everywhere, so it cannot
 move the focus at all today.
@@ -373,6 +393,10 @@ move the focus at all today.
 - The file dropdown has an accessible label.
 - Every toolbar button has an accessible label.
 - Tab order goes through the toolbar, then the outline, in a sensible order.
+
+**Done:** Decided: `Tab` indents only while the outline (or nothing) has focus. The outline is now focusable (`tabindex`), so Tab moves from the toolbar into it. Elsewhere, and for Shift-Tab, the page does not pass the key to Elm (a capture listener on the window), so focus moves normally. Enter or Space on a toolbar button presses the button only. Labels: the file dropdown ("Choose a file"), the filter group ("Show"), the outline ("Thoughts and tasks"), and the status line is `aria-live`. Checked in the browser: Tab walks the toolbar, and from the last filter button lands in the outline and stays there.
+
+**Not checked in the browser:** Enter on a focused toolbar button (the rule is in place, not yet run).
 
 **Files:** `src/View.elm`, `src/Main.elm`, `index.html`
 

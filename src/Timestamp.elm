@@ -1,10 +1,10 @@
-module Timestamp exposing (fromPosix)
+module Timestamp exposing (fromPosix, localDate)
 
 {-| Timestamps as text, in UTC, in the form the JMAP server uses:
 `2026-12-23T14:04:26.461Z`. Text in this form sorts in time order, so the
 newer of two stamps is the greater string.
 
-@docs fromPosix
+@docs fromPosix, localDate
 
 -}
 
@@ -30,6 +30,17 @@ fromPosix posix =
         , "."
         , pad 3 (Time.toMillis Time.utc posix)
         , "Z"
+        ]
+
+
+{-| The date in a time zone, as `YYYY-MM-DD`.
+-}
+localDate : Time.Zone -> Time.Posix -> String
+localDate zone posix =
+    String.join "-"
+        [ pad 4 (Time.toYear zone posix)
+        , pad 2 (monthNumber (Time.toMonth zone posix))
+        , pad 2 (Time.toDay zone posix)
         ]
 
 

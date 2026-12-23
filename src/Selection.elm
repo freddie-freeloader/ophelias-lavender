@@ -36,7 +36,7 @@ matchesFilter filter item =
             True
 
         Open ->
-            not (Outline.isDone item)
+            not (Outline.isDone item) && not (Outline.isNote item)
 
         Done ->
             Outline.isDone item

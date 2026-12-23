@@ -116,6 +116,14 @@ type alias Model =
     , syncing : Maybe String
     , preamble : String
     , nowMillis : Int
+    , zone : Time.Zone
+    , capturing : Bool
+    , resting : Bool
+    , picking : Bool
+    , pickedFile : String
+    , pendingMerge : Maybe String
+    , draftFile : String
+    , draftText : String
     }
 
 
@@ -131,6 +139,16 @@ type Msg
     | DebugRefresh
     | DebugClosed
     | Tick Time.Posix
+    | GotZone Time.Zone
+    | FieldTyped String Int
+    | DraftLoaded Decode.Value
+    | ClickedDone
+    | KeepWriting
+    | MakeNewFile
+    | StartAddToFile
+    | PickFile String
+    | ConfirmAddToFile
+    | CancelAddToFile
     | FilesLoaded Decode.Value
     | SelectFile String
     | SyncFetched (Result Http.Error ( Session, TaskGet ))
@@ -159,9 +177,17 @@ initialModel =
     , links = Dict.empty
     , clock = ""
     , files = []
-    , fileName = "mental-log.org"
+    , fileName = ""
     , pendingOpen = Nothing
     , syncing = Nothing
     , preamble = ""
     , nowMillis = 0
+    , zone = Time.utc
+    , capturing = True
+    , resting = False
+    , picking = False
+    , pickedFile = ""
+    , pendingMerge = Nothing
+    , draftFile = ""
+    , draftText = ""
     }

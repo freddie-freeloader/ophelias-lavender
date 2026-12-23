@@ -96,6 +96,28 @@
   white-space: nowrap;
 }
 
+/* The command line is a real field, so a phone keyboard can type a command. */
+.command-line {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.command-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-family: ui-monospace, Menlo, monospace;
+  caret-color: var(--color-ink);
+}
+
 .hints {
   display: flex;
   flex-wrap: wrap;
@@ -214,28 +236,28 @@
   color: var(--color-ink-soft);
 }
 
+/* The text field: a real input, styled to read like the line it replaces. */
+.field-wrap {
+  display: block;
+}
+
 .vim-field {
-  white-space: pre-wrap;
+  display: block;
+  width: 100%;
   min-height: 1.4em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   font-family: ui-monospace, Menlo, monospace;
+  white-space: pre-wrap;
+  resize: none;
+  caret-color: var(--color-ink);
 }
 
-.vim-block {
-  background: var(--color-ink);
-  color: var(--color-paper);
-}
-
-.vim-bar {
-  display: inline-block;
-  width: 2px;
-  height: 1.1em;
-  background: var(--color-ink);
-  vertical-align: text-bottom;
-}
-
-.vim-placeholder {
-  color: var(--color-ink-soft);
-}
 
 /* The file this outline belongs to: its name, which is also the save key. */
 .file-name {
@@ -251,4 +273,61 @@
   border: 1px solid var(--color-ink-soft);
   border-radius: 4px;
   padding: 0.1em 0.4em;
+}
+
+/* The calm stop (OML0035): the page's thoughts and three choices */
+.rest {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px 0 32px;
+  max-width: 40rem;
+}
+
+.rest-title {
+  margin: 0;
+  font-family: var(--font-serif, Georgia, serif);
+  font-weight: 500;
+  font-size: 1.6rem;
+  color: var(--color-ink);
+}
+
+.rest-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--color-ink-soft);
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+
+.rest-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.rest-choices .btn {
+  min-height: 44px;
+}
+
+.rest-saved {
+  margin: 8px 0 0;
+  color: var(--color-ink-soft);
+  font-size: 0.95rem;
+}
+
+.rest-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rest-pick-label {
+  color: var(--color-ink);
+  font-size: 1rem;
 }

@@ -8,6 +8,7 @@ module Actions exposing
     , shiftSelected
     , tabIndent
     , cycleSelected
+    , toggleNote
     )
 
 {-| Changes to the selected task and its subtree: state, delete, paste, indent,
@@ -40,6 +41,37 @@ cycleSelected model =
                 { model
                     | items = Outline.cycle (fullIndexOf item model) model.items
                     , status = Outline.keywordName next ++ ": " ++ item.title
+                }
+
+
+{-| Turn the selected task into a note, or a note into a TODO. Its subtree stays as it is.
+-}
+toggleNote : Model -> Model
+toggleNote model =
+    case selectedItem model of
+        Nothing ->
+            { model | status = "Nothing here yet. Press o to add one." }
+
+        Just item ->
+            let
+                next =
+                    if Outline.isNote item then
+                        Outline.Todo
+
+                    else
+                        Outline.Note
+
+                label =
+                    if next == Outline.Note then
+                        "note: "
+
+                    else
+                        "task: "
+            in
+            selectById item.id
+                { model
+                    | items = Outline.toggleNote (fullIndexOf item model) model.items
+                    , status = label ++ item.title
                 }
 
 

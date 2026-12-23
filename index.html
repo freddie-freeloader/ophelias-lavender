@@ -12,12 +12,42 @@
   <script type="module">
     // Glue between Elm's ports and the browser side: DuckDB-WASM in OPFS for the
     // saved outline. Built by `glue-build`.
-    import { openStore, listFiles, loadItems, saveItems, debugInfo } from "./glue/dist/store.bundle.js";
+    import { openStore, listFiles, loadItems, saveItems, deleteFile, saveDraft, flushDrafts, loadDraft, debugInfo } from "./glue/dist/store.bundle.js";
 
     await openStore("./glue/node_modules/@duckdb/duckdb-wasm/dist/");
     const app = Elm.Main.init();
 
     // Elm sends the whole outline of a file after each change; the store replaces that file's rows.
+    // Elm keeps the thought being typed; the glue keeps it in the store, so a reload finds it.
+    app.ports.saveDraft.subscribe(({ file, text }) => saveDraft(file, text));
+    app.ports.deleteFile.subscribe((file) => deleteFile(file).catch((error) => console.error("could not delete the file", error)));
+
+    // Put the caret in the field where the model has it, and focus it when a field opens.
+    // Twice after a frame, so the view has been drawn first.
+    app.ports.fieldCursor.subscribe(({ caret, focus }) => {
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const field = document.getElementById("field");
+          if (!field) return;
+          if (focus) field.focus();
+          field.setSelectionRange(caret, caret);
+        }),
+      );
+    });
+
+    // Write any draft still waiting for a pause when the page is hidden or closed.
+    const flush = () => flushDrafts().catch((error) => console.error("could not save the draft", error));
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") flush();
+    });
+
+    app.ports.loadDraft.subscribe((file) => {
+      loadDraft(file)
+        .then((text) => app.ports.draftLoaded.send({ file, text }))
+        .catch((error) => console.error("could not read the draft", error));
+    });
+
     app.ports.saveItems.subscribe(({ file, preamble, items, links }) => {
       saveItems(file, preamble, items, links).catch((error) => console.error("could not save outline", error));
     });
@@ -37,7 +67,9 @@
     // Tell Elm which files have a saved outline, then open the first of them with its tasks.
     const names = await listFiles();
     app.ports.filesLoaded.send(names);
-    app.ports.itemsLoaded.send(await loadItems(names[0] ?? "mental-log.org"));
+    // The capture page starts with the thought that was being typed on it, if any.
+    app.ports.draftLoaded.send({ file: "", text: await loadDraft("") });
+    // The page starts empty; the saved files are only read when one is chosen.
 
     // Elm asks for a file; save it through a temporary link.
     app.ports.download.subscribe(({ name, content }) => {
@@ -50,12 +82,36 @@
     });
   </script>
   <script>
-    // Tab cycles the indent of the selected task; it must not move keyboard focus.
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Tab") event.preventDefault();
-      // Ctrl-r is redo here, not a page reload.
-      if (event.ctrlKey && event.key === "r") event.preventDefault();
-    });
+    // Keys that belong to the page's controls are not also vim keys. This runs first
+    // (capture on the window), so Elm only sees the keys that are its own.
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        const active = document.activeElement;
+        const onControl = !!active && active.matches("button, select, input[type=file]");
+        const inOutline = !active || active === document.body || !!active.closest("#outline");
+
+        // Tab indents the selected task while the outline (or nothing) has focus.
+        // Elsewhere, and for Shift-Tab, it moves focus and the page does not see it.
+        if (event.key === "Tab") {
+          if (event.shiftKey || !inOutline) {
+            event.stopPropagation();
+          } else {
+            event.preventDefault();
+          }
+          return;
+        }
+
+        // Enter or Space on a toolbar button presses the button; it does not cycle the task.
+        if (onControl && (event.key === "Enter" || event.key === " ")) {
+          event.stopPropagation();
+        }
+
+        // Ctrl-r is redo here, not a page reload.
+        if (event.ctrlKey && event.key === "r") event.preventDefault();
+      },
+      true,
+    );
   </script>
   <script>
     // Dev only: reload the page when `devenv up` rebuilds dist/elm.js.

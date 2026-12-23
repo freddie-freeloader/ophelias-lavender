@@ -51,7 +51,7 @@ fromSuite =
                     in
                     ( model.items, model.nextId, model.filter )
                         |> Expect.equal
-                            ( [ { id = 10, title = "Project", description = "the plan", keyword = Outline.Todo, level = 1, tags = "", keep = "", word = "", orgId = "" }
+                            ( [ { id = 10, title = "Project", description = "the plan", keyword = Outline.Note, level = 1, tags = "", keep = "", word = "", orgId = "" }
                               , { id = 11, title = "Step", description = "", keyword = Outline.Done, level = 2, tags = "", keep = "", word = "", orgId = "" }
                               ]
                             , 12

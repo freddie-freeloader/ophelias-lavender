@@ -37,9 +37,11 @@ Normal mode:
 | `G` / `g` | last / first task |
 | `o` / `O` | new task below / above, at the same level |
 | `s` | new subtask under the selected task |
-| `>` / `<`, `Tab` | indent / outdent the task and its subtree; `Tab` cycles indent levels (1 to 5, then back) |
+| `>` / `<` | indent / outdent the task and its subtree |
+| `Tab` | cycles indent levels (1 to 5, then back) while the outline has focus (or nothing does). Elsewhere, and for Shift-Tab, it moves keyboard focus: toolbar, then the outline. |
 | `e` / `E` | edit the title / the description |
-| `Enter` | cycle the state: TODO → DOING → DONE → TODO. A parent sets its whole subtree. |
+| `Enter` | cycle the state: TODO → DOING → DONE → TODO. A parent sets its whole subtree (notes under it keep theirs). |
+| `n` | turn a task into a note, or a note into a TODO. Only that item changes. |
 | `u` | undo the last change |
 | `Ctrl-r` | redo |
 | `x` or `dd` | delete the task and its subtree (it goes on a paste stack) |
@@ -52,6 +54,43 @@ Editing a title or description uses its own vim modes: `h`/`l` move,
 `i`/`a` insert, `I`/`A` insert at the line's start or end, `o`/`O` open a line
 (in descriptions, which are multi-line), `dd` cuts, `diw`/`daw`/`ciw` act on a
 word. `Enter` adds or saves, `Esc` cancels (or leaves insert mode first).
+In insert mode the browser types into the field itself, so a phone keyboard,
+paste, dictation and accented characters all work; outside insert mode the field
+is read-only and the vim keys above act on it. The field is labelled for screen
+ readers.
+
+The command line (`:`) is a real field too, so a phone keyboard can type a command. Esc cancels it, Enter runs it.
+
+Typing a new thought on the capture page (the page you start on, and the one
+named from your first thought) keeps going: `Enter` saves the thought and opens
+a fresh line below it, an empty `Enter` adds nothing, and `Esc` saves what is
+typed and stops. On a saved file `Enter` still leaves typing mode.
+
+A thought you are still typing is kept on its page: after a short pause, and
+when the tab is hidden or closed, it is written to the browser store. Reloading
+brings it back on the same page, in typing mode. `Esc` saves it and clears it.
+
+## A calm place to stop
+
+Press `Esc` in normal mode, or the **Done for now** button, to see the page's
+thoughts with three choices (keyboard, mouse and touch all work):
+
+- **Keep writing** goes back to the page with a new thought ready.
+- **Add to a file** appends this page's thoughts to the end of a saved file you
+  pick, and starts a fresh page. The thoughts get new ids and lose their sync
+  links, so they are sent to that file's list as new tasks.
+- **Make it a new file** starts a new file: type its name, then press Enter.
+  The page's thoughts stay in their own file.
+
+`Esc` on this screen goes back to the page. Nothing pops up, and closing the tab
+is always fine: every change is already saved.
+
+A **note** is a thought, not a task: it has no TODO state. Thoughts typed on the
+capture page start as notes. Notes show under All only, do not count in
+`[done/total]`, are never synced to the JMAP server, and are written to the
+`.org` file without a keyword (and read back as notes). A task turned into a
+note stays on the server as it was, and comes back to sync if it becomes a TODO
+again. `:clear` keeps notes.
 
 ## Commands
 
@@ -79,6 +118,10 @@ saved files.
 - When the page starts, it lists the saved files and opens the first one by
   name, with its tasks.
 - Choosing a file in the dropdown loads that file's saved tasks.
+- The app starts on an empty page, shown as "new page". Its first thought
+  names it with today's local date, for example `2026-12-23 thoughts.org`; a
+  second page that day is `2026-12-23 thoughts 2.org`. Until then nothing is
+  saved, and `:jmap` and `:w` say so.
 - Opening an `.org` file from disk compares times: if the saved copy is newer
   than the file, the saved copy is used; otherwise the file is read and
   replaces the outline.

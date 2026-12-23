@@ -2,9 +2,11 @@ module Outline exposing
     ( Item
     , Keyword(..)
     , isDone
+    , isNote
     , keywordName
     , keywordFromName
     , nextKeyword
+    , toggleNote
     , insertAt
     , deleteSubtree
     , demote
@@ -24,7 +26,7 @@ Each item has a `level` (1 is top level). An item's subtree is the run of
 items right after it whose level is deeper. Items are kept in that
 depth-first order, so the list reads like an org file.
 
-@docs Item, Keyword, isDone, keywordName, keywordFromName, nextKeyword
+@docs Item, Keyword, isDone, isNote, keywordName, keywordFromName, nextKeyword
 @docs subtreeEnd, insertAt, deleteSubtree, demote, promote, cycle, progress, visibleBy, giveIds
 
 -}
@@ -32,11 +34,14 @@ depth-first order, so the list reads like an org file.
 
 {-| Where a task stands. The names are the org-mode TODO keywords, in the
 sequence `#+TODO: TODO DOING | DONE`: DOING is open work, DONE is finished.
+A `Note` has no keyword at all: it is a thought, not a task, so it is never
+counted, filtered as open or done, or synced.
 -}
 type Keyword
     = Todo
     | Doing
     | Done
+    | Note
 
 
 {-| One task. `title` is its headline; `description` is the text under it
@@ -102,6 +107,9 @@ keywordName keyword =
         Done ->
             "DONE"
 
+        Note ->
+            ""
+
 
 {-| The keyword for an org-mode spelling. Anything else, such as NEXT or
 WAITING, is open work and reads as TODO.
@@ -120,6 +128,7 @@ keywordFromName name =
 
 
 {-| The keyword that Enter moves to: TODO, then DOING, then DONE, then TODO.
+A note becomes a TODO.
 -}
 nextKeyword : Keyword -> Keyword
 nextKeyword keyword =
@@ -133,10 +142,18 @@ nextKeyword keyword =
         Done ->
             Todo
 
+        Note ->
+            Todo
+
 
 isDone : Item -> Bool
 isDone item =
     item.keyword == Done
+
+
+isNote : Item -> Bool
+isNote item =
+    item.keyword == Note
 
 
 {-| The index just after the subtree that starts at `index`.
@@ -223,6 +240,26 @@ promote index items =
             items
 
 
+{-| Turn the item at `index` into a note, or a note back into a TODO. Only that item changes.
+-}
+toggleNote : Int -> List Item -> List Item
+toggleNote index items =
+    case List.drop index items of
+        current :: _ ->
+            let
+                keyword =
+                    if isNote current then
+                        Todo
+
+                    else
+                        Note
+            in
+            mapRange index (index + 1) (\x -> { x | keyword = keyword, word = "" }) items
+
+        [] ->
+            items
+
+
 {-| Move the item at `index` to its next keyword, and set its whole subtree to match.
 -}
 cycle : Int -> List Item -> List Item
@@ -233,7 +270,11 @@ cycle index items =
                 keyword =
                     nextKeyword current.keyword
             in
-            mapRange index (subtreeEnd index items) (\x -> { x | keyword = keyword, word = "" }) items
+            -- Notes below the item keep their state: only tasks follow the parent.
+            mapRange index
+                (subtreeEnd index items)
+                (\x -> if isNote x && x.id /= current.id then x else { x | keyword = keyword, word = "" })
+                items
 
         [] ->
             items
@@ -252,7 +293,11 @@ progress index items =
         Nothing
 
     else
-        Just ( List.length (List.filter isDone descendants), List.length descendants )
+        let
+            tasks =
+                List.filter (not << isNote) descendants
+        in
+        Just ( List.length (List.filter isDone tasks), List.length tasks )
 
 
 {-| Keep the items that match, plus the ancestors of anything that matches.

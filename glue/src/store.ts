@@ -2,6 +2,8 @@
 //
 // Two tables, both keyed by file name:
 //   outlines: the tasks of each file, in list order (`pos`).
+//   drafts:   the thought being typed on each page (file name, or "" for the
+//             capture page), so a reload does not lose it. Empty text removes the row.
 //   files:    one row per file name, with the time it was last saved, in
 //             milliseconds since the epoch, and the file's text before its first
 //             headline (`preamble`). It is kept even when the outline is empty,
@@ -152,6 +154,12 @@ export async function openStore(bundleDir: string): Promise<void> {
      )`,
   );
   await conn.query("ALTER TABLE files ADD COLUMN IF NOT EXISTS preamble VARCHAR DEFAULT ''");
+  await conn.query(
+    `CREATE TABLE IF NOT EXISTS drafts (
+       file VARCHAR PRIMARY KEY,
+       text VARCHAR NOT NULL
+     )`,
+  );
   connection = conn;
 }
 
@@ -216,6 +224,91 @@ function toStoredItem(row: Record<string, unknown>): StoredItem {
     word: row.word === null || row.word === undefined ? "" : String(row.word),
     orgId: row.org_id === null || row.org_id === undefined ? "" : String(row.org_id),
   };
+}
+
+// Drafts are kept back until typing pauses, so typing is never held up by a write.
+// The latest text per page waits here; flushDrafts writes it out.
+const DRAFT_PAUSE_MS = 400;
+const pendingDrafts = new Map<string, string>();
+let draftTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Keep the thought being typed on `file`, once typing pauses. Empty text removes it. */
+export function saveDraft(file: string, text: string): void {
+  pendingDrafts.set(file, text);
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => void flushDrafts(), DRAFT_PAUSE_MS);
+}
+
+/**
+ * Forget a file: its outline, links, saved row and any draft. Queued after pending writes,
+ * so a save of the same file that is still waiting cannot bring it back.
+ */
+export function deleteFile(file: string): Promise<void> {
+  pendingDrafts.delete(file);
+  writes = writes.catch(() => undefined).then(() => removeFile(file));
+  return writes;
+}
+
+async function removeFile(file: string): Promise<void> {
+  const conn = requireConnection();
+  for (const sql of [
+    "DELETE FROM outlines WHERE file = ?",
+    "DELETE FROM links WHERE file = ?",
+    "DELETE FROM files WHERE name = ?",
+    "DELETE FROM drafts WHERE file = ?",
+  ]) {
+    const statement = await conn.prepare(sql);
+    try {
+      await statement.query(file);
+    } finally {
+      await statement.close();
+    }
+  }
+  await conn.query("CHECKPOINT");
+}
+
+/** Write every waiting draft now. Call when the page is hidden or closing, so nothing typed is lost. */
+export function flushDrafts(): Promise<void> {
+  clearTimeout(draftTimer);
+  draftTimer = undefined;
+  const waiting = [...pendingDrafts];
+  pendingDrafts.clear();
+  for (const [file, text] of waiting) {
+    writes = writes.catch(() => undefined).then(() => writeDraft(file, text));
+  }
+  return writes;
+}
+
+async function writeDraft(file: string, text: string): Promise<void> {
+  const conn = requireConnection();
+  const remove = await conn.prepare("DELETE FROM drafts WHERE file = ?");
+  try {
+    await remove.query(file);
+  } finally {
+    await remove.close();
+  }
+  if (text !== "") {
+    const insert = await conn.prepare("INSERT INTO drafts (file, text) VALUES (?, ?)");
+    try {
+      await insert.query(file, text);
+    } finally {
+      await insert.close();
+    }
+  }
+  // Flush the write-ahead log, as outlines do, so a reload right after keeps the change.
+  await conn.query("CHECKPOINT");
+}
+
+/** The thought saved on `file`, or "" when there is none. Call after `openStore`. */
+export async function loadDraft(file: string): Promise<string> {
+  const conn = requireConnection();
+  const rows = await conn.prepare("SELECT text FROM drafts WHERE file = ?");
+  try {
+    const found = (await rows.query(file)).toArray();
+    return found.length > 0 ? String(found[0]?.text ?? "") : "";
+  } finally {
+    await rows.close();
+  }
 }
 
 /**

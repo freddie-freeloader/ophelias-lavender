@@ -7,7 +7,7 @@ tags, its planning dates and property drawers (in `keep`), and an unknown
 keyword such as `WAITING` (in `word`). The text before the first headline is
 kept as the file's preamble, which holds the `#+TODO` line.
 
-A headline with no keyword reads as TODO, and is written with one. That is the
+A headline with no keyword is a note: it is written without one, and read back as one. That is the
 only change a round trip makes to a file.
 
 @docs Parsed, parse, toOrg, propertyOf, setProperties
@@ -343,7 +343,7 @@ headOf known line =
                 ( keywordOf first, wordOf first, after )
 
             else
-                ( Todo, "", rest )
+                ( Note, "", rest )
 
         ( title, tags ) =
             titleAndTags titleText

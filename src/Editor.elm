@@ -3,6 +3,7 @@ module Editor exposing
     , addBelow
     , addSubtask
     , fieldKey
+    , typedText
     , modeLabel
     , startEdit
     , startInsert
@@ -17,7 +18,7 @@ in a description's insert mode Enter starts a new line, so Esc then Enter saves.
 Everything here takes a model and gives back a model, so it can be tested directly.
 
 @docs addBelow, addAbove, addSubtask, startInsert, startEdit
-@docs fieldKey, submitField, modeLabel
+@docs fieldKey, typedText, submitField, modeLabel
 
 -}
 
@@ -108,21 +109,38 @@ partText part item =
             item.description
 
 
-{-| Handle a key typed into the field, in whichever vim mode it is in.
+{-| The text the browser's field holds after a change, and where its caret is.
+Typing, paste, dictation and accents all arrive this way while in insert mode.
+-}
+typedText : String -> Int -> Model -> Model
+typedText text at model =
+    if model.fieldInsert then
+        { model | field = Buffer.replaceText text at model.field }
+
+    else
+        model
+
+
+{-| Handle a key pressed in the field, in whichever vim mode it is in.
+In insert mode the browser types into the field itself, so keys here only
+leave it (Esc) or save it (Enter; a description's Enter is a new line).
 -}
 fieldKey : String -> Model -> Model
 fieldKey key model =
     if model.fieldInsert then
-        if key == "Enter" && isDescription model then
-            applyField (FieldVim.Typed "\n") model
+        case key of
+            "Escape" ->
+                applyField FieldVim.LeaveInsert model
 
-        else
-            case FieldVim.insertCommand key of
-                Just command ->
-                    applyField command model
-
-                Nothing ->
+            "Enter" ->
+                if isDescription model then
                     model
+
+                else
+                    applyField FieldVim.Submit model
+
+            _ ->
+                model
 
     else
         let
@@ -156,10 +174,18 @@ applyField command model =
             { model | field = Buffer.moveLines delta model.field }
 
         FieldVim.LeaveInsert ->
-            withStatus { model | fieldInsert = False, field = Buffer.clampNormal model.field }
+            if isCapture model then
+                submitField model
+
+            else
+                withStatus { model | fieldInsert = False, field = Buffer.clampNormal model.field }
 
         FieldVim.Submit ->
-            submitField model
+            if isCapture model then
+                captureNext model
+
+            else
+                submitField model
 
         FieldVim.Cancel ->
             leaveInsert model
@@ -195,6 +221,25 @@ applyField command model =
                 addAbove (submitField model)
 
 
+{-| Typing a thought on the capture page: Enter keeps going, Esc stops.
+-}
+isCapture : Model -> Bool
+isCapture model =
+    model.capturing && model.mode == Insert
+
+
+{-| On the capture page, Enter saves the thought and opens a fresh line below it.
+An empty line adds nothing and keeps typing.
+-}
+captureNext : Model -> Model
+captureNext model =
+    if String.isEmpty (String.trim (Buffer.toString model.field)) then
+        model
+
+    else
+        addBelow (submitField model)
+
+
 {-| Save what the field holds, and leave the field.
 
 Adding needs a title; an empty title adds nothing. Editing a title needs one too.
@@ -220,7 +265,7 @@ submitField model =
                         { id = model.nextId
                         , title = trimmed
                         , description = ""
-                        , keyword = Outline.Todo
+                        , keyword = if model.capturing then Outline.Note else Outline.Todo
                         , level = model.insertLevel
                         , tags = ""
                         , keep = ""
@@ -329,6 +374,9 @@ fieldStatus model =
     in
     if model.fieldInsert && isDescription model then
         "-- " ++ modeLabel model ++ " -- Enter new line, Esc then Enter saves"
+
+    else if model.fieldInsert && isCapture model then
+        "-- " ++ modeLabel model ++ " -- Enter keeps going, Esc saves and stops"
 
     else if model.fieldInsert then
         "-- " ++ modeLabel model ++ " -- Enter " ++ verb ++ ", Esc to field normal"

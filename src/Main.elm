@@ -9,6 +9,7 @@ module Main exposing (main, update)
     > / <         indent / outdent the selected task and its subtree
     e / E         edit the title / the description of the selected task
     Enter         TODO, DOING, DONE (a parent sets its whole subtree)
+    n             turn the task into a note, or a note into a TODO (this item only)
     u, Ctrl-r     undo, redo the last change
     x or dd       delete the task and its subtree (pushed onto a stack)
     p / P         paste the most recently deleted subtree below / above the selected task
@@ -31,6 +32,7 @@ import Browser
 import Browser.Events
 import Dict
 import Commands
+import Buffer
 import Editor
 import History
 import Http
@@ -38,6 +40,7 @@ import Jmap.Client
 import Jmap.Task exposing (TaskGet)
 import File
 import Json.Decode as Decode
+import Files
 import Load
 import Model exposing (DebugPanel(..), Filter(..), Mode(..), Model, Msg(..), Part(..), initialModel)
 import Org
@@ -56,7 +59,7 @@ import View
 main : Program () Model Msg
 main =
     Browser.document
-        { init = \_ -> ( initialModel, Task.perform Tick Time.now )
+        { init = \_ -> ( initialModel, Cmd.batch [ Task.perform Tick Time.now, Task.perform GotZone Time.here ] )
         , view = \model -> { title = "Mental log", body = [ View.view model ] }
         , update = update
         , subscriptions = subscriptions
@@ -68,10 +71,72 @@ subscriptions _ =
     Sub.batch
         [ Browser.Events.onKeyDown (Decode.map KeyPressed keyDecoder)
         , Ports.itemsLoaded ItemsLoaded
+        , Ports.draftLoaded DraftLoaded
         , Ports.debugLoaded DebugLoaded
         , Ports.filesLoaded FilesLoaded
         , Time.every 200 Tick
         ]
+
+
+{-| Show the rest screen: the page's thoughts, and the choices for them. Needs a thought first.
+-}
+restPage : Model -> Model
+restPage model =
+    if List.isEmpty model.items then
+        { model | status = "Nothing to rest on yet: type a thought first" }
+
+    else
+        { model | resting = True, picking = False, status = "" }
+
+
+{-| Add this page's thoughts to the end of a saved file, then remove the page's own copy and
+start a fresh page. The thoughts get new ids, and lose their sync links (see Load.mergeInto).
+The target's saved outline arrives on `ItemsLoaded`.
+-}
+finishMerge : String -> Decode.Value -> Model -> ( Model, Cmd Msg )
+finishMerge target value model =
+    case Decode.decodeValue Store.storedDecoder value of
+        Ok stored ->
+            if stored.file /= target then
+                ( model, Cmd.none )
+
+            else
+                let
+                    count =
+                        List.length model.items
+
+                    oldName =
+                        model.fileName
+
+                    merged =
+                        Load.mergeInto model.items stored
+
+                    fresh =
+                        { model
+                            | pendingMerge = Nothing
+                            , resting = False
+                            , picking = False
+                            , pickedFile = ""
+                            , fileName = ""
+                            , items = []
+                            , links = Dict.empty
+                            , preamble = ""
+                            , files = List.filter (\name -> name /= oldName) model.files
+                            , capturing = True
+                            , mode = Normal
+                            , field = Buffer.empty
+                            , status = "Added " ++ String.fromInt count ++ (if count == 1 then " thought" else " thoughts") ++ " to " ++ target
+                        }
+                in
+                ( History.clear fresh
+                , Cmd.batch
+                    [ Ports.saveItems (Store.encodeSave target stored.preamble merged stored.links)
+                    , Ports.deleteFile oldName
+                    ]
+                )
+
+        Err _ ->
+            ( { model | pendingMerge = Nothing, status = "Could not read " ++ target }, Cmd.none )
 
 
 {-| Handle a message, and save the outline whenever its items change.
@@ -87,7 +152,77 @@ update msg model =
                 updateNow msg model
         in
         -- Every thought gets its lasting org id as soon as it exists, whatever made it.
-        ( { next | items = Outline.giveIds next.nowMillis next.items }, cmd )
+        ( { next | items = Outline.giveIds next.nowMillis next.items }
+        , Cmd.batch [ cmd, fieldCursorFor msg model next ]
+        )
+
+
+{-| After typing, the browser's field already holds the text and caret, so nothing is sent
+back: a late caret would jump the cursor during fast typing.
+-}
+fieldCursorFor : Msg -> Model -> Model -> Cmd Msg
+fieldCursorFor msg before after =
+    case msg of
+        FieldTyped _ _ ->
+            Cmd.none
+
+        _ ->
+            fieldCursorCmd before after
+
+
+{-| Keep the browser's field in step: its caret follows the model, and it takes focus
+when a field is opened for typing. Only sent when the field's state changed.
+-}
+isCommand : Model -> Bool
+isCommand model =
+    case model.mode of
+        Command _ ->
+            True
+
+        _ ->
+            False
+
+
+fieldCursorCmd : Model -> Model -> Cmd Msg
+fieldCursorCmd before after =
+    let
+        shown m =
+            case m.mode of
+                Insert ->
+                    True
+
+                Editing _ _ ->
+                    True
+
+                Command _ ->
+                    True
+
+                _ ->
+                    False
+
+        caretOf m =
+            case m.mode of
+                Command line ->
+                    String.length line
+
+                _ ->
+                    Buffer.caret m.field
+
+        -- A new session is a new field element: after Enter adds a thought, or when a mode opens one.
+        opened =
+            before.mode /= after.mode || not before.fieldInsert || before.nextId /= after.nextId
+
+        changed =
+            (before.mode /= after.mode)
+                || (before.fieldInsert /= after.fieldInsert)
+                || (caretOf before /= caretOf after)
+                || (Buffer.toString before.field /= Buffer.toString after.field)
+    in
+    if shown after && changed then
+        Ports.fieldCursor { caret = caretOf after, focus = opened && (after.fieldInsert || isCommand after) }
+
+    else
+        Cmd.none
 
 
 {-| While a sync runs, the file's outline must not change under it, so edits and
@@ -103,6 +238,9 @@ blockedBySync msg model =
             True
 
         ( Just _, FileChosen _ ) ->
+            True
+
+        ( Just _, FieldTyped _ _ ) ->
             True
 
         _ ->
@@ -125,11 +263,15 @@ updateNow msg model =
             else
                 recorded
     in
-    if needsSave msg model next then
-        ( next, Cmd.batch [ cmd, Ports.saveItems (Store.encodeSave next.fileName next.preamble next.items next.links) ] )
+    let
+        named =
+            Files.nameUnnamedPage next.zone (Time.millisToPosix next.nowMillis) next
+    in
+    if needsSave msg model named then
+        ( named, Cmd.batch [ cmd, Ports.saveItems (Store.encodeSave named.fileName named.preamble named.items named.links) ] )
 
     else
-        ( next, cmd )
+        ( named, cmd )
 
 
 {-| A change to the outline, or to the file name, is saved. A saved copy that
@@ -142,7 +284,8 @@ needsSave msg before after =
             False
 
         _ ->
-            after.items /= before.items || after.links /= before.links || after.fileName /= before.fileName
+            -- A page with no name yet has nothing to save.
+            after.fileName /= "" && (after.items /= before.items || after.links /= before.links || after.fileName /= before.fileName)
 
 
 {-| The messages that change the outline by hand. Only these stamp the items
@@ -197,7 +340,48 @@ step : Msg -> Model -> ( Model, Cmd Msg )
 step msg model =
     case msg of
         ItemsLoaded value ->
-            loadedSaved value model
+            case model.pendingMerge of
+                Just target ->
+                    finishMerge target value model
+
+                Nothing ->
+                    let
+                        ( loaded, cmd ) =
+                            loadedSaved value model
+                    in
+                    ( loaded, Cmd.batch [ cmd, Ports.loadDraft loaded.fileName ] )
+
+        ClickedDone ->
+            ( restPage model, Cmd.none )
+
+        KeepWriting ->
+            ( Editor.addBelow { model | resting = False }, Cmd.none )
+
+        MakeNewFile ->
+            ( { model | resting = False, mode = Command "new ", status = "Name the new file, then press Enter" }
+            , Cmd.none
+            )
+
+        StartAddToFile ->
+            ( { model | picking = True, pickedFile = "" }, Cmd.none )
+
+        PickFile name ->
+            ( { model | pickedFile = name }, Cmd.none )
+
+        CancelAddToFile ->
+            ( { model | picking = False, pickedFile = "" }, Cmd.none )
+
+        ConfirmAddToFile ->
+            if model.fileName == "" then
+                ( { model | status = "Type a thought first, then add it to a file" }, Cmd.none )
+
+            else if model.pickedFile == "" then
+                ( { model | status = "Choose a file first" }, Cmd.none )
+
+            else
+                ( { model | pendingMerge = Just model.pickedFile, status = "Adding to " ++ model.pickedFile ++ "..." }
+                , Ports.loadStored model.pickedFile
+                )
 
         KeyPressed key ->
             handleKey key model
@@ -262,7 +446,61 @@ step msg model =
                 )
 
         Tick posix ->
-            ( { model | clock = Timestamp.fromPosix posix, nowMillis = Time.posixToMillis posix }, Cmd.none )
+            let
+                ticked =
+                    { model | clock = Timestamp.fromPosix posix, nowMillis = Time.posixToMillis posix }
+
+            in
+            -- The thought being typed is kept on its page, a tick at a time, so a
+            -- reload does not lose it. Typing is saved on the current page; leaving
+            -- typing clears the draft on the page it was typed on.
+            if model.mode == Insert then
+                let
+                    text =
+                        Buffer.toString model.field
+                in
+                if model.fileName /= model.draftFile || text /= model.draftText then
+                    ( { ticked | draftFile = model.fileName, draftText = text }
+                    , Ports.saveDraft { file = model.fileName, text = text }
+                    )
+
+                else
+                    ( ticked, Cmd.none )
+
+            else if model.draftText /= "" then
+                ( { ticked | draftText = "" }, Ports.saveDraft { file = model.draftFile, text = "" } )
+
+            else
+                ( ticked, Cmd.none )
+
+        FieldTyped text at ->
+            case model.mode of
+                Command _ ->
+                    ( { model | mode = Command text }, Cmd.none )
+
+                _ ->
+                    ( Editor.typedText text at model, Cmd.none )
+
+        DraftLoaded value ->
+            case Decode.decodeValue draftDecoder value of
+                Ok draft ->
+                    if draft.file == model.fileName && not (String.isEmpty draft.text) && model.mode == Normal then
+                        let
+                            typing =
+                                Editor.addBelow model
+                        in
+                        ( { typing | field = Buffer.fromString draft.text, draftFile = draft.file, draftText = draft.text, status = "Restored the thought you were typing" }
+                        , Cmd.none
+                        )
+
+                    else
+                        ( model, Cmd.none )
+
+                Err _ ->
+                    ( model, Cmd.none )
+
+        GotZone zone ->
+            ( { model | zone = zone }, Cmd.none )
 
         SyncFetched result ->
             case result of
@@ -304,8 +542,23 @@ step msg model =
                     ( { model | syncing = Nothing, status = "JMAP: " ++ Jmap.Client.describeError error ++ " (nothing changed here)" }, Cmd.none )
 
 
+{-| On the rest screen only Esc does anything: it goes back to the page. Otherwise keys go by mode.
+-}
 handleKey : String -> Model -> ( Model, Cmd Msg )
 handleKey key model =
+    if model.resting then
+        if key == "Escape" then
+            ( { model | resting = False, picking = False }, Cmd.none )
+
+        else
+            ( model, Cmd.none )
+
+    else
+        handleTypedKey key model
+
+
+handleTypedKey : String -> Model -> ( Model, Cmd Msg )
+handleTypedKey key model =
     case model.mode of
         Normal ->
             normalKey key model
@@ -352,6 +605,9 @@ runAction action model =
         Vim.CycleState ->
             Actions.cycleSelected model
 
+        Vim.ToggleNote ->
+            Actions.toggleNote model
+
         Vim.Undo ->
             History.undo model
 
@@ -391,6 +647,9 @@ runAction action model =
         Vim.CycleFilter ->
             Actions.cycleFilter model
 
+        Vim.Rest ->
+            restPage model
+
         Vim.OpenCommand ->
             { model | mode = Command "" }
 
@@ -414,6 +673,10 @@ commandKey key line model =
             in
             case Commands.parse line of
                 Commands.Save ->
+                    if model.fileName == "" then
+                        ( { left | status = "Nothing to save yet: type a thought first" }, Cmd.none )
+
+                    else
                     ( { left | status = "Saved " ++ model.fileName }
                     , Ports.download { name = model.fileName, content = Org.toOrg (Sync.filePreamble model.links model.items model.preamble) (Sync.fileItems model.links model.items) }
                     )
@@ -422,6 +685,10 @@ commandKey key line model =
                     ( { left | debug = Loading, status = "Reading the store..." }, Ports.requestDebug () )
 
                 Commands.Jmap ->
+                    if model.fileName == "" then
+                        ( { left | status = "This page is not saved yet: type a thought first, then sync" }, Cmd.none )
+
+                    else
                     ( { left | status = "Syncing tasks with the JMAP stub...", syncing = Just model.fileName }
                     , Task.attempt SyncFetched (syncRequest Jmap.Client.stubUrl model.fileName (Dict.values model.links |> List.filterMap .remoteId))
                     )
@@ -429,15 +696,9 @@ commandKey key line model =
                 command ->
                     ( Commands.run command left, Cmd.none )
 
-        "Backspace" ->
-            ( { model | mode = Command (String.dropRight 1 line) }, Cmd.none )
-
         _ ->
-            if String.length key == 1 then
-                ( { model | mode = Command (line ++ key) }, Cmd.none )
-
-            else
-                ( model, Cmd.none )
+            -- Typing and Backspace are the command field's own; only Esc and Enter come here.
+            ( model, Cmd.none )
 
 
 {-| The key that was pressed. Ctrl is kept as a prefix, so Ctrl-r can redo.
@@ -498,6 +759,15 @@ openedName model =
 
         Nothing ->
             model.fileName
+
+
+{-| A thought saved on a page: the page's file name, and the text.
+-}
+draftDecoder : Decode.Decoder { file : String, text : String }
+draftDecoder =
+    Decode.map2 (\file text -> { file = file, text = text })
+        (Decode.field "file" Decode.string)
+        (Decode.field "text" Decode.string)
 
 
 {-| Connect to the server, then read the file's task list, and the tasks it

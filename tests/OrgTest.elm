@@ -114,7 +114,7 @@ suite =
                     parsed.items
                         |> Expect.equal
                             [ { id = 1, title = "Alpha", description = "first thing", keyword = Outline.Done, level = 1, tags = "", keep = "", word = "", orgId = "" }
-                            , { id = 2, title = "Plain", description = "", keyword = Outline.Todo, level = 2, tags = "", keep = "", word = "", orgId = "" }
+                            , { id = 2, title = "Plain", description = "", keyword = Outline.Note, level = 2, tags = "", keep = "", word = "", orgId = "" }
                             ]
             , test "gives the ids from the first one, and returns the next free id" <|
                 \_ ->
@@ -124,12 +124,23 @@ suite =
                     in
                     ( List.map .id parsed.items, parsed.nextId )
                         |> Expect.equal ( [ 10, 11 ], 12 )
-            , test "a headline with no keyword reads as TODO" <|
+            , test "a headline with no keyword reads as a note" <|
                 \_ ->
                     Org.parse 1 "* Plain title\n"
                         |> .items
                         |> List.map .keyword
-                        |> Expect.equal [ Outline.Todo ]
+                        |> Expect.equal [ Outline.Note ]
+            , test "a note is written without a keyword and reads back as a note" <|
+                \_ ->
+                    let
+                        parsed =
+                            Org.parse 1 "* Plain title\n"
+
+                        written =
+                            Org.toOrg parsed.preamble parsed.items
+                    in
+                    ( written, (Org.parse 1 written).items |> List.map .keyword )
+                        |> Expect.equal ( header ++ "* Plain title\n", [ Outline.Note ] )
             , test "a word in a title is not taken for a keyword unless the file declares it" <|
                 \_ ->
                     Org.parse 1 "* API design\n"
@@ -192,13 +203,13 @@ suite =
                     in
                     Org.toOrg parsed.preamble edited
                         |> Expect.equal (String.replace "** DOING Build" "** DOING Built" fixture)
-            , test "a headline with no keyword gets TODO when it is saved, the one change a round trip makes" <|
+            , test "a note stays without a keyword when it is saved" <|
                 \_ ->
                     let
                         parsed =
                             Org.parse 1 "* Plain\n"
                     in
                     Org.toOrg parsed.preamble parsed.items
-                        |> Expect.equal (header ++ "* TODO Plain\n")
+                        |> Expect.equal (header ++ "* Plain\n")
             ]
         ]

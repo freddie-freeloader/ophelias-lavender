@@ -1,9 +1,9 @@
-module Files exposing (create, normalizeName)
+module Files exposing (create, nameUnnamedPage, nameNewPage, normalizeName)
 
 {-| Starting a new, empty file. The name is kept with `.org` at the end, and
 a name that is already in the list is refused rather than replaced.
 
-@docs create, normalizeName
+@docs create, normalizeName, nameNewPage, nameUnnamedPage
 
 -}
 
@@ -11,6 +11,43 @@ import Dict
 import History
 import Load
 import Model exposing (Model)
+import Time
+import Timestamp
+
+
+{-| The name of a new page started at `posix`: the local date, then
+`thoughts.org`. A second page that day gets ` 2`, a third ` 3`, and so on, so a
+name that is already in the list is never reused.
+-}
+nameNewPage : Time.Zone -> Time.Posix -> List String -> String
+nameNewPage zone posix names =
+    let
+        date =
+            Timestamp.localDate zone posix
+
+        candidates =
+            (date ++ " thoughts.org") :: List.map (\n -> date ++ " thoughts " ++ String.fromInt n ++ ".org") (List.range 2 1000)
+    in
+    candidates
+        |> List.filter (\name -> not (List.member name names))
+        |> List.head
+        |> Maybe.withDefault (date ++ " thoughts.org")
+
+
+{-| An unnamed page that has its first thought gets a name, and is added to the
+file list. A page with no thoughts stays unnamed, so it is not saved.
+-}
+nameUnnamedPage : Time.Zone -> Time.Posix -> Model -> Model
+nameUnnamedPage zone posix model =
+    if model.fileName == "" && not (List.isEmpty model.items) then
+        let
+            name =
+                nameNewPage zone posix model.files
+        in
+        { model | fileName = name, files = Load.addFile name model.files, status = "Named the page " ++ name }
+
+    else
+        model
 
 
 {-| The file name as it is saved: trimmed, with `.org` added when it is missing.
@@ -56,6 +93,7 @@ create raw model =
                 , nextId = 1
                 , cursor = 0
                 , preamble = ""
+                , capturing = False
                 , pendingOpen = Nothing
                 , files = Load.addFile name model.files
                 , status = "Created " ++ name

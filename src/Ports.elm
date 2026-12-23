@@ -3,8 +3,13 @@ port module Ports exposing
     , download
     , itemsLoaded
     , filesLoaded
+    , draftLoaded
+    , deleteFile
+    , fieldCursor
+    , loadDraft
     , loadStored
     , requestDebug
+    , saveDraft
     , saveItems
     )
 
@@ -14,6 +19,7 @@ The glue in index.html answers each request: the saved outline (DuckDB in OPFS),
 and the store's state for the debug panel. Org files are read in Elm (see Org).
 
 @docs download, saveItems, loadStored, itemsLoaded, filesLoaded, requestDebug, debugLoaded
+@docs saveDraft, loadDraft, draftLoaded, fieldCursor
 
 -}
 
@@ -41,6 +47,33 @@ port itemsLoaded : (Decode.Value -> msg) -> Sub msg
 {-| Ask the database for the saved outline of a file name. It answers on `itemsLoaded`.
 -}
 port loadStored : String -> Cmd msg
+
+
+{-| Put the caret in the browser's field at a character count, and focus it when
+`focus` is set (on entering insert mode). The page sets it after the view is drawn.
+-}
+port fieldCursor : { caret : Int, focus : Bool } -> Cmd msg
+
+
+{-| Remove a file's saved outline, its drafts and its place in the list, from the browser's database.
+-}
+port deleteFile : String -> Cmd msg
+
+
+{-| Keep the thought being typed on a page, so a reload does not lose it. An
+empty text clears it. The page is the file name, or "" for the capture page.
+-}
+port saveDraft : { file : String, text : String } -> Cmd msg
+
+
+{-| Ask for the thought saved on a page. It answers on `draftLoaded`.
+-}
+port loadDraft : String -> Cmd msg
+
+
+{-| The thought saved on a page, as `{ file, text }`.
+-}
+port draftLoaded : (Decode.Value -> msg) -> Sub msg
 
 
 {-| Ask the glue for the store's state, for the debug panel.
