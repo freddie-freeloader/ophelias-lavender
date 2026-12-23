@@ -120,6 +120,7 @@ type Msg
     = KeyPressed String
     | SetFilter Filter
     | ClickedNew
+    | ClickedNewFile
     | FileChosen File
     | FileRead String
     | OrgParsed Decode.Value

@@ -9,6 +9,7 @@ page, so the app handles those itself.
 -}
 
 import Actions
+import Files
 import Model exposing (Model)
 import Selection
 
@@ -19,6 +20,7 @@ type Command
     | Clear
     | Help
     | Jmap
+    | New String
     | Quit
     | Unknown String
     | Empty
@@ -45,11 +47,18 @@ parse line =
         "jmap" ->
             Jmap
 
+        "new" ->
+            New ""
+
         "q" ->
             Quit
 
         other ->
-            Unknown other
+            if String.startsWith "new " other then
+                New (String.dropLeft 4 other |> String.trim)
+
+            else
+                Unknown other
 
 
 {-| Run a command that only changes the model. `Save` and `ShowDebug` are returned unchanged.
@@ -68,6 +77,9 @@ run command model =
 
         Jmap ->
             model
+
+        New name ->
+            Files.create name model
 
         Clear ->
             let
@@ -95,5 +107,5 @@ run command model =
 
 helpText : String
 helpText =
-    "j/k move  o/O add  s subtask  > < indent  e title  E description  Enter state  u undo  Ctrl-r redo  x delete  p/P paste  f filter  : command"
+    "j/k move  o/O add  s subtask  > < indent  e title  E description  Enter state  u undo  Ctrl-r redo  x delete  p/P paste  f filter  :new name  new file  : command"
 

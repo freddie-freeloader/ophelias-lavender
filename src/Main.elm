@@ -184,6 +184,9 @@ step msg model =
         ClickedNew ->
             ( Editor.addBelow model, Cmd.none )
 
+        ClickedNewFile ->
+            ( { model | mode = Command "new " }, Cmd.none )
+
         FileChosen file ->
             let
                 name =

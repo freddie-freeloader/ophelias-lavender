@@ -46,6 +46,7 @@ toolbar : Model -> Html Msg
 toolbar model =
     div [ Attr.class "toolbar" ]
         [ Button.view Button.Primary [ Events.onClick ClickedNew ] [ text "New item" ]
+        , Button.view Button.Ghost [ Events.onClick ClickedNewFile ] [ text "New file" ]
         , label [ Attr.class "btn btn-plain file-pick" ]
             [ text "Open .org"
             , input
