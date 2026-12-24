@@ -144,6 +144,7 @@ The full acceptance notes are in this file's git history, up to commit `b66c969`
 | OML0073 | A new phone is offered the garden, and Files fits its screen |
 | OML0074 | Opening is lighter, and shows a tulip while you wait |
 | OML0075 | A chip says Together, Sending or On this device |
+| OML0076 | The app opens while the Mac sleeps |
 | OML0013 | One list of keys for `?`, `:help` and the hints, checked against the README |
 | OML0033 | Give every thought a lasting org id |
 | OML0034 | Recognise synced tasks when a file is reopened |

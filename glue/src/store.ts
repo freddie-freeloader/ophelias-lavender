@@ -145,10 +145,13 @@ export async function openStore(bundleDir: string, onProgress?: (received: numbe
   }
   stats.bundle = bundle.mainModule.includes("-eh") ? "eh" : "mvp";
 
-  // The worker is started from a blob, which then imports the real script.
-  const workerUrl = URL.createObjectURL(
-    new Blob([`importScripts("${bundle.mainWorker}");`], { type: "text/javascript" }),
-  );
+  // The worker's script is fetched here, so it can come from the copy kept on the
+  // device: a worker started from a blob may not be served from it.
+  const script = await fetch(bundle.mainWorker);
+  if (!script.ok) {
+    throw new Error(`could not fetch ${bundle.mainWorker}: ${script.status}`);
+  }
+  const workerUrl = URL.createObjectURL(new Blob([await script.blob()], { type: "text/javascript" }));
   const db = new duckdb.AsyncDuckDB(new duckdb.ConsoleLogger(), new Worker(workerUrl));
   // The engine is by far the largest file, so it is fetched here, where it can be counted.
   const engine = await fetchCounted(bundle.mainModule, onProgress);

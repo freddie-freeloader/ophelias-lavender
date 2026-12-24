@@ -157,7 +157,8 @@ In Files: *Save a backup* downloads everything. *Read a backup* adds it in, and 
 #table(columns: (auto, 1fr),
   [Empty page on a new device], [Expected until it joins.],
   [On this device], [Wake the Mac, check Tailscale.],
-  [App won't open away from home], [It needs the Mac, over Tailscale.],
+  [App won't open], [Visit once while the Mac is awake.],
+  [An update isn't showing], [Close the app and open it once more.],
   [An older garden is needed], [See `copies/` on the Mac, one per day of change.],
 )
 
@@ -176,8 +177,11 @@ In Files: *Save a backup* downloads everything. *Read a backup* adds it in, and 
   #grid(columns: (1fr, 1fr), column-gutter: 6pt,
     node("DuckDB-WASM", "pages and drafts, in OPFS", c: blush),
     node("IndexedDB", "what was last agreed", c: blush))
+  #v(4pt)
+  #node("Service worker", "sw.js · a copy of the app, so it opens without the Mac", c: lilac)
 ]
 #down("HTTPS, inside your tailnet only")
+// The service worker (sw.js) keeps the app itself on the device.
 #card[
   #align(center, text(size: 8pt, fill: soft)[ON THE MAC])
   #node("tailscale serve", "offers the server to your own devices", c: lilac)
@@ -243,7 +247,7 @@ devenv shell -- handbook       # this little book
 == Still to grow
 - Choosing to keep only one of two versions.
 - Trying drying, moving and deleting across real devices.
-- Opening the app while the Mac sleeps.
+- Trying the offline copy on more phones and browsers.
 
 #v(1fr)
 #align(center)[#tulip \ #text(fill: soft)[Be gentle with yourself. The garden will wait.]]

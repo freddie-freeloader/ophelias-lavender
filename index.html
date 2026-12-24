@@ -47,6 +47,9 @@
       const mb = (bytes) => Math.round(bytes / 1e6);
       opening.querySelector("p").textContent = `The first visit brings more along. ${mb(received)} of ${mb(total)} MB.`;
     };
+    // Keep the app on this device, so it opens while the Mac sleeps. Only a
+    // release has sw.js; in development there is none.
+    navigator.serviceWorker?.register("sw.js").catch(() => {});
     try {
       await openStore("./glue/node_modules/@duckdb/duckdb-wasm/dist/", count);
     } catch (error) {
@@ -178,7 +181,7 @@
       try {
         await flushDrafts();
         const before = changes;
-        const answer = await fetch("/garden", { cache: "no-store" });
+        const answer = await fetch("/garden", { cache: "no-store", signal: AbortSignal.timeout(8000) });
         if (!answer.ok) throw new Error(`garden answered ${answer.status}`);
         const garden = await answer.json();
         const last = (await kv("readonly", (store) => store.get("agreed"))) ?? { version: 0, files: [] };
@@ -194,6 +197,7 @@
         if (!plan.same) {
           const written = await fetch("/garden", {
             method: "PUT",
+            signal: AbortSignal.timeout(60000),
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ version, files: plan.files }),
           });
@@ -235,7 +239,7 @@
         gardenSays("Joining…", true);
         try {
           await flushDrafts();
-          const answer = await fetch("/garden", { cache: "no-store" });
+          const answer = await fetch("/garden", { cache: "no-store", signal: AbortSignal.timeout(8000) });
           if (!answer.ok) throw new Error(`garden answered ${answer.status}`);
           const { version, files } = await answer.json();
           app.ports.gardenGathered.send({ version, garden: files, here: await everything() });
@@ -251,6 +255,7 @@
       try {
         const answer = await fetch("/garden", {
           method: "PUT",
+          signal: AbortSignal.timeout(60000),
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ version, files }),
         });
@@ -323,7 +328,7 @@
     soon(1500);
     // Where there is no garden server this finds nothing, and nothing is offered.
     if (!joined() && localStorage.getItem("garden-left") !== "yes") {
-      fetch("/garden", { cache: "no-store" })
+      fetch("/garden", { cache: "no-store", signal: AbortSignal.timeout(8000) })
         .then((answer) => (answer.ok ? answer.json() : null))
         .then((garden) => {
           if (garden?.files?.length > 0) {

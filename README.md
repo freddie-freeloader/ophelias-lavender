@@ -60,7 +60,12 @@ travels only if the other side left that thought alone. The address is shown whe
 `tailscale serve status`. `./serve-tailnet.sh off` stops it. Nothing is offered
 to the internet.
 
-To update, run `release` again. The Mac has to be awake and logged in.
+A device keeps its own copy of the app (`sw-template.js`, which `release` turns
+into `site/sw.js`), so after one visit it opens while the Mac sleeps.
+
+To update, run `release` again. A device fetches the new release while showing
+the old one, and shows the new one the next time it opens. The Mac has to be
+awake and logged in to share the garden.
 `:jmap` only works on a device that runs the stub itself (OML0066).
 
 ## Moving to another address
