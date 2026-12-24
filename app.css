@@ -1707,3 +1707,44 @@ body {
   min-height: 44px;
   border-radius: 22px;
 }
+
+/* The org-roam folder's screen. */
+.folder {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  max-width: 34rem;
+  line-height: 1.5;
+}
+
+.folder p,
+.folder h2,
+.folder ul {
+  margin: 0;
+}
+
+.folder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.folder ul {
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.folder-held li {
+  padding: 1rem 1.25rem;
+  border-radius: 1.4rem;
+  background: var(--color-sheet);
+}
+
+.folder-held p {
+  margin-bottom: 0.5rem;
+  overflow-wrap: anywhere;
+}

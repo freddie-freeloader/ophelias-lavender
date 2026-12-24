@@ -30,6 +30,11 @@ suite =
                     Outline.giveIds 1000 [ plain 1 "A" ]
                         |> List.map .orgId
                         |> Expect.equal [ "ml-rs-1" ]
+            , test "holds the whole of a time today, which is more than 32 bits" <|
+                \_ ->
+                    Outline.giveIds 1798108000000 [ plain 1 "A" ]
+                        |> List.map .orgId
+                        |> Expect.equal [ "ml-my1f2scg-1" ]
             , test "keeps an id that is already there" <|
                 \_ ->
                     Outline.giveIds 1000 [ setOrgId "ml-old-1" (plain 1 "A") ]

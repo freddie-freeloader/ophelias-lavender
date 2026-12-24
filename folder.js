@@ -1,0 +1,271 @@
+// The org-roam folder (OML0059). A day is saved as daily/YYYY-MM-DD.org and a
+// named file under its own name. Elm writes the text; this file reads and writes
+// the folder. A file this app did not write, or one that changed since it did, is
+// held back and never written over.
+
+const DATED = /^(\d{4}-\d\d-\d\d) thoughts(?: (\d+))?\.org$/;
+
+function database() {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("mentalLog-folder", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("kv");
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+  });
+}
+
+async function kv(mode, run) {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction("kv", mode);
+    const request = run(transaction.objectStore("kv"));
+    transaction.oncomplete = () => resolve(request.result);
+    transaction.onerror = () => reject(transaction.error);
+  });
+}
+
+const get = (key) => kv("readonly", (store) => store.get(key));
+const put = (key, value) => kv("readwrite", (store) => store.put(value, key));
+const remove = (key) => kv("readwrite", (store) => store.delete(key));
+const forgetWritten = () => kv("readwrite", (store) => store.delete(IDBKeyRange.bound("written:", "written:\uffff")));
+
+async function locate(root, path, create) {
+  const parts = path.split("/");
+  const name = parts.pop();
+  let directory = root;
+  for (const part of parts) directory = await directory.getDirectoryHandle(part, { create });
+  return directory.getFileHandle(name, { create });
+}
+
+async function read(root, path) {
+  try {
+    const handle = await locate(root, path, false);
+    return await (await handle.getFile()).text();
+  } catch (error) {
+    if (error.name === "NotFoundError") return "";
+    throw error;
+  }
+}
+
+async function write(root, path, text) {
+  const writable = await (await locate(root, path, true)).createWritable();
+  await writable.write(text);
+  await writable.close();
+}
+
+export function startFolder({ app, listFiles, loadItems }) {
+  const supported = typeof window.showDirectoryPicker === "function";
+  const waiting = new Map();
+  let nextKey = 0;
+  let held = [];
+  let message = "";
+  let queue = Promise.resolve();
+  let timer;
+
+  app.ports.composed.subscribe(({ key, text }) => {
+    waiting.get(key)?.(text);
+    waiting.delete(key);
+  });
+
+  const compose = (request) =>
+    new Promise((resolve) => {
+      const key = ++nextKey;
+      waiting.set(key, resolve);
+      app.ports.composeWanted.send({ key, ...request });
+    });
+
+  // What goes in the folder: one entry for each day, and one for each named file.
+  async function targets() {
+    const days = new Map();
+    const named = [];
+    for (const file of await listFiles()) {
+      const dated = DATED.exec(file);
+      if (dated) {
+        const [, date, number = "1"] = dated;
+        if (!days.has(date)) days.set(date, []);
+        days.get(date).push({ file, number: Number(number) });
+      } else if (!/[/\\]/.test(file) && !file.startsWith(".")) {
+        named.push({ path: file, date: "", files: [file] });
+      }
+    }
+    const daily = [...days].map(([date, pages]) => ({
+      path: `daily/${date}.org`,
+      date,
+      files: pages.sort((a, b) => a.number - b.number).map((page) => page.file),
+    }));
+    return [...daily, ...named];
+  }
+
+  async function textFor(target, existing, addOnly) {
+    const pages = [];
+    for (const file of target.files) {
+      const { preamble, items } = await loadItems(file);
+      pages.push({ name: file, preamble, items });
+    }
+    return compose({ date: target.date, existing, addOnly, pages });
+  }
+
+  const connection = async () => ((await get("connected")) ? await get("handle") : undefined);
+  const allowed = async (handle) =>
+    !handle.queryPermission || (await handle.queryPermission({ mode: "readwrite" })) === "granted";
+
+  async function report() {
+    const handle = await connection();
+    app.ports.folderState.send({
+      supported,
+      name: handle?.name ?? "",
+      paused: !!handle && !(await allowed(handle)),
+      held: handle ? held : [],
+      message,
+    });
+  }
+
+  async function saveOne(root, target) {
+    const existing = await read(root, target.path);
+    const record = await get(`written:${target.path}`);
+    const addOnly = !!record?.addOnly;
+    if (!addOnly && record && existing === "") {
+      held.push({ path: target.path, why: "removed", canAdd: true });
+      return;
+    }
+    const foreign = !addOnly && existing !== "" && existing !== record?.text;
+    const text = await textFor(target, existing, addOnly);
+    if (text === "") return false;
+    if (text !== existing) {
+      if (foreign) {
+        held.push({ path: target.path, why: record ? "changed" : "there", canAdd: target.date !== "" });
+        return;
+      }
+      await write(root, target.path, text);
+    }
+    await put(`written:${target.path}`, { text, addOnly });
+    // Say so when the pages already in the day are no longer the ones kept here.
+    if (addOnly && (await textFor(target, text, false)) !== text) {
+      held.push({ path: target.path, why: "apart", canAdd: false });
+    }
+    return true;
+  }
+
+  async function saveAll() {
+    const root = await connection();
+    held = [];
+    message = "";
+    if (root && (await allowed(root))) {
+      try {
+        let saved = 0;
+        for (const target of await targets()) if (await saveOne(root, target)) saved++;
+        if (saved > 0) message = "Saved to the folder.";
+        else if (held.length === 0) message = "Nothing to save yet. Your next thought goes here.";
+      } catch (error) {
+        console.error("could not save to the folder", error);
+        message = "Could not write to the folder. Your pages are still safe here.";
+      }
+    }
+    await report();
+  }
+
+  // One thing at a time, so two saves never write the same file together.
+  const enqueue = (run) => {
+    queue = queue.then(run).catch((error) => console.error("folder", error));
+    return queue;
+  };
+
+  async function choose() {
+    let handle;
+    try {
+      handle = await window.showDirectoryPicker({ mode: "readwrite" });
+    } catch (error) {
+      if (error.name === "AbortError") return;
+      throw error;
+    }
+    const before = await get("handle");
+    if (!before || !(await before.isSameEntry(handle))) await forgetWritten();
+    await put("handle", handle);
+    await put("connected", true);
+    await enqueue(saveAll);
+  }
+
+  async function download() {
+    const files = [];
+    for (const target of await targets()) {
+      const text = await textFor(target, "", false);
+      if (text !== "") files.push({ name: `roam/${target.path}`, text });
+    }
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(zip(files));
+    link.download = "mental-log-roam.zip";
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  app.ports.folderDo.subscribe(async ({ action, path }) => {
+    try {
+      if (action === "choose") await choose();
+      else if (action === "zip") await enqueue(download);
+      else if (action === "allow") {
+        await (await connection()).requestPermission({ mode: "readwrite" });
+        await enqueue(saveAll);
+      } else if (action === "disconnect") {
+        await enqueue(async () => {
+          await put("connected", false);
+          message = "Disconnected. The files are still in your folder.";
+          await report();
+        });
+      } else if (action === "add") {
+        await enqueue(async () => {
+          const root = await connection();
+          const existing = await read(root, path);
+          if (existing === "") await remove(`written:${path}`);
+          else await put(`written:${path}`, { text: existing, addOnly: true });
+          await saveAll();
+        });
+      } else await enqueue(saveAll);
+    } catch (error) {
+      console.error("folder", error);
+      message = "That did not work. Nothing was changed.";
+      await report();
+    }
+  });
+
+  enqueue(saveAll);
+
+  return {
+    // Called after each change to the saved pages; waits for a pause in typing.
+    changed() {
+      clearTimeout(timer);
+      timer = setTimeout(() => enqueue(saveAll), 1500);
+    },
+  };
+}
+
+// A .zip without compression, for browsers that cannot open a folder.
+function zip(files) {
+  const table = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (bytes) => (bytes.reduce((c, b) => table[(c ^ b) & 255] ^ (c >>> 8), 0xffffffff) ^ 0xffffffff) >>> 0;
+  const record = (size, fields) => {
+    const view = new DataView(new ArrayBuffer(size));
+    for (const [offset, value, width] of fields) view[width === 2 ? "setUint16" : "setUint32"](offset, value, true);
+    return new Uint8Array(view.buffer);
+  };
+  const encoder = new TextEncoder();
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  for (const file of files) {
+    const name = encoder.encode(file.name);
+    const data = encoder.encode(file.text);
+    const sum = crc(data);
+    // Bit 11 says the names are UTF-8.
+    const local = record(30, [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x800, 2], [14, sum, 4], [18, data.length, 4], [22, data.length, 4], [26, name.length, 2]]);
+    central.push(record(46, [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x800, 2], [16, sum, 4], [20, data.length, 4], [24, data.length, 4], [28, name.length, 2], [42, offset, 4]]), name);
+    parts.push(local, name, data);
+    offset += local.length + name.length + data.length;
+  }
+  const size = central.reduce((total, part) => total + part.length, 0);
+  const end = record(22, [[0, 0x06054b50, 4], [8, files.length, 2], [10, files.length, 2], [12, size, 4], [16, offset, 4]]);
+  return new Blob([...parts, ...central, end], { type: "application/zip" });
+}

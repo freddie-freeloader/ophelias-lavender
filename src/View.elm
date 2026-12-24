@@ -25,6 +25,7 @@ import Book
 import Earlier
 import Flora
 import FilesRoom
+import FolderRoom
 import Commands
 import Quiet
 import Rooms
@@ -35,7 +36,7 @@ import Store
 
 view : Model -> Html Msg
 view model =
-    div [ Attr.classList [ ( "app", True ), ( "app-files", model.tending && not model.resting ), ( "app-book", model.resting && model.book ) ] ]
+    div [ Attr.classList [ ( "app", True ), ( "app-files", model.tending && not model.resting && not model.folderOpen ), ( "app-book", model.resting && model.book ) ] ]
         [ TopBar.view []
             [ div [ Attr.class "brand" ]
                 [ div [ Attr.class "brand-copy" ]
@@ -44,7 +45,10 @@ view model =
                     ]
                 ]
             ]
-        , if model.resting then
+        , if model.folderOpen then
+            Html.main_ [ Attr.class "todo-panel" ] [ FolderRoom.view { act = FolderDo, close = CloseFolder } model.folder ]
+
+          else if model.resting then
             Html.main_ [ Attr.class "todo-panel" ] [ restView model, quietStatus model ]
 
           else if not model.tending then

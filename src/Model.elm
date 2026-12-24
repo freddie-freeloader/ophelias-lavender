@@ -18,6 +18,7 @@ module Model exposing
 
 -}
 
+import FolderRoom
 import Buffer
 import Dict exposing (Dict)
 import File exposing (File)
@@ -178,6 +179,8 @@ type alias Model =
     , tending : Bool
     , looking : Bool
     , pendingShow : Maybe Show
+    , folder : FolderRoom.State
+    , folderOpen : Bool
     , shelf : Maybe (List Store.Shelf)
     , previews : Maybe (List Store.PagePreview)
     , bookHome : String
@@ -187,6 +190,11 @@ type alias Model =
 type Msg
     = KeyPressed String
     | SetFilter Filter
+    | OpenFolder
+    | CloseFolder
+    | FolderDo String String
+    | FolderChanged Decode.Value
+    | ComposeWanted Decode.Value
     | ClickedNew
     | ClickedNewFile
     | FileChosen File
@@ -308,6 +316,8 @@ initialModel =
     , tending = True
     , looking = False
     , pendingShow = Nothing
+    , folder = FolderRoom.unknown
+    , folderOpen = False
     , shelf = Nothing
     , previews = Nothing
     , bookHome = ""

@@ -10,6 +10,10 @@ port module Ports exposing
     , backlinksOf
     , backlinksFound
     , saveSetting
+    , folderDo
+    , folderState
+    , composeWanted
+    , composed
     , searchResults
     , fieldCursor
     , loadDraft
@@ -24,13 +28,33 @@ port module Ports exposing
 The glue in index.html answers each request: the saved outline (DuckDB in OPFS),
 and the store's state for the debug panel. Org files are read in Elm (see Org).
 
-@docs bookLoaded, requestBook, pagesLoaded, requestPages, download, saveItems, loadStored, itemsLoaded, filesLoaded, requestDebug, debugLoaded
+@docs folderDo, folderState, composeWanted, composed, bookLoaded, requestBook, pagesLoaded, requestPages, download, saveItems, loadStored, itemsLoaded, filesLoaded, requestDebug, debugLoaded
 @docs saveDraft, loadDraft, draftLoaded, fieldCursor
 
 -}
 
 import Json.Decode as Decode
 import Json.Encode as Encode
+
+
+{-| Ask for something to be done with the org-roam folder.
+-}
+port folderDo : { action : String, path : String } -> Cmd msg
+
+
+{-| Whether a folder is connected, and what was held back.
+-}
+port folderState : (Decode.Value -> msg) -> Sub msg
+
+
+{-| A request for the text of a file in the folder.
+-}
+port composeWanted : (Decode.Value -> msg) -> Sub msg
+
+
+{-| The answer to `composeWanted`.
+-}
+port composed : Encode.Value -> Cmd msg
 
 
 {-| Ask the page to download a file.

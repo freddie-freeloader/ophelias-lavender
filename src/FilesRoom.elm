@@ -110,6 +110,7 @@ side model =
                     ]
                     []
                 ]
+            , Button.view Button.Plain [ Events.onClick OpenFolder ] [ text "Emacs folder" ]
             , Button.view Button.Plain [ Events.onClick ClickedDone ] [ text "Done for now" ]
             ]
         ]

@@ -90,7 +90,8 @@ toBase36 number =
         String.slice number (number + 1) "0123456789abcdefghijklmnopqrstuvwxyz"
 
     else
-        toBase36 (number // 36) ++ toBase36 (modBy 36 number)
+        -- Not `//`, which cuts to 32 bits: the time in milliseconds is larger than that.
+        toBase36 (floor (toFloat number / 36)) ++ toBase36 (modBy 36 number)
 
 
 {-| The org-mode spelling of a keyword, as written in a file.

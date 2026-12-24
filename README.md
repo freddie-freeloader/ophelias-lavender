@@ -187,6 +187,43 @@ The side list, or the menu on a narrow screen, switches between the saved files.
 - Dried thoughts are kept beside the file in the browser store. A saved `.org`
   download does not include them; `:archive` does.
 
+## A day in org-roam
+
+One day is one org-roam daily file, `daily/YYYY-MM-DD.org`. The file has its own
+`:ID:` and `#+title:`, and each page is a headline with its thoughts below it:
+
+```org
+:PROPERTIES:
+:ID: ml-day-2026-12-24
+:END:
+#+title: 2026-12-24
+#+TODO: TODO DOING | DONE
+
+* Page 1
+:PROPERTIES:
+:ML_PAGE: 2026-12-24 thoughts.org
+:END:
+** TODO The kitchen light is too bright
+```
+
+`:ML_PAGE:` names the page, so you can rename its headline in Emacs. Headlines
+you add yourself, and an id org-roam gave the file, are kept.
+
+### The folder
+
+In Files, **Emacs folder** connects your org-roam folder. From then on each day is
+saved to `daily/`, and each named file under its own name, shortly after it changes.
+
+- A file that was already there, or changed or was removed outside the app, is
+  left as it is, and the screen says which. You can then add your new pages to a
+  day; the pages already in it are not replaced after that.
+- Saving is one way: an edit made in Emacs does not show in the app (OML0061).
+- Dried thoughts are not in these files. Deleting or renaming a page in the app
+  leaves the folder's copy.
+- **Disconnect** stops saving and leaves the files.
+- Choosing a folder needs a Chromium-based browser. Others offer **Download a
+  folder**, a `.zip`.
+
 ## Sync with a JMAP Task server
 
 `:jmap` syncs the current file's tasks with the server at

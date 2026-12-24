@@ -15,6 +15,8 @@
     // saved outline. Built by `glue-build`.
     import { openStore, listFiles, loadItems, saveItems, deleteFile, searchAll, taggedAcross, backlinksTo, driedShelves, pagePreviews, saveDraft, flushDrafts, loadDraft, debugInfo } from "./glue/dist/store.bundle.js";
 
+    import { startFolder } from "./folder.js";
+
     await openStore("./glue/node_modules/@duckdb/duckdb-wasm/dist/");
     const app = Elm.Main.init({
       flags: {
@@ -25,6 +27,7 @@
     });
 
     // Elm sends the whole outline of a file after each change; the store replaces that file's rows.
+    let folder;
     // Elm keeps the thought being typed; the glue keeps it in the store, so a reload finds it.
     app.ports.saveDraft.subscribe(({ file, text }) => saveDraft(file, text));
     app.ports.searchAll.subscribe((text) => {
@@ -56,7 +59,7 @@
     requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("field")?.focus()));
     // Garden and suggestion settings are kept in this browser, so they hold on the next visit.
     app.ports.saveSetting.subscribe(({ name, value }) => localStorage.setItem(`mentalLog.${name}`, value));
-    app.ports.deleteFile.subscribe((file) => deleteFile(file).catch((error) => console.error("could not delete the file", error)));
+    app.ports.deleteFile.subscribe((file) => deleteFile(file).then(() => folder?.changed()).catch((error) => console.error("could not delete the file", error)));
 
     // Put the caret in the field where the model has it, and focus it when a field opens.
     // Twice after a frame, so the view has been drawn first.
@@ -85,7 +88,7 @@
     });
 
     app.ports.saveItems.subscribe(({ file, preamble, folded, dried, items, links }) => {
-      saveItems(file, preamble, folded, dried, items, links).catch((error) => console.error("could not save outline", error));
+      saveItems(file, preamble, folded, dried, items, links).then(() => folder?.changed()).catch((error) => console.error("could not save outline", error));
     });
 
     // Elm asks for the saved outline of a file it is about to open.
@@ -106,6 +109,8 @@
     // The capture page starts with the thought that was being typed on it, if any.
     app.ports.draftLoaded.send({ file: "", text: await loadDraft("") });
     // The page starts empty; the saved files are only read when one is chosen.
+
+    folder = startFolder({ app, listFiles, loadItems });
 
     // Elm asks for a file; save it through a temporary link.
     app.ports.download.subscribe(({ name, content }) => {

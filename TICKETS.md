@@ -59,11 +59,20 @@ IDs are never reused. Details are [below](#tickets).
 | OML0048 | Feature | The pressed-flower book |
 | OML0036 | Feature | Dailies: look back by day |
 
+### Next: org-roam 🌿
+
+One file per day (OML0037). Mockups: boards 14 to 17.
+
+| ID | Type | Title |
+| --- | --- | --- |
+| OML0059 | Feature | Connect an org-roam folder |
+| OML0060 | Feature | Link thoughts and org-roam notes |
+| OML0061 | Feature | Read Emacs edits back into the app |
+
 ### To decide 🤔
 
 | ID | Type | Title |
 | --- | --- | --- |
-| OML0037 | Decision | Dailies: how pages map to org-roam's daily files |
 | OML0012 | Decision | Decide whether `WAITING` is a real state |
 | OML0018 | Decision | Decide the future of the JMAP stub, and its login |
 | OML0022 | Decision | Policy for updating the `vendor/ophelias-flowers` submodule |
@@ -83,7 +92,6 @@ IDs are never reused. Details are [below](#tickets).
 - On a real phone, including whether the keyboard opens without a tap (OML0051).
 - In the light theme.
 - A move between files followed by a real `:jmap` against the stub (OML0057); covered by tests only.
-- In Emacs: that org-roam accepts the `ml-` ids, which are not UUIDs (OML0033).
 - `Enter` on a focused toolbar button (OML0021).
 
 ## Small gaps 🤏
@@ -108,6 +116,8 @@ The full acceptance notes are in this file's git history, up to commit `b66c969`
 | OML0008 | Undo after `:new` brings back the previous file's tasks |
 | OML0023 | Keep each file's tasks separate in sync |
 | OML0032 | Keep everything in an `.org` file, even what the app does not know |
+| OML0037 | Decided: an org-roam day is one file, with each page under its own headline |
+| OML0058 | Save a day as one org-roam daily file |
 | OML0033 | Give every thought a lasting org id |
 | OML0034 | Recognise synced tasks when a file is reopened |
 | OML0002 | Make task creates safe to retry |
@@ -229,19 +239,6 @@ Mockup: screen 7, "The pressed-flower book".
 
 **Files:** `src/View.elm`, `src/Files.elm`, `src/Main.elm`, `src/Vim.elm`, `README.md`
 
-## OML0037: Dailies: how pages map to org-roam's daily files
-
-**Type:** Decision · **Status:** Open · **Depends on:** OML0025
-
-Every visit starts a new page, so one day can have several. By default, org-roam keeps one file per day.
-
-**Acceptance**
-- Decide what saving a day gives: one file per page, or one file for the day with each page under its own headline.
-- Decide on a file name and title that org-roam recognises.
-- The README describes the choice.
-
-**Files:** `src/Org.elm`, `src/Files.elm`, `README.md`
-
 ## OML0013: One source for the key list, shared by `?`, `:help` and the README
 
 **Type:** Chore · **Status:** Open
@@ -344,3 +341,63 @@ The repository has no git remote yet, and 22 Elm files in `src` and `tests` fail
 - The README mentions the policy.
 
 **Files:** `.gitmodules`, `README.md`
+
+## OML0058: Save a day as one org-roam daily file
+
+**Type:** Feature · **Status:** Done · **Depends on:** OML0037
+
+**Acceptance**
+- A day is saved as `daily/YYYY-MM-DD.org`, with a file `:ID:` and `#+title: YYYY-MM-DD`.
+- Each page is a headline, with its thoughts one level below. Nothing in a page is lost.
+- Reading the file back gives the same pages. Text added in Emacs is kept.
+- org-roam in Emacs accepts the file and its `ml-` ids. Check this first.
+- The README describes the choice.
+
+**Files:** `src/Org.elm`, `src/Files.elm`, `README.md`
+
+## OML0059: Connect an org-roam folder
+
+**Type:** Feature · **Status:** Part done · **Depends on:** OML0058
+
+Mockup: board 14. Board 15 showed the choice that is now made.
+
+**Left:** saving works with a real folder. Check there that a file edited in Emacs is held back (tested
+with a private browser folder), and try the `.zip` button in Firefox or Safari. The preview of notes
+(board 16) moves to OML0060.
+
+**Acceptance**
+- Nothing is read or written until a folder is chosen.
+- Notes written in Emacs are never rewritten without asking.
+- A change made in Emacs since the last save is not overwritten.
+- Where the browser cannot open a folder, it can be downloaded as a `.zip`.
+- The folder can be disconnected, and its files stay.
+
+**Files:** `src/View.elm`, `src/Main.elm`, `glue/src/store.ts`, `app.css`
+
+## OML0060: Link thoughts and org-roam notes
+
+**Type:** Feature · **Status:** Open · **Depends on:** OML0059
+
+Mockups: boards 16 and 17.
+
+**Acceptance**
+- An opened thought lists the notes that link to it.
+- **Connect to a note** writes an org `id:` link.
+- A file without an `:ID:` is left alone.
+- Nothing pops up while writing.
+
+**Files:** `src/Garden.elm`, `src/Main.elm`, `src/Org.elm`
+
+## OML0061: Read Emacs edits back into the app
+
+**Type:** Feature · **Status:** Open · **Depends on:** OML0059
+
+Saving is one way for now: an edit made in Emacs stays in the file and does not show in the app.
+
+**Proposed, not yet agreed**
+- Thoughts edited or added under a page in a daily file show in the app.
+- A thought changed in both places is kept in both versions.
+- A thought deleted in Emacs is dried, not removed.
+- Only pages the app wrote are read. Nothing pops up while writing.
+
+**Files:** `src/Day.elm`, `src/FolderRoom.elm`, `src/Main.elm`, `folder.js`

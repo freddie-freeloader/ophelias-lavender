@@ -46,6 +46,7 @@ import Rooms
 import Dry
 import File
 import Json.Decode as Decode
+import FolderRoom
 import Files
 import Load
 import Model exposing (DebugPanel(..), Filter(..), Mode(..), Model, Msg(..), Part(..), Show(..), initialModel)
@@ -101,6 +102,8 @@ subscriptions _ =
         , Ports.bookLoaded BookLoaded
         , Ports.pagesLoaded PagesLoaded
         , Ports.filesLoaded FilesLoaded
+        , Ports.folderState FolderChanged
+        , Ports.composeWanted ComposeWanted
         , Time.every 200 Tick
         ]
 
@@ -906,8 +909,12 @@ updateNow msg model =
                 settled
     in
     let
-        named =
+        unstamped =
             Files.nameUnnamedPage next.zone (Time.millisToPosix next.nowMillis) next
+
+        -- Ids are given before the save, so the newest thought is stored with one.
+        named =
+            { unstamped | items = Outline.giveIds unstamped.nowMillis unstamped.items }
     in
     if needsSave msg model named then
         ( named, Cmd.batch [ cmd, Ports.saveItems (Store.encodeSave named.fileName named.preamble named.folded named.dried named.items named.links) ] )
@@ -1372,7 +1379,29 @@ step msg model =
                 )
 
         KeyPressed key ->
-            handleKey key model
+            if not model.folderOpen then
+                handleKey key model
+
+            else if key == "Escape" then
+                ( { model | folderOpen = False }, Cmd.none )
+
+            else
+                ( model, Cmd.none )
+
+        OpenFolder ->
+            ( { model | folderOpen = True, mode = Normal }, Cmd.none )
+
+        CloseFolder ->
+            ( { model | folderOpen = False }, Cmd.none )
+
+        FolderDo action path ->
+            ( model, Ports.folderDo { action = action, path = path } )
+
+        FolderChanged value ->
+            ( { model | folder = Result.withDefault model.folder (Decode.decodeValue FolderRoom.stateDecoder value) }, Cmd.none )
+
+        ComposeWanted value ->
+            ( model, FolderRoom.compose value |> Maybe.map Ports.composed |> Maybe.withDefault Cmd.none )
 
         SetFilter filter ->
             ( moveCursor 0 { model | filter = filter, cursor = 0 }, Cmd.none )
