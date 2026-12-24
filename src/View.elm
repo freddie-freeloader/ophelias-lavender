@@ -6,6 +6,7 @@ module View exposing (typing, view)
 
 -}
 
+import GardenRoom
 import Keys
 import DebugView
 import Editor
@@ -37,7 +38,7 @@ import Store
 
 view : Model -> Html Msg
 view model =
-    div [ Attr.classList [ ( "app", True ), ( "app-files", model.tending && not model.resting && not model.folderOpen ), ( "app-book", model.resting && model.book ) ] ]
+    div [ Attr.classList [ ( "app", True ), ( "app-files", model.tending && not model.resting && not model.folderOpen && not model.gardenOpen ), ( "app-book", model.resting && model.book ) ] ]
         [ TopBar.view []
             [ div [ Attr.class "brand" ]
                 [ div [ Attr.class "brand-copy" ]
@@ -46,7 +47,11 @@ view model =
                     ]
                 ]
             ]
-        , if model.folderOpen then
+        , if model.gardenOpen then
+            Html.main_ [ Attr.class "todo-panel" ]
+                [ GardenRoom.view { join = GardenDo "join", leave = GardenDo "leave", close = CloseGarden } model.garden ]
+
+          else if model.folderOpen then
             Html.main_ [ Attr.class "todo-panel" ] [ FolderRoom.view
                     { act = FolderDo
                     , close = CloseFolder
@@ -61,10 +66,10 @@ view model =
                 ]
 
           else if model.resting then
-            Html.main_ [ Attr.class "todo-panel" ] [ restView model, quietStatus model ]
+            Html.main_ [ Attr.class "todo-panel" ] [ restView model, quietStatus model, gardenLine model ]
 
           else if not model.tending then
-            Html.main_ [ Attr.class "todo-panel" ] [ catchView model ]
+            Html.main_ [ Attr.class "todo-panel" ] [ catchView model, gardenLine model ]
 
           else
             Html.main_ [ Attr.classList [ ( "todo-panel", True ), ( "files", True ), ( "is-typing", typing model ) ] ]
@@ -150,6 +155,13 @@ catchView model =
                 Button.view Button.Plain [ Events.onClick ClickedDone ] [ text "Done for now" ]
             ]
         ]
+
+
+{-| Whether this device is together with the others, said quietly.
+-}
+gardenLine : Model -> Html Msg
+gardenLine model =
+    p [ Attr.class "quiet-status" ] [ text model.garden.line ]
 
 
 {-| In the quiet rooms a message is shown as words, with no mode or command.

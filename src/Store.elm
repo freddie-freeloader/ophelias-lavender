@@ -1,11 +1,11 @@
-module Store exposing (PagePreview, Preview, previewsDecoder, Shelf, shelfDecoder, DebugInfo, DriedBatch, Hit, Results, Stored, StoredFile, TableRow, debugDecoder, driedItems, encodeItems, encodeSave, filesDecoder, hitsDecoder, itemsDecoder, linksDecoder, nextIdAfter, storedDecoder)
+module Store exposing (PagePreview, Preview, previewsDecoder, Shelf, shelfDecoder, DebugInfo, DriedBatch, Hit, Results, Stored, StoredFile, TableRow, debugDecoder, driedItems, encodeItems, encodeSave, encodeStored, noLinks, filesDecoder, hitsDecoder, itemsDecoder, linksDecoder, nextIdAfter, storedDecoder)
 
 {-| Turning the outline into JSON for the DuckDB store, and back.
 
 The browser side (glue/src/store.ts) keeps the rows in DuckDB-WASM, which is
 persisted in OPFS. Elm only needs the JSON shape.
 
-@docs PagePreview, Preview, previewsDecoder, Shelf, shelfDecoder, encodeItems, encodeSave, itemsDecoder, storedDecoder, filesDecoder, nextIdAfter, debugDecoder
+@docs encodeStored, noLinks, PagePreview, Preview, previewsDecoder, Shelf, shelfDecoder, encodeItems, encodeSave, itemsDecoder, storedDecoder, filesDecoder, nextIdAfter, debugDecoder
 @docs DebugInfo, Stored, TableRow, StoredFile
 
 -}
@@ -84,6 +84,28 @@ encodeSave file preamble folded dried items links =
         , ( "dried", Encode.list encodeDriedBatch dried )
         , ( "items", encodeItems items )
         , ( "links", Encode.list encodeLink (Dict.toList links) )
+        ]
+
+
+{-| A file with no sync links.
+-}
+noLinks : Dict Int Link
+noLinks =
+    Dict.empty
+
+
+{-| A whole saved file, in the shape `storedDecoder` reads.
+-}
+encodeStored : Stored -> Encode.Value
+encodeStored stored =
+    Encode.object
+        [ ( "file", Encode.string stored.file )
+        , ( "savedAt", Maybe.withDefault Encode.null (Maybe.map Encode.int stored.savedAt) )
+        , ( "preamble", Encode.string stored.preamble )
+        , ( "folded", Encode.list Encode.int stored.folded )
+        , ( "dried", Encode.list encodeDriedBatch stored.dried )
+        , ( "items", encodeItems stored.items )
+        , ( "links", Encode.list encodeLink (Dict.toList stored.links) )
         ]
 
 

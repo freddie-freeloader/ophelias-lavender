@@ -29,6 +29,7 @@ the outline is saved whenever its items change.
 
 import Keys
 import Actions
+import Arrive
 import Backup
 import Browser
 import Browser.Events
@@ -57,6 +58,8 @@ import Org
 import Outline
 import Ports
 import Selection exposing (moveCursor, visible)
+import GardenRoom
+import SharedGarden
 import Store
 import Set
 import Sync
@@ -108,6 +111,10 @@ subscriptions _ =
         , Ports.folderState FolderChanged
         , Ports.filesGathered FilesGathered
         , Ports.incomingWanted IncomingWanted
+        , Ports.gardenState GardenChanged
+        , Ports.gardenGathered GardenGathered
+        , Ports.syncGathered SyncGathered
+        , Ports.syncApply SyncApply
         , Ports.composeWanted ComposeWanted
         , Time.every 200 Tick
         ]
@@ -1419,7 +1426,10 @@ step msg model =
                 keepAs name { model | picking = False, pickedFile = "" }
 
         KeyPressed key ->
-            if not model.folderOpen then
+            if model.gardenOpen then
+                ( { model | gardenOpen = key /= "Escape" }, Cmd.none )
+
+            else if not model.folderOpen then
                 handleKey key model
 
             else if key == "Escape" then
@@ -1451,6 +1461,32 @@ step msg model =
         TakeBackIncoming ->
             ReadBack.takeBack model
                 |> Tuple.mapSecond (List.map saveStored >> Cmd.batch)
+
+        OpenGarden ->
+            ( { model | gardenOpen = True, mode = Normal }, Ports.gardenDo "look" )
+
+        CloseGarden ->
+            ( { model | gardenOpen = False }, Cmd.none )
+
+        GardenDo action ->
+            ( model, Ports.gardenDo action )
+
+        GardenChanged value ->
+            ( { model | garden = Result.withDefault model.garden (Decode.decodeValue GardenRoom.stateDecoder value) }, Cmd.none )
+
+        GardenGathered value ->
+            ( model, SharedGarden.join value |> Maybe.map Ports.joinGarden |> Maybe.withDefault (Ports.gardenDo "failed") )
+
+        SyncGathered value ->
+            ( model, Ports.syncPlanned (Arrive.gathered value model) )
+
+        SyncApply value ->
+            case Arrive.apply value model of
+                Just ( next, saves, deletes ) ->
+                    ( next, Cmd.batch (Ports.syncApplied True :: List.map saveStored saves ++ List.map Ports.deleteFile deletes) )
+
+                Nothing ->
+                    ( model, Ports.syncApplied False )
 
         OpenFolder ->
             ( { model | folderOpen = True, mode = Normal }, Cmd.none )

@@ -29,6 +29,7 @@ import Json.Decode as Decode
 import Outline exposing (Item)
 import Links
 import Set exposing (Set)
+import GardenRoom
 import Store
 import Sync exposing (Link, Plan)
 import Time
@@ -181,6 +182,8 @@ type alias Model =
     , pendingShow : Maybe Show
     , folder : FolderRoom.State
     , folderOpen : Bool
+    , gardenOpen : Bool
+    , garden : GardenRoom.State
     , backup : Maybe String
     , readBack : List Store.Stored
     , shelf : Maybe (List Store.Shelf)
@@ -198,6 +201,13 @@ type Msg
     | FilesGathered Decode.Value
     | IncomingWanted Decode.Value
     | TakeBackIncoming
+    | OpenGarden
+    | CloseGarden
+    | GardenDo String
+    | GardenChanged Decode.Value
+    | GardenGathered Decode.Value
+    | SyncGathered Decode.Value
+    | SyncApply Decode.Value
     | OpenFolder
     | CloseFolder
     | FolderDo String String
@@ -325,6 +335,8 @@ initialModel =
     , pendingShow = Nothing
     , folder = FolderRoom.unknown
     , folderOpen = False
+    , gardenOpen = False
+    , garden = GardenRoom.unknown
     , backup = Nothing
     , readBack = []
     , shelf = Nothing

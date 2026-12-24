@@ -23,7 +23,7 @@ cp "$duckdb"/duckdb-{mvp,eh}.wasm "$duckdb"/duckdb-browser-{mvp,eh}.worker.js "s
 
 # The page as it is, without the script that reloads it after a rebuild.
 sed '/<!-- dev-reload -->/,/<!-- \/dev-reload -->/d' index.html > site/index.html
-if grep -q "dev-reload\|setInterval" site/index.html; then
+if grep -q "dev-reload\|method: \"HEAD\"" site/index.html; then
   echo "The reload script is still in site/index.html." >&2
   exit 1
 fi

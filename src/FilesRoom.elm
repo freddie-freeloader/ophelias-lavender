@@ -110,6 +110,7 @@ side model =
                     ]
                     []
                 ]
+            , Button.view Button.Plain [ Events.onClick OpenGarden ] [ text "Shared garden" ]
             , Button.view Button.Plain [ Events.onClick OpenFolder ] [ text "Emacs folder" ]
             , Button.view Button.Plain [ Events.onClick SaveBackup ] [ text "Save a backup" ]
             , label [ Attr.class "btn btn-plain file-pick" ]

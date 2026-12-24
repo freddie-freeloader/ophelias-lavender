@@ -1,23 +1,36 @@
 #!/usr/bin/env bash
-# Serve site/ from this Mac to your tailnet only (OML0066). Run `release` first.
+# Serve site/ and the shared garden from this Mac to your tailnet only (OML0066,
+# OML0068). Run `release` and `garden-build` first.
 #
 #   ./serve-tailnet.sh on    start now, and again after each login
 #   ./serve-tailnet.sh off   stop, and remove both again
 #
-# A small web server listens on this Mac only; `tailscale serve` offers it to your
-# own devices over HTTPS. Nothing is offered to the internet (no `funnel`).
+# The garden server (jmap-stub/src/bin/garden.rs) listens on this Mac only;
+# `tailscale serve` offers it to your own devices over HTTPS. Nothing is offered
+# to the internet (no `funnel`). `off` leaves the garden where it is.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 label=flowers.ophelia.mental-log
 plist="$HOME/Library/LaunchAgents/$label.plist"
 port=8010
+built=jmap-stub/target/release/garden
+# Outside the repository, so `release` and `git clean` never touch the garden.
+home="$HOME/Library/Application Support/mental-log"
 tailscale=$(command -v tailscale || echo /Applications/Tailscale.app/Contents/MacOS/Tailscale)
 
 case "${1:-}" in
   on)
     [ -f site/index.html ] || { echo "site/ is missing: run release first." >&2; exit 1; }
-    mkdir -p "$(dirname "$plist")"
+    [ -x "$built" ] || { echo "The server is missing: run garden-build first." >&2; exit 1; }
+    mkdir -p "$(dirname "$plist")" "$home/garden"
+    cp "$built" "$home/garden-server.new"
+    # Use the system's libiconv, so the copy outlives a Nix clean-up.
+    for library in $(otool -L "$home/garden-server.new" | awk '/\/nix\/store.*libiconv/ { print $1 }'); do
+      install_name_tool -change "$library" /usr/lib/libiconv.2.dylib "$home/garden-server.new"
+    done
+    codesign --force --sign - "$home/garden-server.new"
+    mv "$home/garden-server.new" "$home/garden-server"
     cat > "$plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -26,11 +39,12 @@ case "${1:-}" in
   <key>Label</key><string>$label</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/usr/bin/python3</string>
-    <string>-m</string><string>http.server</string><string>$port</string>
-    <string>--bind</string><string>127.0.0.1</string>
-    <string>--directory</string><string>$PWD/site</string>
+    <string>$home/garden-server</string>
+    <string>$PWD/site</string>
+    <string>$home/garden</string>
+    <string>$port</string>
   </array>
+  <key>StandardErrorPath</key><string>$home/garden.log</string>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
 </dict>

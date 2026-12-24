@@ -15,6 +15,14 @@ port module Ports exposing
     , filesGathered
     , incomingWanted
     , incomingDone
+    , gardenDo
+    , gardenState
+    , gardenGathered
+    , joinGarden
+    , syncGathered
+    , syncPlanned
+    , syncApply
+    , syncApplied
     , folderDo
     , folderState
     , composeWanted
@@ -33,7 +41,7 @@ port module Ports exposing
 The glue in index.html answers each request: the saved outline (DuckDB in OPFS),
 and the store's state for the debug panel. Org files are read in Elm (see Org).
 
-@docs saveBackup, gatherFiles, filesGathered, incomingWanted, incomingDone, folderDo, folderState, composeWanted, composed, bookLoaded, requestBook, pagesLoaded, requestPages, download, saveItems, loadStored, itemsLoaded, filesLoaded, requestDebug, debugLoaded
+@docs saveBackup, gatherFiles, filesGathered, incomingWanted, incomingDone, gardenDo, gardenState, gardenGathered, joinGarden, syncGathered, syncPlanned, syncApply, syncApplied, folderDo, folderState, composeWanted, composed, bookLoaded, requestBook, pagesLoaded, requestPages, download, saveItems, loadStored, itemsLoaded, filesLoaded, requestDebug, debugLoaded
 @docs saveDraft, loadDraft, draftLoaded, fieldCursor
 
 -}
@@ -65,6 +73,46 @@ port incomingWanted : (Decode.Value -> msg) -> Sub msg
 {-| What became of them.
 -}
 port incomingDone : Encode.Value -> Cmd msg
+
+
+{-| `join`, `leave` or `look` at the shared garden.
+-}
+port gardenDo : String -> Cmd msg
+
+
+{-| Whether this device has joined, and what happened last.
+-}
+port gardenState : (Decode.Value -> msg) -> Sub msg
+
+
+{-| What the Mac holds and what is saved here, to be joined.
+-}
+port gardenGathered : (Decode.Value -> msg) -> Sub msg
+
+
+{-| What the garden becomes, and what to save here.
+-}
+port joinGarden : Encode.Value -> Cmd msg
+
+
+{-| What the Mac, this device and their last agreement hold.
+-}
+port syncGathered : (Decode.Value -> msg) -> Sub msg
+
+
+{-| What the garden should be, and what has to change here.
+-}
+port syncPlanned : Encode.Value -> Cmd msg
+
+
+{-| The garden is written; make the changes here.
+-}
+port syncApply : (Decode.Value -> msg) -> Sub msg
+
+
+{-| Whether they were made.
+-}
+port syncApplied : Bool -> Cmd msg
 
 
 {-| Ask for something to be done with the org-roam folder.

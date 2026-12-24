@@ -1,10 +1,10 @@
-module Backup exposing (plan)
+module Backup exposing (addBeside, freeName, plan)
 
 {-| Reading a backup into this address (OML0067). Nothing already here is
 written over: a page or file whose name is taken gets a new one, and one whose
 thoughts are all here already is left out, so reading twice makes no doubles.
 
-@docs plan
+@docs addBeside, freeName, plan
 
 -}
 
@@ -24,7 +24,16 @@ plan taken here text =
             Err "That is not a Mental log backup"
 
         Ok incoming ->
-            Ok (List.foldl add ( Set.fromList (taken ++ List.map .file here), here, [] ) incoming |> (\( _, _, found ) -> List.reverse found))
+            Ok (addBeside thoughts taken here incoming)
+
+
+{-| Those of `incoming` that are not here already, under free names. `signature`
+says what has to be the same for a thought to count as here.
+-}
+addBeside : (Stored -> Set comparable) -> List String -> List Stored -> List Stored -> List Stored
+addBeside signature taken here incoming =
+    List.foldl (add signature) ( Set.fromList (taken ++ List.map .file here), here, [] ) incoming
+        |> (\( _, _, found ) -> List.reverse found)
 
 
 decoder : Decode.Decoder (List Stored)
@@ -40,13 +49,13 @@ decoder =
             )
 
 
-add : Stored -> ( Set String, List Stored, List Stored ) -> ( Set String, List Stored, List Stored )
-add file (( names, present, found ) as sofar) =
+add : (Stored -> Set comparable) -> Stored -> ( Set String, List Stored, List Stored ) -> ( Set String, List Stored, List Stored )
+add signature file (( names, present, found ) as sofar) =
     let
         wanted =
-            thoughts file
+            signature file
     in
-    if Set.isEmpty wanted || List.any (\other -> Set.isEmpty (Set.diff wanted (thoughts other))) present then
+    if Set.isEmpty wanted || List.any (\other -> Set.isEmpty (Set.diff wanted (signature other))) present then
         sofar
 
     else

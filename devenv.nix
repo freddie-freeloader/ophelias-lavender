@@ -46,6 +46,10 @@
     elm make src/Main.elm --output=dist/elm.js
   '';
 
+  scripts.garden-build.exec = ''
+    cd jmap-stub && cargo build --release --bin garden
+  '';
+
   scripts.release.exec = ''
     ./release.sh
   '';

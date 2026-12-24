@@ -36,7 +36,20 @@ or old. The folder is what a host serves, not the repository.
 ### On your tailnet
 
 `./serve-tailnet.sh on` serves `site/` from this Mac to your own devices over
-HTTPS, and again after each login. The address is shown when it starts, and by
+HTTPS, and again after each login. Run `garden-build` in the devenv shell first:
+the server (`jmap-stub/src/bin/garden.rs`) also keeps the shared garden, in
+`~/Library/Application Support/mental-log/garden/`, with a copy from the start of
+each day in `copies/`.
+
+In Files, **Shared garden** → **Join the garden** adds this device's pages beside
+the garden's and saves the whole garden here. Join on the Mac first, so its pages
+keep their names.
+
+From then on changes travel by themselves: a few seconds after you write, when
+you come back to the app, and every half minute. While the Mac sleeps you write
+as usual and it catches up later. A page you are writing on is not changed under
+you. A thought changed on two devices is kept in both versions, and a removal
+travels only if the other side left that thought alone. The address is shown when it starts, and by
 `tailscale serve status`. `./serve-tailnet.sh off` stops it. Nothing is offered
 to the internet.
 
@@ -322,6 +335,8 @@ task made then.
 - `src/Day.elm`, `src/FolderRoom.elm`, `folder.js`: the org-roam folder.
 - `src/Incoming.elm`, `src/ReadBack.elm`: reading Emacs edits back.
 - `src/Backup.elm`: reading a backup in.
+- `src/SharedGarden.elm`, `src/GardenRoom.elm`: joining the shared garden.
+- `src/Together.elm`, `src/Arrive.elm`: staying together.
 - `src/Org.elm`, `src/Load.elm`: reading and writing `.org`, and restoring saved outlines.
 - `src/Store.elm`, `src/Ports.elm`: the JSON for the browser store, and the ports.
 - `src/Sync.elm`, `src/Jmap/`: the sync rules and the JMAP client and reader.

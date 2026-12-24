@@ -79,6 +79,16 @@ On the tailnet (OML0066).
 | --- | --- | --- |
 | OML0066 | Feature | Serve the app on the tailnet |
 
+### Next: one shared garden 🌍
+
+Every device keeps a full copy; the Mac is where they meet. Mockups: boards 18 to 21.
+
+| ID | Type | Title |
+| --- | --- | --- |
+| OML0068 | Feature | The Mac holds the shared garden |
+| OML0071 | Feature | Changed on two devices: keep both |
+| OML0072 | Feature | Dried thoughts, moves and deleted pages travel too |
+
 ### To decide 🤔
 
 | ID | Type | Title |
@@ -129,6 +139,8 @@ The full acceptance notes are in this file's git history, up to commit `b66c969`
 | OML0065 | `release` builds a folder that holds only the app |
 | OML0061 | Read Emacs edits back into the app |
 | OML0067 | Save a backup and read it in at a new address |
+| OML0069 | A device joins the garden |
+| OML0070 | Devices stay together, and keep working while the Mac sleeps |
 | OML0013 | One list of keys for `?`, `:help` and the hints, checked against the README |
 | OML0033 | Give every thought a lasting org id |
 | OML0034 | Recognise synced tasks when a file is reopened |
@@ -450,3 +462,56 @@ beside it, and the DuckDB files (34 to 39 MB) need no special handling.
 - The README says how to deploy and update.
 
 **Files:** `README.md`, deploy script, `src/Jmap/Client.elm`, `jmap-stub/`
+
+## OML0068: The Mac holds the shared garden
+
+**Type:** Feature · **Status:** Part done · **Depends on:** OML0066
+
+A small server serves `site/` and keeps the garden, growing out of `jmap-stub` (decides part of OML0018).
+
+The server is `jmap-stub/src/bin/garden.rs`: `GET` and `PUT /garden`, where a `PUT` made from an old
+version is refused (409).
+
+It runs on the Mac mini, and its address check holds through `tailscale serve`.
+
+**Left:** check that it comes back after a restart.
+
+**Acceptance**
+- The app and the garden are at one address. It listens on the Mac only, behind `tailscale serve`.
+- A request from another website's page is refused (`Origin` checked, no CORS), since there is no login.
+- The garden is kept outside `site/`, so `release` never touches it, and dated copies are kept.
+- It starts again after a restart.
+
+**Files:** `jmap-stub/`, `serve-tailnet.sh`
+
+## OML0071: Changed on two devices: keep both
+
+**Type:** Feature · **Status:** Part done · **Depends on:** OML0070 (done)
+
+Both versions are kept (`src/Together.elm`).
+
+**Left:** choosing to keep only one, as on board 20, which presses the other into the book.
+
+**Acceptance**
+- Each device remembers what it last agreed with the Mac, and compares thought by thought, as in OML0061.
+- A thought changed in two places is kept in both versions, side by side, with no question while writing.
+- Keeping only one presses the other into the book.
+
+**Files:** `src/Incoming.elm`, `src/Dry.elm`
+
+## OML0072: Dried thoughts, moves and deleted pages travel too
+
+**Type:** Feature · **Status:** Part done · **Depends on:** OML0070 (done)
+
+The merge in `src/Together.elm` carries removals, dried batches and deleted pages, and an emptied
+device or garden removes nothing.
+
+**Left:** try drying, planting, moving and deleting pages on two real devices.
+
+**Acceptance**
+- A thought dried or planted on one device is the same on the others.
+- A thought moved to another page or file is moved everywhere, not copied.
+- A page deleted on one device does not come back from another, and its thoughts are in the book.
+- A device that was away for a long time cannot remove anything by being old.
+
+**Files:** `src/Incoming.elm`, `jmap-stub/`

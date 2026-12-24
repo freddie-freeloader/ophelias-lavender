@@ -82,7 +82,140 @@
         })
         .catch((error) => console.error("could not save the backup", error));
     });
-    app.ports.deleteFile.subscribe((file) => deleteFile(file).then(() => folder?.changed()).catch((error) => console.error("could not delete the file", error)));
+    // The shared garden on the Mac (OML0069). Nothing is asked of it before you join.
+    const joined = () => localStorage.getItem("garden-joined") === "yes";
+    let line = "";
+    const gardenSays = (message = "", busy = false) => app.ports.gardenState.send({ joined: joined(), busy, message, line: joined() ? line : "" });
+
+    // What this device and the Mac last agreed on (OML0070).
+    const kv = (mode, run) =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open("mentalLog-garden", 1);
+        open.onupgradeneeded = () => open.result.createObjectStore("kv");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const transaction = open.result.transaction("kv", mode);
+          const request = run(transaction.objectStore("kv"));
+          transaction.oncomplete = () => resolve(request.result);
+          transaction.onerror = () => reject(transaction.error);
+        };
+      });
+    const agreed = (version, files) => kv("readwrite", (store) => store.put({ version, files }, "agreed"));
+
+    // Saves and removals made here, to notice one that lands during a round.
+    let changes = 0;
+    let timer;
+    let syncing = false;
+    const soon = (wait = 3000) => {
+      if (!joined()) return;
+      clearTimeout(timer);
+      timer = setTimeout(sync, wait);
+    };
+    const answerFrom = (port, send) =>
+      new Promise((resolve) => {
+        const once = (value) => {
+          port.unsubscribe(once);
+          resolve(value);
+        };
+        port.subscribe(once);
+        send();
+      });
+
+    async function sync() {
+      if (!joined() || syncing) return;
+      syncing = true;
+      try {
+        await flushDrafts();
+        const before = changes;
+        const answer = await fetch("/garden", { cache: "no-store" });
+        if (!answer.ok) throw new Error(`garden answered ${answer.status}`);
+        const garden = await answer.json();
+        const last = (await kv("readonly", (store) => store.get("agreed"))) ?? { version: 0, files: [] };
+        // A garden older than what was agreed was restored or lost: remove nothing.
+        const base = garden.version < last.version ? [] : last.files;
+        const here = await everything();
+        const plan = await answerFrom(app.ports.syncPlanned, () =>
+          app.ports.syncGathered.send({ base, here, garden: garden.files }),
+        );
+        if (changes !== before) return soon();
+        if (plan.outcome !== "planned") throw new Error("the garden could not be read");
+        let version = garden.version;
+        if (!plan.same) {
+          const written = await fetch("/garden", {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ version, files: plan.files }),
+          });
+          if (written.status === 409) return soon(1000);
+          if (!written.ok) throw new Error(`garden answered ${written.status}`);
+          version = (await written.json()).version;
+        }
+        if (plan.save.length > 0 || plan.delete.length > 0) {
+          if (changes !== before) return soon();
+          const applied = await answerFrom(app.ports.syncApplied, () =>
+            app.ports.syncApply.send({ save: plan.save, delete: plan.delete }),
+          );
+          if (!applied) return soon();
+        }
+        await agreed(version, plan.files);
+        line = "Together with your other devices.";
+      } catch (error) {
+        console.error("not together", error);
+        line = "Your Mac is resting. Thoughts are safe here.";
+      } finally {
+        syncing = false;
+        gardenSays();
+      }
+    }
+    document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && soon(200));
+    window.addEventListener("online", () => soon(200));
+    setInterval(() => document.visibilityState === "visible" && soon(0), 30000);
+    const unreachable = "The shared garden could not be reached from here. Nothing was changed.";
+    app.ports.gardenDo.subscribe(async (action) => {
+      if (action === "leave") {
+        localStorage.removeItem("garden-joined");
+        await kv("readwrite", (store) => store.delete("agreed"));
+        gardenSays("You left. Your pages are all still here.");
+      } else if (action === "look") {
+        gardenSays();
+      } else if (action === "join") {
+        gardenSays("Joining…", true);
+        try {
+          await flushDrafts();
+          const answer = await fetch("/garden", { cache: "no-store" });
+          if (!answer.ok) throw new Error(`garden answered ${answer.status}`);
+          const { version, files } = await answer.json();
+          app.ports.gardenGathered.send({ version, garden: files, here: await everything() });
+        } catch (error) {
+          console.error("could not join", error);
+          gardenSays(unreachable);
+        }
+      } else {
+        gardenSays("The garden could not be read. Nothing was changed.");
+      }
+    });
+    app.ports.joinGarden.subscribe(async ({ version, files, save }) => {
+      try {
+        const answer = await fetch("/garden", {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ version, files }),
+        });
+        if (answer.status === 409) return gardenSays("Another device was writing just then. Try once more.");
+        if (!answer.ok) throw new Error(`garden answered ${answer.status}`);
+        // The garden has everything now, so saving here cannot lose a page.
+        for (const { file, preamble, folded, dried, items, links } of save) {
+          await saveItems(file, preamble, folded, dried, items, links);
+        }
+        await agreed((await answer.json()).version, files);
+        localStorage.setItem("garden-joined", "yes");
+        location.reload();
+      } catch (error) {
+        console.error("could not join", error);
+        gardenSays(unreachable);
+      }
+    });
+    app.ports.deleteFile.subscribe((file) => deleteFile(file).then(() => (changes++, soon(), folder?.changed())).catch((error) => console.error("could not delete the file", error)));
 
     // Put the caret in the field where the model has it, and focus it when a field opens.
     // Twice after a frame, so the view has been drawn first.
@@ -111,7 +244,7 @@
     });
 
     app.ports.saveItems.subscribe(({ file, preamble, folded, dried, items, links }) => {
-      saveItems(file, preamble, folded, dried, items, links).then(() => folder?.changed()).catch((error) => console.error("could not save outline", error));
+      saveItems(file, preamble, folded, dried, items, links).then(() => (changes++, soon(), folder?.changed())).catch((error) => console.error("could not save outline", error));
     });
 
     // Elm asks for the saved outline of a file it is about to open.
@@ -134,6 +267,7 @@
     // The page starts empty; the saved files are only read when one is chosen.
 
     folder = startFolder({ app, listFiles, loadItems });
+    soon(1500);
 
     // Elm asks for a file; save it through a temporary link.
     app.ports.download.subscribe(({ name, content }) => {
