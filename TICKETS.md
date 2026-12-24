@@ -66,7 +66,6 @@ One file per day (OML0037). Mockups: boards 14 to 17.
 | --- | --- | --- |
 | OML0059 | Feature | Connect an org-roam folder |
 | OML0060 | Feature | Link thoughts and org-roam notes |
-| OML0062 | Feature | Notice changes in the folder, and **Sync now** |
 | OML0063 | Feature | Changed in both places: keep both |
 | OML0064 | Feature | A thought deleted in Emacs is dried |
 
@@ -136,6 +135,7 @@ The full acceptance notes are in this file's git history, up to commit `b66c969`
 | OML0058 | Save a day as one org-roam daily file |
 | OML0065 | `release` builds a folder that holds only the app |
 | OML0061 | Read Emacs edits back into the app |
+| OML0062 | Notice changes in the folder, and **Sync now** |
 | OML0067 | Save a backup and read it in at a new address |
 | OML0069 | A device joins the garden |
 | OML0070 | Devices stay together, and keep working while the Mac sleeps |
@@ -385,21 +385,6 @@ Mockups: boards 16 and 17.
 - Nothing pops up while writing.
 
 **Files:** `src/Garden.elm`, `src/Main.elm`, `src/Org.elm`
-
-## OML0062: Notice changes in the folder, and Sync now
-
-**Type:** Feature · **Status:** Open · **Depends on:** OML0061 (done)
-
-The folder is already read whenever the app saves to it. What is left is reading it when nothing
-has changed here.
-
-**Acceptance**
-- The folder is read when you come back to the tab, and on **Sync now** (today's **Save now**).
-- Nothing changes under your hands while you are writing, and nothing pops up.
-- The folder screen says quietly what came in.
-- A day that was held back because it changed is synced again, not held.
-
-**Files:** `folder.js`, `src/FolderRoom.elm`, `src/Main.elm`
 
 ## OML0063: Changed in both places: keep both
 

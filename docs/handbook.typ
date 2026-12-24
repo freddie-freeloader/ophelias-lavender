@@ -151,7 +151,7 @@ The full list is in `:help` and in the README.
 In Files: *Save a backup* downloads everything. *Read a backup* adds it in, and never writes over anything. Reading twice adds nothing.
 
 == Emacs and org-roam
-*Emacs folder* saves each day to `daily/YYYY-MM-DD.org` (Chromium browsers; others can download a `.zip`). Edits from Emacs are read back the next time the app saves, matched by `:ID:`, with the Emacs version kept as `.org.bak`.
+*Emacs folder* saves each day to `daily/YYYY-MM-DD.org` (Chromium browsers; others can download a `.zip`). Edits from Emacs are read back when you come back to the app, after a change, or on *Sync now*, matched by `:ID:`, with the Emacs version kept as `.org.bak`.
 
 == If something looks odd
 #table(columns: (auto, 1fr),

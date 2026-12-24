@@ -267,8 +267,9 @@ saved to `daily/`, and each named file under its own name, shortly after it chan
   is, and the screen says which. You can then add your new pages to a day; the
   pages already in it are not replaced after that.
 - Edits made in Emacs to the app's pages are read back the next time it saves
-  (after you change something, open the app or press **Save now**), matched by
-  `:ID:`. A copy of what Emacs had is kept beside the file as `.org.bak`, and
+  (when you come back to the app, after you change something, or when you press
+  **Sync now**), matched by `:ID:`. A copy of what Emacs had is kept
+  beside the file as `.org.bak`, and
   **Take back what was read in** (or `u` on the open page) undoes it.
 - A thought changed in both places, or removed or moved to another page in Emacs,
   is not settled yet: the file is left as it is (OML0063, OML0064).

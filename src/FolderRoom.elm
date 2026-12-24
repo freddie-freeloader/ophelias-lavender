@@ -152,7 +152,7 @@ view on state =
         , p []
             [ text
                 (if connected then
-                    "Connected to “" ++ state.name ++ "”. Your pages are saved there as you write."
+                    "Connected to “" ++ state.name ++ "”. Your pages are saved there as you write, and edits made in Emacs are read when you come back."
 
                  else
                     "Choose your org-roam folder. Your pages become plain .org notes in it."
@@ -169,7 +169,7 @@ view on state =
                 [ button Button.Primary "allow" "Allow saving again", button Button.Plain "disconnect" "Disconnect" ]
 
              else
-                [ button Button.Ghost "save" "Save now", button Button.Plain "disconnect" "Disconnect" ]
+                [ button Button.Ghost "save" "Sync now", button Button.Plain "disconnect" "Disconnect" ]
             )
         , p [ Attr.attribute "role" "status" ] [ text state.message ]
         , case on.takeBack of

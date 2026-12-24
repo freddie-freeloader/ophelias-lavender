@@ -64,7 +64,11 @@ export function startFolder({ app, listFiles, loadItems }) {
   let queue = Promise.resolve();
   let timer;
 
+  // What the last round brought in from Emacs, and the latest such news, which
+  // stays on the screen until there is newer news.
   let cameIn = 0;
+  let cameFrom = [];
+  let news = "";
 
   const answered = (reply, value) => {
     waiting.get(reply.key)?.(value);
@@ -132,7 +136,7 @@ export function startFolder({ app, listFiles, loadItems }) {
       name: handle?.name ?? "",
       paused: !!handle && !(await allowed(handle)),
       held: handle ? held : [],
-      message,
+      message: handle ? [message, news].filter(Boolean).join(" ") : message,
     });
   }
 
@@ -150,6 +154,7 @@ export function startFolder({ app, listFiles, loadItems }) {
     if (foreign && record && text !== existing) {
       const reply = await readIn(target, record.text, existing);
       cameIn += reply.count;
+      if (reply.count > 0) cameFrom.push(target.path);
       if (reply.outcome === "later") {
         later = true;
         return false;
@@ -181,13 +186,18 @@ export function startFolder({ app, listFiles, loadItems }) {
     held = [];
     message = "";
     later = false;
+    cameIn = 0;
+    cameFrom = [];
     if (root && (await allowed(root))) {
       try {
         let saved = 0;
         for (const target of await targets()) if (await saveOne(root, target)) saved++;
         if (saved > 0) message = "Saved to the folder.";
         else if (held.length === 0) message = "Nothing to save yet. Your next thought goes here.";
-        if (cameIn > 0) message += ` Read ${cameIn} change${cameIn === 1 ? "" : "s"} from Emacs.`;
+        if (cameIn > 0) {
+          const at = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+          news = `Read ${cameIn} change${cameIn === 1 ? "" : "s"} from Emacs in ${cameFrom.join(", ")} at ${at}.`;
+        }
         if (later) message += " Edits from Emacs are waiting until you finish writing.";
       } catch (error) {
         console.error("could not save to the folder", error);
@@ -212,7 +222,10 @@ export function startFolder({ app, listFiles, loadItems }) {
       throw error;
     }
     const before = await get("handle");
-    if (!before || !(await before.isSameEntry(handle))) await forgetWritten();
+    if (!before || !(await before.isSameEntry(handle))) {
+      await forgetWritten();
+      news = "";
+    }
     await put("handle", handle);
     await put("connected", true);
     await enqueue(saveAll);
@@ -261,6 +274,17 @@ export function startFolder({ app, listFiles, loadItems }) {
   });
 
   enqueue(saveAll);
+
+  // Coming back from Emacs reads the folder, though nothing changed here. Both
+  // events can arrive together, so wait a moment and look once.
+  let returning;
+  const cameBack = () => {
+    if (document.visibilityState !== "visible") return;
+    clearTimeout(returning);
+    returning = setTimeout(() => enqueue(async () => (await connection()) && saveAll()), 300);
+  };
+  window.addEventListener("focus", cameBack);
+  document.addEventListener("visibilitychange", cameBack);
 
   return {
     // Called after each change to the saved pages; waits for a pause in typing.
