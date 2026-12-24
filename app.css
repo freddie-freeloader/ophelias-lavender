@@ -1907,3 +1907,99 @@ body {
   color: var(--color-ink-soft);
   font-size: 0.9rem;
 }
+
+/* Wander the paths (OML0078): one flower and its neighbours. Nothing moves by itself. */
+.wander {
+  width: 100%;
+  max-width: 34rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.wander-hint {
+  margin: 0;
+  opacity: 0.75;
+}
+
+.wander-field {
+  position: relative;
+  height: 30rem;
+}
+
+.wander-paths {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #5f8f76;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1 9;
+}
+
+.wander-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 29%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 1.4rem;
+  /* The page's own colour, so the dots stop at the words. */
+  background: var(--color-paper);
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+button.wander-node {
+  cursor: pointer;
+}
+
+.wander-node .flower {
+  width: 2.5rem;
+  height: 3.2rem;
+  flex: none;
+}
+
+.wander-middle {
+  width: 36%;
+  border-color: #5f8f76;
+  font-size: 1rem;
+}
+
+.wander-middle .wander-words {
+  -webkit-line-clamp: 4;
+}
+
+.wander-words {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.wander-dried {
+  border-style: dashed;
+  border-color: #5f6f64;
+}
+
+.wander-self {
+  list-style: none;
+  font-weight: 500;
+}
+
+.wander-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}

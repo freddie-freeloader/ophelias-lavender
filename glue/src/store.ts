@@ -687,6 +687,7 @@ export interface BacklinkHit {
   id: number;
   title: string;
   folded: boolean;
+  dried: boolean;
 }
 
 /**
@@ -699,10 +700,10 @@ export async function backlinksTo(orgId: string): Promise<BacklinkHit[]> {
   // Org ids are `ml-` and base-36 digits, so the pattern needs no escaping.
   const pattern = `%id:${orgId}]%`;
   const statement = await conn.prepare(
-    `SELECT file, id, title, false AS folded FROM outlines
+    `SELECT file, id, title, false AS folded, false AS dried FROM outlines
        WHERE title LIKE ? OR description LIKE ?
      UNION ALL
-     SELECT file, id, title, folded FROM dried
+     SELECT file, id, title, folded, true AS dried FROM dried
        WHERE title LIKE ? OR description LIKE ?
      ORDER BY file, title LIMIT 200`,
   );
@@ -713,6 +714,7 @@ export async function backlinksTo(orgId: string): Promise<BacklinkHit[]> {
       id: Number(row.id),
       title: String(row.title),
       folded: Boolean(row.folded),
+      dried: Boolean(row.dried),
     }));
   } finally {
     await statement.close();
@@ -720,9 +722,7 @@ export async function backlinksTo(orgId: string): Promise<BacklinkHit[]> {
 }
 
 /** A linked thought: where it is, and whether it is dried or folded shut. */
-export interface LinkedHit extends BacklinkHit {
-  dried: boolean;
-}
+export type LinkedHit = BacklinkHit;
 
 /**
  * The thoughts with these org ids, in every file and in the books. Call after `openStore`.

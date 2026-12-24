@@ -26,6 +26,7 @@ import Quiet
 import Rooms
 import Set exposing (Set)
 import Store
+import Wander
 
 
 {-| The flower of a thought, from its org id, so it is the same every time.
@@ -492,6 +493,15 @@ versionView item other =
 -}
 flowerView : Model -> Item -> Html Msg
 flowerView model item =
+    if model.wandering && not (List.isEmpty (Wander.neighbours model item)) then
+        Wander.view (\other -> if other.orgId == "" then Flora.Sprout else flowerOf other.orgId) (flowerOf item.orgId) model item
+
+    else
+        thoughtView model item
+
+
+thoughtView : Model -> Item -> Html Msg
+thoughtView model item =
     let
         linked =
             connections model item
@@ -538,6 +548,11 @@ flowerView model item =
                         ++ List.map awayCard (List.filter (\hit -> hit.file /= model.fileName) model.linkedAway)
                     )
                 , group "Also mentioned in" (List.map (backlinkView model) model.backlinks)
+                , if List.isEmpty (Wander.neighbours model item) then
+                    text ""
+
+                  else
+                    Button.view Button.Ghost [ Events.onClick (Wandering True) ] [ text "What grows nearby" ]
                 , suggestionView model item
                 ]
             ]

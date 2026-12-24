@@ -200,6 +200,9 @@ openFlower id model =
                 , backlinks = []
                 , linkedAway = []
                 , picking = False
+
+                -- A flower opened from the garden starts off the paths.
+                , wandering = model.wandering && model.flower /= Nothing
               }
             , requestLinks item
             )
@@ -1252,6 +1255,12 @@ step msg model =
 
                 Err _ ->
                     ( { model | status = "Could not find the links" }, Cmd.none )
+
+        Wandering on ->
+            ( { model | wandering = on, picking = False }, Cmd.none )
+
+        WanderAsList on ->
+            ( { model | wanderList = on }, Cmd.none )
 
         DryFlower id ->
             ( History.recordChange model (Dry.branch id model), Cmd.none )

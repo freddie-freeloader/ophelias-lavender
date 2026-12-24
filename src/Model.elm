@@ -164,6 +164,8 @@ type alias Model =
     , flowerTrail : List ( String, Int )
     , backlinks : List Store.Hit
     , linkedAway : List Store.Hit
+    , wandering : Bool
+    , wanderList : Bool
     , gardenFlowers : Bool
     , suggestOn : Bool
     , notNow : Set String
@@ -236,6 +238,8 @@ type Msg
     | ConnectThought Int Int
     | BacklinksFound Decode.Value
     | LinkedFound Decode.Value
+    | Wandering Bool
+    | WanderAsList Bool
     | ChooseSuggestion Int
     | NotNowSuggestion String
     | OpenBatch Int
@@ -320,6 +324,8 @@ initialModel =
     , flowerTrail = []
     , backlinks = []
     , linkedAway = []
+    , wandering = False
+    , wanderList = False
     , gardenFlowers = True
     , suggestOn = True
     , notNow = Set.empty

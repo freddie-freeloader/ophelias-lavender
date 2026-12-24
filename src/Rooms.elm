@@ -118,11 +118,11 @@ showLoaded show model =
     in
     case show of
         ShowGarden ->
-            { shown | book = False, bookOpen = Nothing }
+            { shown | book = False, bookOpen = Nothing, wandering = False }
 
         ShowFlower id ->
             openShelved id shown
-                |> Maybe.withDefault { shown | book = False, bookOpen = Nothing, flower = Just id }
+                |> Maybe.withDefault { shown | book = False, bookOpen = Nothing, flower = Just id, wandering = False }
 
         ShowOnTrail id trail ->
             openShelved id shown
