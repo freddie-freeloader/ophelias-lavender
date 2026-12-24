@@ -332,7 +332,7 @@ door msg drawing label_ =
 -}
 undoDry : Model -> Html Msg
 undoDry model =
-    if Rooms.canUndoDry model then
+    if Rooms.canUndoDry model || Rooms.canTakeBack model then
         div [ Attr.class "rest-choices" ]
             [ Button.view Button.Ghost [ Events.onClick UndoDry ] [ text "Bring it back" ] ]
 

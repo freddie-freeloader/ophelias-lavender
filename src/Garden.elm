@@ -371,6 +371,54 @@ metaLine model item =
         |> String.join " \u{00B7} "
 
 
+{-| Where to put one thought: a tap on a file, or a name for a new one.
+-}
+placeView : Model -> Html Msg
+placeView model =
+    let
+        others =
+            List.filter (\name -> name /= "" && name /= model.fileName && not (Rooms.isDatedPage name)) model.files
+    in
+    div [ Attr.class "place" ]
+        [ h3 [] [ text "Put it where?" ]
+        , if List.isEmpty others then
+            text ""
+
+          else
+            ul [ Attr.class "place-files" ]
+                (List.map
+                    (\name ->
+                        li []
+                            [ Button.view Button.Ghost
+                                [ Events.onClick (PutFlowerIn name) ]
+                                [ Flora.icon "M4 8h16l-2 11H6zM8 8l3-4M16 8l-3-4", text (String.replace ".org" "" name) ]
+                            ]
+                    )
+                    others
+                )
+        , Html.form [ Attr.class "place-new", Events.onSubmit (PutFlowerIn model.pickedFile) ]
+            [ Html.input
+                [ Attr.id "place-name"
+                , Attr.type_ "text"
+                , Attr.value model.pickedFile
+                , Attr.placeholder
+                    (if List.isEmpty others then
+                        "A new file's name"
+
+                     else
+                        "Or a new file's name"
+                    )
+                , Attr.attribute "aria-label" "New file's name"
+                , Attr.autocomplete False
+                , Events.onInput PickFile
+                ]
+                []
+            , Html.button [ Attr.class "btn btn-ghost", Attr.type_ "submit" ] [ text "Put it there" ]
+            ]
+        , Button.view Button.Plain [ Events.onClick CancelAddToFile ] [ text "Cancel" ]
+        ]
+
+
 {-| One flower opened: its words, what it is connected to, what mentions it, and what to do with it.
 -}
 flowerView : Model -> Item -> Html Msg
@@ -415,10 +463,14 @@ flowerView model item =
                 , suggestionView model item
                 ]
             ]
-        , div [ Attr.class "flower-actions" ]
-            [ Button.view Button.Primary [ Events.onClick (EditFlower item.id) ] [ text "Edit" ]
-            , Button.view Button.Ghost [ Events.onClick (RefileFlower item.id) ] [ text "Put it somewhere" ]
-            , span [ Attr.class "spacer" ] []
-            , Button.view Button.Ghost [ Events.onClick (DryFlower item.id) ] [ text "Dry this flower" ]
-            ]
+        , if model.picking then
+            placeView model
+
+          else
+            div [ Attr.class "flower-actions" ]
+                [ Button.view Button.Primary [ Events.onClick (EditFlower item.id) ] [ text "Edit" ]
+                , Button.view Button.Ghost [ Events.onClick (RefileFlower item.id) ] [ text "Put it somewhere" ]
+                , span [ Attr.class "spacer" ] []
+                , Button.view Button.Ghost [ Events.onClick (DryFlower item.id) ] [ text "Dry this flower" ]
+                ]
         ]

@@ -137,6 +137,12 @@
           return;
         }
 
+        // Typing a new file's name: only Escape is also a key of the page.
+        if (active && active.id === "place-name" && event.key !== "Escape") {
+          event.stopPropagation();
+          return;
+        }
+
         // Enter or Space on a toolbar button presses the button; it does not cycle the task.
         if (onControl && (event.key === "Enter" || event.key === " ")) {
           event.stopPropagation();

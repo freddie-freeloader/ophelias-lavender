@@ -217,6 +217,7 @@ type Msg
     | ForgetNo
     | EditFlower Int
     | RefileFlower Int
+    | PutFlowerIn String
     | CloseBook
     | LookBack
     | LeaveRoom

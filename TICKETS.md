@@ -763,13 +763,13 @@ Mockup: screen 5, "This sounds like...".
 
 ## OML0053: One "Put it somewhere" action
 
-**Type:** Feature · **Phase:** 5b · **Status:** Open · **Depends on:** OML0052
+**Type:** Feature · **Phase:** 5b · **Status:** Done · **Depends on:** OML0052
 
 **Acceptance**
 - One button moves a page or a thought to a file, existing or new.
 - The `:keep`, `:append` and `:refile` commands stay in Files.
 
-**Part done:** The garden has one "Put it somewhere" button, which offers a file or a new file. On one thought it still opens the Files room to type the file name.
+**Done:** The garden has one "Put it somewhere" button, which offers a file or a new file. On one thought it lists your files to tap, or takes a new name, without leaving the quiet room. Tests in `tests/RoomsTest.elm`; checked in the browser at phone width.
 
 ## OML0054: Drawn flowers and the two-page book
 

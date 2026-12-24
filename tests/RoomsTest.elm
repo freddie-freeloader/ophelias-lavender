@@ -1,7 +1,8 @@
-module RoomsTest exposing (suite)
+module RoomsTest exposing (putting, suite)
 
 import Expect
 import Fixtures exposing (item, modelWith, typeText)
+import Json.Encode as Encode
 import Main
 import Model exposing (Mode(..), Model, Msg(..))
 import Rooms
@@ -114,4 +115,53 @@ suite =
             \_ ->
                 List.map Rooms.isDatedPage [ "2026-12-23 thoughts.org", "2026-12-23 thoughts 2.org", "home.org" ]
                     |> Expect.equal [ True, True, False ]
+        ]
+
+
+{-| What the store answers for a file that has nothing in it yet.
+-}
+emptyFile : String -> Encode.Value
+emptyFile name =
+    Encode.object
+        [ ( "file", Encode.string name )
+        , ( "savedAt", Encode.null )
+        , ( "items", Encode.list identity [] )
+        , ( "links", Encode.list identity [] )
+        ]
+
+
+choosing : Model
+choosing =
+    case resting.items of
+        first :: _ ->
+            resting |> run (OpenFlower first.id) |> run (RefileFlower first.id)
+
+        [] ->
+            resting
+
+
+moved : Model
+moved =
+    choosing |> run (PutFlowerIn "shelf") |> run (ItemsLoaded (emptyFile "shelf.org"))
+
+
+putting : Test
+putting =
+    describe "Putting one thought somewhere"
+        [ test "the files open in the quiet room" <|
+            \_ ->
+                ( choosing.picking, choosing.resting, choosing.tending )
+                    |> Expect.equal ( True, True, False )
+        , test "a chosen file takes the thought, and the garden shows" <|
+            \_ ->
+                ( List.length moved.items, moved.flower, ( moved.resting, List.member "shelf.org" moved.files ) )
+                    |> Expect.equal ( 0, Nothing, ( True, True ) )
+        , test "u brings it back" <|
+            \_ ->
+                List.map .title (run (KeyPressed "u") moved).items
+                    |> Expect.equal [ "tea shelf" ]
+        , test "the button brings it back too" <|
+            \_ ->
+                List.map .title (run UndoDry moved).items
+                    |> Expect.equal [ "tea shelf" ]
         ]

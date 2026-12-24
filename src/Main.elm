@@ -372,7 +372,26 @@ finishRefile target id value model =
                             }
 
                     updated =
-                        History.clear moved
+                        History.clear
+                            (if model.resting then
+                                -- The open thought has left this page, so show the garden.
+                                { moved
+                                    | flower = Nothing
+                                    , flowerTrail = []
+                                    , backlinks = []
+                                    , picking = False
+                                    , pickedFile = ""
+                                    , files =
+                                        if List.member target moved.files then
+                                            moved.files
+
+                                        else
+                                            List.sort (target :: moved.files)
+                                }
+
+                             else
+                                moved
+                            )
                 in
                 ( updated
                 , Cmd.batch
@@ -1049,7 +1068,7 @@ step msg model =
             openFlower id model
 
         BackFlower ->
-            backFlower model
+            backFlower { model | picking = False }
 
         BacklinksFound value ->
             case Decode.decodeValue Store.hitsDecoder value of
@@ -1065,8 +1084,28 @@ step msg model =
         EditFlower id ->
             ( Editor.startEdit TitlePart (Selection.selectById id { model | tending = True, flower = Nothing, flowerTrail = [], backlinks = [], resting = False, picking = False }), Cmd.none )
 
-        RefileFlower id ->
-            ( Selection.selectById id { model | tending = True, flower = Nothing, flowerTrail = [], backlinks = [], resting = False, picking = False, mode = Command "refile ", status = "Refile to which file? Type its name, then Enter" }, Cmd.none )
+        -- The list of files opens under the thought itself, so the room stays quiet.
+        RefileFlower _ ->
+            ( { model | picking = True, pickedFile = "", status = "" }, Cmd.none )
+
+        PutFlowerIn raw ->
+            let
+                target =
+                    Files.normalizeName raw
+            in
+            case model.flower of
+                Just id ->
+                    if target == "" then
+                        ( { model | status = "Type a name first" }, Cmd.none )
+
+                    else if target == model.fileName then
+                        ( { model | status = "That is the file it is in already" }, Cmd.none )
+
+                    else
+                        ( { model | pendingRefile = Just ( target, id ), status = "Moving it to " ++ target ++ "..." }, Ports.loadStored target )
+
+                Nothing ->
+                    ( model, Cmd.none )
 
         NotNowSuggestion key ->
             let
@@ -1146,7 +1185,11 @@ step msg model =
                     ( Editor.submitField model, Cmd.none )
 
         UndoDry ->
-            ( History.undo model, Cmd.none )
+            if Rooms.canUndoDry model then
+                ( History.undo model, Cmd.none )
+
+            else
+                undoOrTakeBack model
 
         PlantBatch stamp ->
             ( History.recordChange model (plant stamp model), Cmd.none )
@@ -1480,8 +1523,11 @@ handleKey key model =
         if key == "Escape" then
             leaveRest model
 
-        else if key == "u" && Rooms.canUndoDry model && not model.book then
+        else if key == "u" && not model.book && Rooms.canUndoDry model then
             ( History.undo model, Cmd.none )
+
+        else if key == "u" && not model.book && Rooms.canTakeBack model then
+            undoOrTakeBack model
 
         else
             ( model, Cmd.none )

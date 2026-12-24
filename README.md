@@ -96,7 +96,8 @@ Nothing pops up, and closing the tab is always fine: every change is saved.
 
 Its words in large letters, what it is **connected to**, what **mentions** it in any
 file, and at most one similar thought (**Connect** links the two; "Not now" leaves
-that pair alone). From here you can edit it, put it in another file, or **dry** it. **Bring it back**, or `u`, undoes a dry
+that pair alone). From here you can edit it, **put it somewhere** (tap a file, or name a new one; **Bring it
+back** or `u` returns it), or **dry** it. **Bring it back**, or `u`, undoes a dry
 straight away.
 
 Write `[[tea shelf]]` to link to a thought of that name, and `#home` to tag one.

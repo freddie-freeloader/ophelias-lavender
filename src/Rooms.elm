@@ -1,10 +1,10 @@
-module Rooms exposing (arrive, canUndoDry, draftWrites, isDatedPage, keepCatching, newPage, showLoaded)
+module Rooms exposing (arrive, canTakeBack, canUndoDry, draftWrites, isDatedPage, keepCatching, newPage, showLoaded)
 
 {-| Moving between the rooms. The quiet rooms (Catch, the garden, a thought, earlier
 pages and the book) are the front door; Files, the outliner, is entered on purpose
 (`tending`).
 
-@docs arrive, canUndoDry, draftWrites, isDatedPage, keepCatching, newPage, showLoaded
+@docs arrive, canTakeBack, canUndoDry, draftWrites, isDatedPage, keepCatching, newPage, showLoaded
 
 -}
 
@@ -167,3 +167,10 @@ draftWrites model =
 
     else
         []
+
+
+{-| True right after a thought has moved off this page into another file.
+-}
+canTakeBack : Model -> Bool
+canTakeBack model =
+    Maybe.map (\record -> record.pageName == model.fileName) model.appended == Just True
