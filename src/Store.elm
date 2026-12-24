@@ -70,7 +70,16 @@ optionalString name =
 
 keywordDecoder : Decoder Keyword
 keywordDecoder =
-    Decode.map keywordFromName Decode.string
+    -- A note is stored with no keyword, and must come back as a note.
+    Decode.map
+        (\name ->
+            if name == "" then
+                Outline.Note
+
+            else
+                keywordFromName name
+        )
+        Decode.string
 
 
 {-| What a save sends: the file name, its items, and the link of each item to the server.
