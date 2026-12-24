@@ -61,6 +61,7 @@ suite =
                               , percentComplete = Just 40
                               , due = Just "2026-12-24T09:00:00"
                               , updated = ""
+                              , listId = ""
                               }
                             , { id = "t2"
                               , title = "Renew passport"
@@ -69,6 +70,7 @@ suite =
                               , percentComplete = Nothing
                               , due = Nothing
                               , updated = ""
+                              , listId = ""
                               }
                             ]
                         )

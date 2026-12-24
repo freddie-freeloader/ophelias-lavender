@@ -24,6 +24,7 @@ remote id title progress updated =
     , percentComplete = Nothing
     , due = Nothing
     , updated = updated
+    , listId = ""
     }
 
 

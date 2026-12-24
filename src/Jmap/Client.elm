@@ -113,6 +113,7 @@ server's id.
 type Write
     = Create String Fields
     | Update String Fields
+    | Move String (Maybe Fields)
     | Destroy String
 
 
@@ -191,7 +192,7 @@ setTasks session writes =
 setArguments : String -> List Write -> List ( String, Encode.Value )
 setArguments listId writes =
     [ ( "create", Encode.object (List.filterMap (createEntry listId) writes) )
-    , ( "update", Encode.object (List.filterMap updateEntry writes) )
+    , ( "update", Encode.object (List.filterMap updateEntry writes ++ List.filterMap (moveEntry listId) writes) )
     , ( "destroy", Encode.list Encode.string (List.filterMap destroyId writes) )
     ]
 
@@ -211,6 +212,18 @@ updateEntry write =
     case write of
         Update id fields ->
             Just ( id, fieldsJson fields )
+
+        _ ->
+            Nothing
+
+
+{-| A move to the current file's list, with the item's fields when they changed too.
+-}
+moveEntry : String -> Write -> Maybe ( String, Encode.Value )
+moveEntry listId write =
+    case write of
+        Move id fields ->
+            Just ( id, Encode.object (( "taskListId", Encode.string listId ) :: (Maybe.map fieldsList fields |> Maybe.withDefault [])) )
 
         _ ->
             Nothing

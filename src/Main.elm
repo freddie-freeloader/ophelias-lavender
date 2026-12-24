@@ -329,6 +329,9 @@ finishRefile target id value model =
                     renumbered =
                         List.map2 (\item newId -> { item | id = newId }) block newIds
 
+                    leaving =
+                        List.filterMap (\oldId -> Dict.get oldId model.links) oldIds
+
                     movedLinks =
                         List.map2 Tuple.pair oldIds newIds
                             |> List.filterMap
@@ -340,8 +343,10 @@ finishRefile target id value model =
                     targetItems =
                         stored.items ++ Outline.rebase 1 renumbered
 
+                    -- A thought coming back is no longer remembered as gone.
                     targetLinks =
-                        Dict.union movedLinks stored.links
+                        Dict.union movedLinks
+                            (Dict.filter (\key link -> key >= 0 || not (List.any (\gone -> gone.remoteId == link.remoteId) leaving)) stored.links)
 
                     record =
                         { target = target
@@ -366,7 +371,7 @@ finishRefile target id value model =
                             { model
                                 | pendingRefile = Nothing
                                 , items = Outline.deleteSubtree index model.items
-                                , links = Dict.filter (\key _ -> not (Set.member key blockIds)) model.links
+                                , links = Sync.movedAway leaving (Dict.filter (\key _ -> not (Set.member key blockIds)) model.links)
                                 , appended = Just record
                                 , status = "Moved to " ++ target ++ ". u takes it back"
                             }
@@ -475,7 +480,17 @@ askDelete model =
     else
         ( { model
             | confirmDelete = True
-            , status = "Delete " ++ model.fileName ++ "? Its thoughts leave this browser; its tasks on the server are kept. y deletes, any other key keeps it."
+            , status =
+                "Delete "
+                    ++ model.fileName
+                    ++ "? Its thoughts leave this browser; "
+                    ++ (if List.isEmpty model.dried then
+                            ""
+
+                        else
+                            "its dried thoughts stay in the book; "
+                        )
+                    ++ "its tasks on the server are kept. y deletes, any other key keeps it."
           }
         , Cmd.none
         )
@@ -500,8 +515,26 @@ deleteCurrent model =
         gone =
             model.fileName
 
-        remaining =
+        others =
             List.filter (\file -> file /= gone && file /= "") model.files
+
+        -- Dried thoughts stay in the book, under a name no file has, so that a new
+        -- file with the old name cannot write over them.
+        ( remaining, keepDried ) =
+            if List.isEmpty model.dried then
+                ( others, Cmd.none )
+
+            else
+                let
+                    name =
+                        keptName gone others
+
+                    driedIds =
+                        Set.fromList (List.map .id (Store.driedItems model.dried))
+                in
+                ( List.sort (name :: others)
+                , Ports.saveItems (Store.encodeSave name "" Set.empty model.dried [] (Dict.filter (\id _ -> Set.member id driedIds) model.links))
+                )
 
         emptied =
             History.clear
@@ -510,6 +543,8 @@ deleteCurrent model =
                     , items = []
                     , links = Dict.empty
                     , preamble = ""
+                    , dried = []
+                    , folded = Set.empty
                     , cursor = 0
                     , nextId = 1
                     , capturing = True
@@ -520,16 +555,49 @@ deleteCurrent model =
                     , files = remaining
                 }
     in
-    case remaining of
+    case others of
         [] ->
             ( { emptied | status = "Deleted " ++ gone ++ ". No files are left; type a thought to start one" }
-            , Ports.deleteFile gone
+            , Cmd.batch [ keepDried, Ports.deleteFile gone ]
             )
 
         next :: _ ->
             ( { emptied | status = "Deleted " ++ gone ++ "; opening " ++ next }
-            , Cmd.batch [ Ports.deleteFile gone, Ports.loadStored next ]
+            , Cmd.batch [ keepDried, Ports.deleteFile gone, Ports.loadStored next ]
             )
+
+
+{-| The name that holds a deleted file's dried thoughts: `home (deleted).org`,
+with a number when that is taken.
+-}
+keptName : String -> List String -> String
+keptName gone taken =
+    let
+        stem =
+            if String.endsWith ".org" gone then
+                String.dropRight 4 gone
+
+            else
+                gone
+
+        try number =
+            let
+                name =
+                    stem
+                        ++ (if number == 1 then
+                                " (deleted).org"
+
+                            else
+                                " (deleted " ++ String.fromInt number ++ ").org"
+                           )
+            in
+            if List.member name taken then
+                try (number + 1)
+
+            else
+                name
+    in
+    try 1
 
 
 {-| `:rename name`: the saved file gets a new name, and keeps its thoughts, links and order.
@@ -623,6 +691,9 @@ finishMerge target value model =
                     merged =
                         Load.mergeInto model.items stored
 
+                    dried =
+                        Load.mergeDried model.dried merged stored
+
                     opened =
                         History.clear
                             { model
@@ -635,7 +706,7 @@ finishMerge target value model =
                                 , links = stored.links
                                 , preamble = stored.preamble
                                 , folded = Set.fromList stored.folded
-                                , dried = stored.dried
+                                , dried = dried
                                 , zoomed = Nothing
                                 , cursor = 0
                                 , files = List.filter (\name -> name /= oldName) model.files
@@ -648,7 +719,7 @@ finishMerge target value model =
                 in
                 ( opened
                 , Cmd.batch
-                    [ Ports.saveItems (Store.encodeSave target stored.preamble (Set.fromList stored.folded) stored.dried merged stored.links)
+                    [ Ports.saveItems (Store.encodeSave target stored.preamble (Set.fromList stored.folded) dried merged stored.links)
                     , Ports.deleteFile oldName
                     ]
                 )

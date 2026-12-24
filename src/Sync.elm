@@ -1,4 +1,4 @@
-module Sync exposing (Link, Plan, applyResult, clientIdOf, fileItems, filePreamble, keywordOfProgress, linksOf, plan, progressOf, touch, tombstonesOf)
+module Sync exposing (Link, Plan, applyResult, clientIdOf, fileItems, filePreamble, keywordOfProgress, linksOf, movedAway, plan, progressOf, touch, tombstonesOf)
 
 {-| Two-way sync of the outline with a JMAP task server.
 
@@ -15,7 +15,7 @@ server are removed here, unless they were changed here since, in which case
 the local item is sent again as a new task.
 
 @docs Link, Plan, touch, plan, applyResult, progressOf, keywordOfProgress
-@docs fileItems, linksOf, filePreamble, tombstonesOf
+@docs fileItems, linksOf, filePreamble, tombstonesOf, movedAway
 
 -}
 
@@ -49,6 +49,37 @@ type alias Plan =
     , dropped : Int
     , creates : Dict String Int
     }
+
+
+{-| The mark on a link whose thought was put in another file. Its server task is
+neither destroyed nor pulled back here; the other file moves it to its own list.
+-}
+movedMark : String
+movedMark =
+    "moved"
+
+
+isMoved : Link -> Bool
+isMoved link =
+    link.remoteUpdated == movedMark
+
+
+{-| The links of a file after the thoughts with these links have left it for
+another: each server task is remembered under a negative id.
+-}
+movedAway : List Link -> Dict Int Link -> Dict Int Link
+movedAway gone links =
+    let
+        lowest =
+            List.foldl min 0 (Dict.keys links)
+    in
+    List.filterMap .remoteId gone
+        |> List.indexedMap
+            (\offset remoteId ->
+                ( lowest - offset - 1, { modified = "", remoteId = Just remoteId, remoteUpdated = movedMark } )
+            )
+        |> Dict.fromList
+        |> Dict.union links
 
 
 {-| The client id of a create: the same for every retry of it, and different
@@ -110,38 +141,45 @@ filePreamble links items preamble =
 
         removed =
             Dict.toList links
-                |> List.filter (\( id, _ ) -> not (Set.member id itemIds))
+                |> List.filter (\( id, link ) -> not (Set.member id itemIds || isMoved link))
                 |> List.filterMap
                     (\( _, link ) ->
                         link.remoteId
                             |> Maybe.map (\remoteId -> String.trim (remoteId ++ " " ++ link.modified))
                     )
+
+        moved =
+            Dict.values links |> List.filter isMoved |> List.filterMap .remoteId
     in
-    Org.setPreambleKeyword "#+JMAP_DELETED:" removed preamble
+    preamble
+        |> Org.setPreambleKeyword "#+JMAP_DELETED:" removed
+        |> Org.setPreambleKeyword "#+JMAP_MOVED:" moved
 
 
-{-| The removed tasks a file's preamble remembers, as links with negative ids,
-so that they never clash with the items' ids.
+{-| The removed and moved tasks a file's preamble remembers, as links with
+negative ids, so that they never clash with the items' ids.
 -}
 tombstonesOf : String -> Dict Int Link
 tombstonesOf preamble =
-    Org.preambleKeywordValues "#+JMAP_DELETED:" preamble
-        |> List.indexedMap
-            (\offset value ->
-                case String.words value of
-                    remoteId :: rest ->
-                        Just
-                            ( -(offset + 1)
-                            , { modified = String.join " " rest
-                              , remoteId = Just remoteId
-                              , remoteUpdated = ""
-                              }
-                            )
+    let
+        removed =
+            Org.preambleKeywordValues "#+JMAP_DELETED:" preamble
+                |> List.filterMap
+                    (\value ->
+                        case String.words value of
+                            remoteId :: rest ->
+                                Just { modified = String.join " " rest, remoteId = Just remoteId, remoteUpdated = "" }
 
-                    [] ->
-                        Nothing
-            )
-        |> List.filterMap identity
+                            [] ->
+                                Nothing
+                    )
+
+        moved =
+            Org.preambleKeywordValues "#+JMAP_MOVED:" preamble
+                |> List.map (\value -> { modified = "", remoteId = Just (String.trim value), remoteUpdated = movedMark })
+    in
+    (removed ++ moved)
+        |> List.indexedMap (\offset link -> ( -(offset + 1), link ))
         |> Dict.fromList
 
 
@@ -232,8 +270,30 @@ plan config items links remote =
         remoteById =
             Dict.fromList (List.map (\task -> ( task.id, task )) remote)
 
+        ( moved, own ) =
+            Dict.partition (\_ link -> isMoved link) links
+
         orphans =
-            Dict.filter (\id _ -> not (present id)) links
+            Dict.filter (\id _ -> not (present id)) own
+
+        ownIds =
+            Dict.values own |> List.filterMap .remoteId |> Set.fromList
+
+        movedIds =
+            Dict.values moved |> List.filterMap .remoteId |> Set.fromList
+
+        -- A moved task is remembered only while this file's list still holds it.
+        stillHere =
+            Dict.filter
+                (\_ link ->
+                    case Maybe.andThen (\remoteId -> Dict.get remoteId remoteById) link.remoteId of
+                        Just task ->
+                            task.listId == config.listId && not (Set.member task.id ownIds)
+
+                        Nothing ->
+                            False
+                )
+                moved
 
         -- A removed item's task is destroyed, unless the server changed it after the
         -- removal: then the newer server version wins and the task comes back as an item.
@@ -259,7 +319,7 @@ plan config items links remote =
         start =
             { items = []
             , writes = []
-            , links = Dict.filter (\id _ -> present id) links
+            , links = Dict.filter (\id _ -> present id) own
             , pulled = 0
             , dropped = 0
             , creates = Dict.empty
@@ -272,7 +332,7 @@ plan config items links remote =
             Dict.values local.links |> List.filterMap .remoteId |> Set.fromList
 
         fresh =
-            List.filter (\task -> not (Set.member task.id linked || Set.member task.id excluded)) remote
+            List.filter (\task -> not (Set.member task.id linked || Set.member task.id excluded || Set.member task.id movedIds)) remote
 
         base =
             max config.nextId (1 + List.foldl (\item largest -> max item.id largest) 0 items)
@@ -301,7 +361,7 @@ plan config items links remote =
                 |> Dict.fromList
     in
     { items = List.reverse local.items ++ newItems
-    , links = Dict.union newLinks local.links
+    , links = Dict.union stillHere (Dict.union newLinks local.links)
     , writes = List.reverse local.writes ++ List.map Destroy destroyedIds
     , nextId = base + List.length newItems
     , pulled = local.pulled + List.length newItems
@@ -354,18 +414,41 @@ syncItem remoteById listId item acc =
                         { acc | dropped = acc.dropped + 1, links = Dict.remove item.id acc.links }
 
                 Just task ->
+                    let
+                        -- The thought came from another file, whose list still holds its task.
+                        elsewhere =
+                            task.listId /= "" && task.listId /= listId
+
+                        moving =
+                            if elsewhere then
+                                Move remoteId Nothing :: acc.writes
+
+                            else
+                                acc.writes
+                    in
                     if localChanged link && (not (remoteChanged link task) || link.modified > task.updated) then
-                        { acc | items = item :: acc.items, writes = Update remoteId fields :: acc.writes }
+                        { acc
+                            | items = item :: acc.items
+                            , writes =
+                                (if elsewhere then
+                                    Move remoteId (Just fields)
+
+                                 else
+                                    Update remoteId fields
+                                )
+                                    :: acc.writes
+                        }
 
                     else if remoteChanged link task then
                         { acc
                             | items = pulledItem item task :: acc.items
+                            , writes = moving
                             , pulled = acc.pulled + 1
                             , links = Dict.insert item.id { modified = task.updated, remoteId = Just remoteId, remoteUpdated = task.updated } acc.links
                         }
 
                     else
-                        { acc | items = item :: acc.items }
+                        { acc | items = item :: acc.items, writes = moving }
 
 
 serverChangedAfter : Link -> Maybe Task -> Bool

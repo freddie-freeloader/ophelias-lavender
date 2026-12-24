@@ -140,7 +140,7 @@ Type `:` then one of:
 | --- | --- |
 | `:w` | save the current file as a download (named after the current file) |
 | `:new name` | start a new, empty file. `.org` is added when missing; an existing name is refused. |
-| `:delete` | delete the open file from this browser, after asking. `y` deletes; any other key keeps it. Its tasks on the server are kept, not deleted. The next file in the list opens, or the page is empty when none is left. |
+| `:delete` | delete the open file from this browser, after asking. `y` deletes; any other key keeps it. Its tasks on the server are kept, not deleted. Its dried thoughts stay in the book, under `name (deleted)`. The next file in the list opens, or the page is empty when none is left. |
 | `:rename name` | give the saved file a new name, keeping its thoughts, links and order. A name that already exists is refused. |
 | `:keep name` | keep this page as `name.org`, with all its thoughts. The dated page leaves the file list. A name that already exists is refused, and `:append` is suggested. |
 | `:append name` | add this page's thoughts to the end of a saved file, in order, and open that file. The thoughts get new ids and lose their sync links, so they are sent to that file's list as new tasks. The page leaves the file list. `u` takes them back out and brings the page back, as long as nothing else has changed the file. An unknown name changes nothing. |
@@ -198,6 +198,9 @@ http://127.0.0.1:8090:
   created in that list, and only that list's tasks are added to the outline, so
   tasks from other files stay in theirs.
 - Local edits are sent as updates.
+- A thought put in another file (`:refile`, or **Put it somewhere**) keeps its
+  server task. The old file remembers it (a `#+JMAP_MOVED:` line when saved), and
+  the next `:jmap` in the new file moves the task to that file's list.
 - When both sides changed a task, the newer change wins.
 - A task deleted here is destroyed on the server, unless the server changed it
   after the delete; then the server's version comes back as an item. Saving the
@@ -225,7 +228,7 @@ server answers a repeat with the task it made the first time.
 
 Tasks on the server that have no task list (saved before task lists) are not
 pulled into any file. A file still syncs the tasks it already links to, wherever
-they are listed. Edits made while a sync runs wait until it finishes, and
+they are listed, and a task from another file's list moves to this one. Edits made while a sync runs wait until it finishes, and
 switching files during a sync stops it before anything is sent to the new file.
 
 ## The JMAP stub

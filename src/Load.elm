@@ -1,4 +1,4 @@
-module Load exposing (addFile, appendedFrom, fromOrgText, fromStore, mergeInto, savedIsNewer, takeBack, useSaved)
+module Load exposing (addFile, appendedFrom, fromOrgText, fromStore, mergeDried, mergeInto, savedIsNewer, takeBack, useSaved)
 
 {-| Putting the outline back from the two sources the app reads: the saved
 database on page start, and an org file the user opened.
@@ -99,6 +99,23 @@ mergeInto moved stored =
     in
     stored.items
         ++ List.indexedMap (\index item -> { item | id = base + index }) (Sync.fileItems Dict.empty moved)
+
+
+{-| The dried thoughts of a file after a page is added to it: the file's own, then
+the page's, with ids that neither the file's thoughts nor the added ones use.
+-}
+mergeDried : List Store.DriedBatch -> List Outline.Item -> Store.Stored -> List Store.DriedBatch
+mergeDried pageDried merged stored =
+    let
+        renumber batch ( next, done ) =
+            ( next + List.length batch.items
+            , { batch | items = List.indexedMap (\index item -> { item | id = next + index }) (Sync.fileItems Dict.empty batch.items) } :: done
+            )
+
+        start =
+            Store.nextIdAfter (merged ++ Store.driedItems stored.dried)
+    in
+    stored.dried ++ List.reverse (Tuple.second (List.foldl renumber ( start, [] ) pageDried))
 
 
 {-| What an append of the page to `stored` keeps, taken before the merge.

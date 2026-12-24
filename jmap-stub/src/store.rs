@@ -106,8 +106,8 @@ impl Store {
     /// Replace the stored values of a task that exists. Returns false when it does not.
     pub fn replace(&mut self, task: &Task) -> duckdb::Result<bool> {
         let changed = self.conn.execute(
-            "UPDATE tasks SET title = ?, description = ?, progress = ?, percent_complete = ?, due = ?, updated = ? WHERE id = ?",
-            params![task.title, task.description, task.progress, task.percent_complete, task.due, now_utc(), task.id],
+            "UPDATE tasks SET title = ?, description = ?, progress = ?, percent_complete = ?, due = ?, updated = ?, list = ? WHERE id = ?",
+            params![task.title, task.description, task.progress, task.percent_complete, task.due, now_utc(), task.list, task.id],
         )?;
         if changed > 0 {
             self.bump_state()?;

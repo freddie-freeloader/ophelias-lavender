@@ -128,7 +128,6 @@ fn create_one(store: &mut Store, client_id: &str, object: &Value) -> Result<Task
     if !patch.contains_key("title") {
         return Err(tasks::invalid_properties(vec!["title".to_string()]));
     }
-    // The task list is set once, here; it is not a property an update may change.
     let mut fields = patch.clone();
     let mut draft = tasks::blank();
     if let Some(list) = fields.remove("taskListId") {
@@ -164,7 +163,15 @@ fn update_one(store: &mut Store, id: &str, patch: &Value) -> Result<Task, Value>
         .get(id)
         .map_err(fail)?
         .ok_or_else(|| method_error("notFound", "no such task"))?;
-    tasks::apply_patch(&mut task, patch).map_err(tasks::invalid_properties)?;
+    // An update may move the task to another list.
+    let mut fields = patch.clone();
+    if let Some(list) = fields.remove("taskListId") {
+        task.list = list
+            .as_str()
+            .ok_or_else(|| tasks::invalid_properties(vec!["taskListId".to_string()]))?
+            .to_string();
+    }
+    tasks::apply_patch(&mut task, &fields).map_err(tasks::invalid_properties)?;
     store.replace(&task).map_err(fail)?;
     stored(store, id)
 }
@@ -306,6 +313,16 @@ mod tests {
         assert_eq!(first.id, second.id);
         assert_eq!(second.title, "Edited");
         assert_eq!(store.list().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn an_update_can_move_a_task_to_another_list() {
+        let mut store = scratch_store("move");
+        let made = create_one(&mut store, "create-1", &json!({"title": "A", "taskListId": "list-x"})).unwrap();
+        let moved = update_one(&mut store, &made.id, &json!({"taskListId": "list-y"})).unwrap();
+
+        assert_eq!(moved.list, "list-y");
+        assert_eq!(moved.title, "A");
     }
 
     #[test]

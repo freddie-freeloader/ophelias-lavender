@@ -23,6 +23,7 @@ type alias Task =
     , percentComplete : Maybe Int
     , due : Maybe String
     , updated : String
+    , listId : String
     }
 
 
@@ -68,7 +69,7 @@ taskGetArguments =
 
 taskDecoder : Decoder Task
 taskDecoder =
-    Decode.map7 Task
+    Decode.map8 Task
         (Decode.field "id" Decode.string)
         (withDefault "title" "")
         (withDefault "description" "")
@@ -76,6 +77,7 @@ taskDecoder =
         (Decode.maybe (Decode.field "percentComplete" Decode.int))
         (Decode.maybe (Decode.field "due" Decode.string))
         (withDefault "updated" "")
+        (withDefault "taskListId" "")
 
 
 {-| A string field that the server may leave out.

@@ -189,7 +189,46 @@ export async function openStore(bundleDir: string): Promise<void> {
        text VARCHAR NOT NULL
      )`,
   );
+  await rescueDried(conn);
   connection = conn;
+}
+
+/**
+ * Dried thoughts whose file is gone, as older versions left them behind. A copy
+ * that another file also has (from a rename) is removed; the rest move to
+ * `name (deleted).org`, so that a new file with the old name cannot write over them.
+ */
+async function rescueDried(conn: duckdb.AsyncDuckDBConnection): Promise<void> {
+  await conn.query(
+    `DELETE FROM dried WHERE file NOT IN (SELECT name FROM files) AND EXISTS (
+       SELECT 1 FROM dried AS kept
+       WHERE kept.file IN (SELECT name FROM files)
+         AND kept.batch = dried.batch AND kept.pos = dried.pos AND kept.org_id = dried.org_id AND kept.title = dried.title)`,
+  );
+  const orphans = (await conn.query("SELECT DISTINCT file FROM dried WHERE file NOT IN (SELECT name FROM files)")).toArray();
+  for (const row of orphans) {
+    const file = String(row.file);
+    const stem = file.replace(/\.org$/, "");
+    const taken = new Set(
+      (await conn.query("SELECT name FROM files UNION SELECT file FROM dried")).toArray().map((found) => String(found.name)),
+    );
+    let name = `${stem} (deleted).org`;
+    for (let number = 2; taken.has(name); number += 1) {
+      name = `${stem} (deleted ${number}).org`;
+    }
+    const move = await conn.prepare("UPDATE dried SET file = ? WHERE file = ?");
+    const add = await conn.prepare("INSERT INTO files (name, saved_at, preamble, folded) VALUES (?, ?, '', '')");
+    try {
+      await move.query(name, file);
+      await add.query(name, Date.now());
+    } finally {
+      await move.close();
+      await add.close();
+    }
+  }
+  if (orphans.length > 0) {
+    await conn.query("CHECKPOINT");
+  }
 }
 
 /** The saved outline of a file, in its saved order. Call after `openStore`. */
@@ -313,6 +352,7 @@ async function removeFile(file: string): Promise<void> {
     "DELETE FROM links WHERE file = ?",
     "DELETE FROM files WHERE name = ?",
     "DELETE FROM drafts WHERE file = ?",
+    "DELETE FROM dried WHERE file = ?",
   ]) {
     const statement = await conn.prepare(sql);
     try {
