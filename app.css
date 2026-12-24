@@ -412,9 +412,8 @@
 
 .garden-path {
   width: 1.75rem;
-  height: 130px;
+  height: 170px;
   box-sizing: border-box;
-  border-bottom: 18px solid var(--color-sheet);
   background: radial-gradient(circle, #d4bc8e 3px, transparent 4px) center bottom 22px / 9px 8px repeat-x;
 }
 
@@ -423,9 +422,7 @@
   justify-content: center;
   align-items: flex-end;
   width: 100%;
-  height: 130px;
-  box-sizing: border-box;
-  border-bottom: 18px solid var(--color-sheet);
+  height: 170px;
 }
 
 .flower-plot .flower {
@@ -1385,4 +1382,328 @@ div.pressed > .pressed-open {
   background: transparent;
   color: var(--color-ink);
   font: inherit;
+}
+
+/* The page itself, as in the mockups: deep green paper and the sans for small words.
+   The shared sheet sets the colours but paints no page. */
+html {
+  overflow-x: hidden;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  overflow: clip;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  --color-ink-muted: #a9b8ae;
+}
+
+:root[data-theme="light"] body {
+  --color-ink-muted: var(--color-ink-soft);
+}
+
+.app {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  max-width: 65rem;
+  padding: 2rem 1.25rem 1.75rem;
+}
+
+/* The mockups have no name across the top; screen readers still get it. */
+.app > .topbar {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.todo-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  margin-top: 0;
+}
+
+.app .btn {
+  min-height: 46px;
+  border-radius: 23px;
+}
+
+.app .btn-ghost {
+  border-color: var(--color-line);
+  box-shadow: none;
+}
+
+.rest-title {
+  font-size: 2.25rem;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.rest-day,
+.flower-meta,
+.card-place,
+.side-label {
+  color: var(--color-ink-muted);
+}
+
+.catch {
+  width: 100%;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding-top: 14vh;
+}
+
+.rest {
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  max-width: none;
+  padding: 1.5rem 0 0;
+}
+
+.rest > .doors {
+  margin: auto 0 0;
+  gap: 1.75rem;
+}
+
+/* One soft hill behind the flowers, running to the foot of the page. */
+.garden {
+  position: relative;
+  margin: 1.5rem 0;
+  column-gap: 3rem;
+}
+
+.garden::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 160px;
+  left: calc(50% - 55vw);
+  width: 110vw;
+  height: 200vh;
+  border-radius: 50% 50% 0 0 / 40px 40px 0 0;
+  background: var(--color-sheet);
+  pointer-events: none;
+}
+
+.flower-button,
+.book-flower {
+  width: 12.5rem;
+}
+
+.flower-button {
+  gap: 26px;
+}
+
+.flower-plot .flower {
+  height: 160px;
+}
+
+.flower-title {
+  font-family: var(--font-sans);
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+
+/* One thought: a tall arched window beside its words. */
+.flower-open {
+  flex: 1;
+}
+
+.flower-stage {
+  grid-template-columns: minmax(0, 21rem) minmax(0, 1fr);
+  gap: 3.75rem;
+}
+
+.flower-arch {
+  height: 33rem;
+  padding-bottom: 5rem;
+  border-radius: 11rem 11rem 1.75rem 1.75rem;
+}
+
+.flower-arch .flower {
+  height: 19rem;
+}
+
+.flower-big {
+  font-size: 2.5rem;
+  letter-spacing: -0.02em;
+}
+
+.flower-actions {
+  margin-top: auto;
+  padding-top: 2rem;
+}
+
+/* Earlier pages: garden beds of one size, doors to the right. */
+.earlier {
+  flex: 1;
+  gap: 1.6rem;
+}
+
+.earlier h3 {
+  font-size: 1.25rem;
+}
+
+.beds {
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 14.75rem));
+  gap: 1rem;
+}
+
+.bed {
+  min-height: 9.4rem;
+}
+
+.earlier .doors {
+  margin: auto 0 0;
+  justify-content: flex-end;
+}
+
+/* The book's paper, at the mockup's size. */
+.app-book {
+  max-width: 65rem;
+}
+
+.leaf {
+  box-sizing: border-box;
+  min-height: 37rem;
+  padding: 2.1rem 2.5rem;
+}
+
+.leaf-right {
+  padding-top: 5.4rem;
+}
+
+/* Files: the side list is a panel down the whole left edge. */
+.todo-panel.files {
+  display: grid;
+}
+
+.app.app-files {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.app-files .files {
+  grid-template-columns: 17.5rem minmax(0, 50rem);
+  column-gap: 5rem;
+  align-items: stretch;
+}
+
+.app-files .files-side {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 2rem 1.25rem;
+  border-radius: 0;
+}
+
+.app-files .side-foot {
+  margin-top: auto;
+}
+
+.app-files .files-main {
+  padding: 3rem 0 2rem;
+}
+
+.files-head h2 {
+  font-size: 2.25rem;
+}
+
+@media (max-width: 44rem) {
+  .app-files .files {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    padding: 1.25rem;
+  }
+
+  .app-files .files-side {
+    min-height: 0;
+    padding: 0;
+  }
+
+  .app-files .files-main {
+    padding: 0;
+  }
+
+  .leaf {
+    min-height: 0;
+    padding: 1.25rem 1rem;
+  }
+
+  .leaf-right {
+    padding-top: 0;
+  }
+}
+
+@media (max-width: 34rem) {
+  .rest-title {
+    font-size: 1.75rem;
+  }
+
+  .rest > .doors {
+    gap: 0;
+  }
+
+  .garden {
+    column-gap: 0.5rem;
+  }
+
+  .garden::before {
+    top: 115px;
+  }
+
+  .flower-button,
+  .book-flower {
+    width: 8.75rem;
+  }
+
+  .flower-plot,
+  .garden-path {
+    height: 122px;
+  }
+
+  .flower-plot .flower {
+    height: 112px;
+  }
+
+  .flower-stage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .flower-arch {
+    height: 11rem;
+    padding-bottom: 1rem;
+  }
+
+  .flower-arch .flower {
+    height: 9.5rem;
+  }
+
+  .flower-big {
+    font-size: 1.8rem;
+  }
+
+  .beds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The filters are separate pills, without a tray around them. */
+.files-head .choices {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.files-head .choice {
+  min-height: 44px;
+  border-radius: 22px;
 }
