@@ -1,10 +1,10 @@
-module Dry exposing (branch, finished, indexOf, stampFor)
+module Dry exposing (alone, branch, finished, indexOf, stampFor, twin)
 
 {-| Drying: a thought, and everything under it, leaves the outline and is kept
 in the file's book. Its links stay, so its server task is not destroyed by a sync.
 `u` brings it back, because drying is a change the history records.
 
-@docs branch, finished, indexOf, stampFor
+@docs alone, branch, finished, indexOf, stampFor, twin
 
 -}
 
@@ -79,6 +79,76 @@ branch id model =
                 , flower = flower
                 , status = "Dried " ++ title ++ ". The book keeps it"
             }
+
+
+{-| The other version of a thought that was changed in two places. `Together`
+gives the second one the first one's id with `-2` after it.
+-}
+twin : Item -> List Item -> Maybe Item
+twin item items =
+    let
+        other =
+            if String.endsWith "-2" item.orgId && List.any (\one -> one.orgId == String.dropRight 2 item.orgId) items then
+                String.dropRight 2 item.orgId
+
+            else
+                item.orgId ++ "-2"
+    in
+    if item.orgId == "" then
+        Nothing
+
+    else
+        List.filter (\one -> one.orgId == other) items |> List.head
+
+
+{-| Dry one version of a thought and nothing else. What is under it stays for the
+version that is kept, moved up a level if there is no version beside it to take it.
+-}
+alone : Int -> Model -> Model
+alone id model =
+    case List.filter (\one -> one.id == id) model.items of
+        [ gone ] ->
+            let
+                index =
+                    indexOf id model.items
+
+                before =
+                    List.take index model.items
+
+                under =
+                    List.drop 1 (Outline.subtree index model.items)
+
+                adopted =
+                    List.reverse before |> List.head |> Maybe.map (\one -> one.level >= gone.level) |> Maybe.withDefault False
+
+                stays =
+                    if adopted then
+                        under
+
+                    else
+                        List.map (\one -> { one | level = one.level - 1 }) under
+
+                batch =
+                    { driedAt = stampFor model.nowMillis model.dried, folded = False, items = [ gone ] }
+
+                other =
+                    twin gone model.items
+            in
+            Selection.moveCursor 0
+                { model
+                    | items = before ++ stays ++ List.drop (index + 1 + List.length under) model.items
+                    , dried = model.dried ++ [ batch ]
+                    , flower =
+                        if model.flower == Just id then
+                            Maybe.map .id other
+
+                        else
+                            model.flower
+                    , status = "The other version is pressed into the book"
+                }
+
+        _ ->
+            model
 
 
 {-| Split off the finished branches: a Done thought with everything under it.

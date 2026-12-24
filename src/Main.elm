@@ -1219,6 +1219,9 @@ step msg model =
         DryFlower id ->
             ( History.recordChange model (Dry.branch id model), Cmd.none )
 
+        DryVersion id ->
+            ( History.recordChange model (Dry.alone id model), Cmd.none )
+
         EditFlower id ->
             ( Editor.startEdit TitlePart (Selection.selectById id { model | tending = True, flower = Nothing, flowerTrail = [], backlinks = [], resting = False, picking = False }), Cmd.none )
 

@@ -13,6 +13,7 @@ suggested, gently; "Not now" leaves that pair alone.
 -}
 
 import Dict exposing (Dict)
+import Dry
 import Flora
 import Flowers.Button as Button
 import Html exposing (Html, button, div, h2, h3, li, p, section, span, text, ul)
@@ -264,6 +265,7 @@ suggest model item =
                             other.id
                                 /= item.id
                                 && not (linkedTo other)
+                                && (Maybe.map .id (Dry.twin item model.items) /= Just other.id)
                                 && not (Set.member (pairKey item other) model.notNow)
                         )
                     |> List.map (\other -> ( similarity mine (wordsOf other), other ))
@@ -419,6 +421,23 @@ placeView put question model =
         ]
 
 
+{-| A thought changed in two places: the other version, and the choice to keep
+one. Keeping both needs no button, it is how things already are.
+-}
+versionView : Item -> Item -> Html Msg
+versionView item other =
+    section [ Attr.class "versions" ]
+        [ h3 [] [ text "Changed in two places, so both are here" ]
+        , ul [ Attr.class "flower-list" ]
+            [ card (flowerOf other.orgId) (Links.display other.title) "The other version" (OpenFlower other.id) ]
+        , div [ Attr.class "versions-choices" ]
+            [ Button.view Button.Ghost [ Events.onClick (DryVersion other.id) ] [ text "Keep this one" ]
+            , Button.view Button.Ghost [ Events.onClick (DryVersion item.id) ] [ text "Keep the other one" ]
+            ]
+        , p [] [ text "Or leave both. The one you let go is pressed into your book." ]
+        ]
+
+
 {-| One flower opened: its words, what it is connected to, what mentions it, and what to do with it.
 -}
 flowerView : Model -> Item -> Html Msg
@@ -457,6 +476,12 @@ flowerView model item =
 
                   else
                     p [ Attr.class "flower-words" ] [ text (Links.display item.description) ]
+                , case Dry.twin item model.items of
+                    Just other ->
+                        versionView item other
+
+                    Nothing ->
+                        text ""
                 , group "Connected to"
                     (List.map (\other -> card (flowerOf other.orgId) (Links.display other.title) "On this page" (OpenFlower other.id)) linked)
                 , group "Also mentioned in" (List.map (backlinkView model) model.backlinks)

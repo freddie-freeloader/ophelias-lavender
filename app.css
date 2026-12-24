@@ -1890,3 +1890,20 @@ body {
 .app-files .garden-chip {
   margin: 0.75rem 0.75rem 0;
 }
+
+/* Two versions of one thought (mockup board 20). */
+.versions-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.versions-choices .btn {
+  min-height: 44px;
+}
+
+.versions p {
+  color: var(--color-ink-soft);
+  font-size: 0.9rem;
+}

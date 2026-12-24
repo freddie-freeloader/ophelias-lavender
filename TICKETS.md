@@ -86,7 +86,6 @@ Every device keeps a full copy; the Mac is where they meet. Mockups: boards 18 t
 | ID | Type | Title |
 | --- | --- | --- |
 | OML0068 | Feature | The Mac holds the shared garden |
-| OML0071 | Feature | Changed on two devices: keep both |
 | OML0072 | Feature | Dried thoughts, moves and deleted pages travel too |
 
 ### To decide 🤔
@@ -141,6 +140,7 @@ The full acceptance notes are in this file's git history, up to commit `b66c969`
 | OML0067 | Save a backup and read it in at a new address |
 | OML0069 | A device joins the garden |
 | OML0070 | Devices stay together, and keep working while the Mac sleeps |
+| OML0071 | Changed on two devices: keep both, or keep only one |
 | OML0073 | A new phone is offered the garden, and Files fits its screen |
 | OML0074 | Opening is lighter, and shows a tulip while you wait |
 | OML0075 | A chip says Together, Sending or On this device |
@@ -487,21 +487,6 @@ It runs on the Mac mini, and its address check holds through `tailscale serve`.
 - It starts again after a restart.
 
 **Files:** `jmap-stub/`, `serve-tailnet.sh`
-
-## OML0071: Changed on two devices: keep both
-
-**Type:** Feature · **Status:** Part done · **Depends on:** OML0070 (done)
-
-Both versions are kept (`src/Together.elm`).
-
-**Left:** choosing to keep only one, as on board 20, which presses the other into the book.
-
-**Acceptance**
-- Each device remembers what it last agreed with the Mac, and compares thought by thought, as in OML0061.
-- A thought changed in two places is kept in both versions, side by side, with no question while writing.
-- Keeping only one presses the other into the book.
-
-**Files:** `src/Incoming.elm`, `src/Dry.elm`
 
 ## OML0072: Dried thoughts, moves and deleted pages travel too
 

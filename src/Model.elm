@@ -230,6 +230,7 @@ type Msg
     | OpenFlower Int
     | BackFlower
     | DryFlower Int
+    | DryVersion Int
     | ConnectThought Int Int
     | BacklinksFound Decode.Value
     | ChooseSuggestion Int

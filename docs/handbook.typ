@@ -216,7 +216,7 @@ In Files: *Save a backup* downloads everything. *Read a backup* adds it in, and 
 #card[
   *Merge rules*, per file, then per thought by its `:ID:`
   - Changed on one side: that change wins.
-  - Changed on both: both are kept.
+  - Changed on both: both are kept. Open either to keep just one; the other goes to the book.
   - Edited on one, deleted on the other: the edit stays.
   - An empty or older garden removes nothing.
 ]
@@ -245,7 +245,6 @@ devenv shell -- handbook       # this little book
 `release` replaces `site/`, which the running server reads, so it updates the live app. A change to the server also needs `garden-build` and `serve-tailnet.sh on`.
 
 == Still to grow
-- Choosing to keep only one of two versions.
 - Trying drying, moving and deleting across real devices.
 - Trying the offline copy on more phones and browsers.
 

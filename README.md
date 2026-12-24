@@ -55,7 +55,8 @@ asks only whether its own copy is still current.
 From then on changes travel by themselves: a few seconds after you write, when
 you come back to the app, and every half minute. While the Mac sleeps you write
 as usual and it catches up later. A page you are writing on is not changed under
-you. A thought changed on two devices is kept in both versions, and a removal
+you. A thought changed on two devices is kept in both versions; open either one to
+keep only that or the other, and the one let go is pressed into the book. A removal
 travels only if the other side left that thought alone. The address is shown when it starts, and by
 `tailscale serve status`. `./serve-tailnet.sh off` stops it. Nothing is offered
 to the internet.
