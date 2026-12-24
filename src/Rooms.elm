@@ -1,10 +1,10 @@
-module Rooms exposing (arrive, canTakeBack, canUndoDry, draftWrites, isDatedPage, keepCatching, newPage, showLoaded)
+module Rooms exposing (arrive, canTakeBack, canUndoDry, draftWrites, isDatedPage, keepCatching, newPage, openShelved, showLoaded)
 
 {-| Moving between the rooms. The quiet rooms (Catch, the garden, a thought, earlier
 pages and the book) are the front door; Files, the outliner, is entered on purpose
 (`tending`).
 
-@docs arrive, canTakeBack, canUndoDry, draftWrites, isDatedPage, keepCatching, newPage, showLoaded
+@docs arrive, canTakeBack, canUndoDry, draftWrites, isDatedPage, keepCatching, newPage, openShelved, showLoaded
 
 -}
 
@@ -120,10 +120,29 @@ showLoaded show model =
             { shown | book = False, bookOpen = Nothing }
 
         ShowFlower id ->
-            { shown | book = False, bookOpen = Nothing, flower = Just id }
+            openShelved id shown
+                |> Maybe.withDefault { shown | book = False, bookOpen = Nothing, flower = Just id }
 
         ShowBatch stamp ->
             { shown | book = True, bookOpen = Just stamp }
+
+
+{-| A thought that has been dried opens in the book, on the branch that holds it.
+Nothing for a thought that is still on the page.
+-}
+openShelved : Int -> Model -> Maybe Model
+openShelved id model =
+    if List.any (\item -> item.id == id) model.items then
+        Nothing
+
+    else
+        model.dried
+            |> List.filter (\batch -> List.any (\item -> item.id == id) batch.items)
+            |> List.head
+            |> Maybe.map
+                (\batch ->
+                    { model | book = True, bookOpen = Just batch.driedAt, flower = Nothing, flowerTrail = [], backlinks = [] }
+                )
 
 
 {-| Whether the latest change was a drying, so that it can be taken straight back.

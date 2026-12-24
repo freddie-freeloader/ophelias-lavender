@@ -55,7 +55,6 @@ IDs are never reused. Details are [below](#tickets).
 
 | ID | Type | Title |
 | --- | --- | --- |
-| OML0047 | Feature | Dry a flower: keep a thought that has had its time |
 | OML0048 | Feature | The pressed-flower book |
 | OML0036 | Feature | Dailies: look back by day |
 
@@ -188,6 +187,7 @@ The full acceptance notes are in this file's git history, up to commit `b66c969`
 | OML0042 | Backlinks: where a thought is mentioned |
 | OML0040 | Garden: thoughts as flowers after `Esc` |
 | OML0041 | Garden: open a flower |
+| OML0047 | Dry a flower: keep a thought that has had its time |
 | OML0049 | Fold a dried thought shut |
 | OML0043 | Suggest one connection, gently |
 | OML0044 | Tags |
@@ -216,33 +216,13 @@ The full acceptance notes are in this file's git history, up to commit `b66c969`
 
 ## Tickets
 
-## OML0047: Dry a flower: keep a thought that has had its time
-
-**Type:** Feature · **Status:** Part done · **Depends on:** OML0032, OML0033, OML0041
-
-Mockup: screen 5, "Dry this flower". Drying is for any thought: finished, outgrown or too heavy.
-
-**Left:** Drying, planting again and the archive work. A link to a dried thought shows its words but is not listed under "Connected to", and opening it from "Also mentioned in" likely does nothing (read from the code, not tried).
-
-**Acceptance**
-- "Dry this flower" takes the thought and everything under it out of the garden and its file, and keeps it. `u` brings it back.
-- A thought dries only when you choose it, never because it is old or unfinished, and the app never suggests it.
-- A dried thought can be planted again, in the file it came from.
-- It is kept in org's own archive form (`home.org_archive`, with the `ARCHIVE_` properties), so Emacs can read it.
-- Links to and from it keep working.
-- Drying does not delete its server task, and the next sync does not bring the thought back into the file.
-- `:clear` dries finished branches instead of removing them.
-- `x` still deletes, for typos and tests, and a dried thought can be deleted for good, with confirmation.
-
-**Files:** `src/Actions.elm`, `src/Org.elm`, `src/Files.elm`, `src/Sync.elm`, `src/Store.elm`, `glue/src/store.ts`, `src/Commands.elm`, new `src/Garden.elm`, `README.md`
-
 ## OML0048: The pressed-flower book
 
-**Type:** Feature · **Status:** Part done · **Depends on:** OML0047
+**Type:** Feature · **Status:** Part done · **Depends on:** OML0047 (done)
 
 Mockup: screen 7, "The pressed-flower book".
 
-**Left:** The book works. An opened dried thought shows its title and the titles under it, not its description, and lists connections only within the open file.
+**Left:** The book works, and an opened dried thought shows its words. It lists connections only within the open file.
 
 **Acceptance**
 - Dried thoughts are kept by the month they were dried, on paper pages, as the same flower in softer colours.

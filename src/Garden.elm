@@ -284,6 +284,32 @@ connections model item =
     List.filter (\other -> other.id /= item.id && List.member other.orgId targets) model.items
 
 
+{-| Thoughts this one links to that have since been dried. The link still holds.
+-}
+driedConnections : Model -> Item -> List ( Bool, Item )
+driedConnections model item =
+    let
+        targets =
+            Links.targetIds (text_ item)
+    in
+    model.dried
+        |> List.concatMap (\batch -> List.map (Tuple.pair batch.folded) batch.items)
+        |> List.filter (\( _, other ) -> List.member other.orgId targets)
+
+
+driedCard : Model -> ( Bool, Item ) -> Html Msg
+driedCard model ( folded, other ) =
+    card (flowerOf other.orgId)
+        (if folded then
+            "A folded thought"
+
+         else
+            Links.display other.title
+        )
+        "Dried, in the book"
+        (OpenHit model.fileName other.id)
+
+
 {-| A thought as a soft card: its flower, its words and where it lives.
 -}
 card : Flora.Kind -> String -> String -> Msg -> Html Msg
@@ -483,7 +509,9 @@ flowerView model item =
                     Nothing ->
                         text ""
                 , group "Connected to"
-                    (List.map (\other -> card (flowerOf other.orgId) (Links.display other.title) "On this page" (OpenFlower other.id)) linked)
+                    (List.map (\other -> card (flowerOf other.orgId) (Links.display other.title) "On this page" (OpenFlower other.id)) linked
+                        ++ List.map (driedCard model) (driedConnections model item)
+                    )
                 , group "Also mentioned in" (List.map (backlinkView model) model.backlinks)
                 , suggestionView model item
                 ]

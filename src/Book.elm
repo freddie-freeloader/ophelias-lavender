@@ -255,7 +255,14 @@ batchView model batch =
         plantedBelow =
             batch.items
                 |> List.drop 1
-                |> List.map (\item -> li [] [ text (if batch.folded then "" else Links.display item.title) ])
+                |> List.map (\item -> li [] (text (if batch.folded then "" else Links.display item.title) :: said item))
+
+        said item =
+            if batch.folded || Links.onlyLinks item.description then
+                []
+
+            else
+                [ p [ Attr.class "flower-words" ] [ text (Links.display item.description) ] ]
 
         linkedTo =
             batch.items
@@ -278,9 +285,10 @@ batchView model batch =
 
           else
             div []
-                [ h2 [ Attr.class "flower-big" ] [ text (titleOf batch) ]
-                , ul [ Attr.class "flower-list" ] plantedBelow
-                ]
+                (h2 [ Attr.class "flower-big" ] [ text (titleOf batch) ]
+                    :: (rootOf batch |> Maybe.map said |> Maybe.withDefault [])
+                    ++ [ ul [ Attr.class "flower-list" ] plantedBelow ]
+                )
         , section []
             [ h3 [] [ text "Connected to" ]
             , if List.isEmpty linkedTo then

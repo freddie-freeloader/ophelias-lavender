@@ -1384,7 +1384,12 @@ step msg model =
         OpenHit file id ->
             if model.resting then
                 if file == model.fileName then
-                    openFlower id model
+                    case Rooms.openShelved id model of
+                        Just opened ->
+                            ( opened, Cmd.none )
+
+                        Nothing ->
+                            openFlower id model
 
                 else
                     ( { model | pendingShow = Just (ShowFlower id) }, Ports.loadStored file )
