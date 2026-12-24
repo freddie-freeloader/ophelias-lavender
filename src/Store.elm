@@ -243,6 +243,7 @@ type alias Hit =
     , id : Int
     , title : String
     , folded : Bool
+    , dried : Bool
     }
 
 
@@ -257,11 +258,12 @@ type alias Results =
 hitsDecoder : Decoder (List Hit)
 hitsDecoder =
     Decode.list
-        (Decode.map4 Hit
+        (Decode.map5 Hit
             (Decode.field "file" Decode.string)
             (Decode.field "id" Decode.int)
             (Decode.field "title" Decode.string)
             (Decode.oneOf [ Decode.field "folded" Decode.bool, Decode.succeed False ])
+            (Decode.oneOf [ Decode.field "dried" Decode.bool, Decode.succeed False ])
         )
 
 

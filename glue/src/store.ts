@@ -719,6 +719,38 @@ export async function backlinksTo(orgId: string): Promise<BacklinkHit[]> {
   }
 }
 
+/** A linked thought: where it is, and whether it is dried or folded shut. */
+export interface LinkedHit extends BacklinkHit {
+  dried: boolean;
+}
+
+/**
+ * The thoughts with these org ids, in every file and in the books. Call after `openStore`.
+ */
+export async function linkedTo(orgIds: string[]): Promise<LinkedHit[]> {
+  await writes;
+  if (orgIds.length === 0) return [];
+  const marks = orgIds.map(() => "?").join(", ");
+  const statement = await requireConnection().prepare(
+    `SELECT file, id, title, false AS folded, false AS dried FROM outlines WHERE org_id IN (${marks})
+     UNION ALL
+     SELECT file, id, title, folded, true AS dried FROM dried WHERE org_id IN (${marks})
+     ORDER BY file, title LIMIT 200`,
+  );
+  try {
+    const rows = (await statement.query(...orgIds, ...orgIds)).toArray();
+    return rows.map((row) => ({
+      file: String(row.file),
+      id: Number(row.id),
+      title: String(row.title),
+      folded: Boolean(row.folded),
+      dried: Boolean(row.dried),
+    }));
+  } finally {
+    await statement.close();
+  }
+}
+
 /** The names of the files that have a saved outline, in name order. Call after `openStore`. */
 /** The thoughts of every file, only as much as the earlier pages draw. */
 export async function pagePreviews(): Promise<{ file: string; thoughts: { title: string; orgId: string }[] }[]> {

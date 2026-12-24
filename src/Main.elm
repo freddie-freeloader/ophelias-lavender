@@ -105,6 +105,7 @@ subscriptions _ =
         , Ports.debugLoaded DebugLoaded
         , Ports.searchResults SearchResults
         , Ports.backlinksFound BacklinksFound
+        , Ports.linkedFound LinkedFound
         , Ports.bookLoaded BookLoaded
         , Ports.pagesLoaded PagesLoaded
         , Ports.filesLoaded FilesLoaded
@@ -195,41 +196,68 @@ openFlower id model =
         Just item ->
             ( { model
                 | flower = Just id
-                , flowerTrail = Maybe.withDefault [] (Maybe.map (\open -> open :: model.flowerTrail) model.flower)
+                , flowerTrail = trailFrom model
                 , backlinks = []
+                , linkedAway = []
                 , picking = False
               }
-            , requestBacklinks item
+            , requestLinks item
             )
+
+
+{-| The trail once the open flower has been left: each step is its file and its id.
+-}
+trailFrom : Model -> List ( String, Int )
+trailFrom model =
+    case model.flower of
+        Just open ->
+            ( model.fileName, open ) :: model.flowerTrail
+
+        Nothing ->
+            []
 
 
 backFlower : Model -> ( Model, Cmd Msg )
 backFlower model =
     case model.flowerTrail of
-        previous :: rest ->
-            openFlowerAt previous { model | flowerTrail = rest }
+        ( file, previous ) :: rest ->
+            if file == model.fileName then
+                openFlowerAt previous { model | flowerTrail = rest }
+
+            else
+                ( { model | pendingShow = Just (ShowOnTrail previous rest) }, Ports.loadStored file )
 
         [] ->
-            ( { model | flower = Nothing, backlinks = [] }, Cmd.none )
+            ( { model | flower = Nothing, backlinks = [], linkedAway = [] }, Cmd.none )
 
 
 openFlowerAt : Int -> Model -> ( Model, Cmd Msg )
 openFlowerAt id model =
     case itemById id model of
         Nothing ->
-            ( { model | flower = Nothing, backlinks = [] }, Cmd.none )
+            ( { model | flower = Nothing, backlinks = [], linkedAway = [] }, Cmd.none )
 
         Just item ->
-            ( { model | flower = Just id, backlinks = [] }, requestBacklinks item )
+            ( { model | flower = Just id, backlinks = [], linkedAway = [] }, requestLinks item )
 
 
-requestBacklinks : Outline.Item -> Cmd Msg
-requestBacklinks item =
-    if item.orgId == "" then
-        Cmd.none
+{-| Ask what mentions this thought, and where the thoughts it links to are.
+-}
+requestLinks : Outline.Item -> Cmd Msg
+requestLinks item =
+    Cmd.batch
+        [ if item.orgId == "" then
+            Cmd.none
 
-    else
-        Ports.backlinksOf item.orgId
+          else
+            Ports.backlinksOf item.orgId
+        , case Links.targetIds (item.title ++ " " ++ item.description) of
+            [] ->
+                Cmd.none
+
+            targets ->
+                Ports.linkedTo targets
+        ]
 
 
 {-| The Book's plant: the dried thoughts come back to the end of the page, at the top level.
@@ -399,6 +427,7 @@ finishRefile target id value model =
                                     | flower = Nothing
                                     , flowerTrail = []
                                     , backlinks = []
+                                    , linkedAway = []
                                     , picking = False
                                     , pickedFile = ""
                                     , files =
@@ -1144,7 +1173,7 @@ step msg model =
                             in
                             case shown.flower of
                                 Just id ->
-                                    openFlower id { shown | flower = Nothing }
+                                    openFlowerAt id shown
 
                                 Nothing ->
                                     ( shown, cmd )
@@ -1216,6 +1245,14 @@ step msg model =
                 Err _ ->
                     ( { model | status = "Could not find the links" }, Cmd.none )
 
+        LinkedFound value ->
+            case Decode.decodeValue Store.hitsDecoder value of
+                Ok hits ->
+                    ( { model | linkedAway = hits }, Cmd.none )
+
+                Err _ ->
+                    ( { model | status = "Could not find the links" }, Cmd.none )
+
         DryFlower id ->
             ( History.recordChange model (Dry.branch id model), Cmd.none )
 
@@ -1223,7 +1260,7 @@ step msg model =
             ( History.recordChange model (Dry.alone id model), Cmd.none )
 
         EditFlower id ->
-            ( Editor.startEdit TitlePart (Selection.selectById id { model | tending = True, flower = Nothing, flowerTrail = [], backlinks = [], resting = False, picking = False }), Cmd.none )
+            ( Editor.startEdit TitlePart (Selection.selectById id { model | tending = True, flower = Nothing, flowerTrail = [], backlinks = [], linkedAway = [], resting = False, picking = False }), Cmd.none )
 
         -- The list of files opens under the thought itself, so the room stays quiet.
         RefileFlower _ ->
@@ -1392,7 +1429,7 @@ step msg model =
                             openFlower id model
 
                 else
-                    ( { model | pendingShow = Just (ShowFlower id) }, Ports.loadStored file )
+                    ( { model | pendingShow = Just (ShowOnTrail id (trailFrom model)) }, Ports.loadStored file )
 
             else if file == model.fileName then
                 ( Selection.selectById id { model | results = Nothing }, Cmd.none )

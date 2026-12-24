@@ -120,6 +120,7 @@ type DebugPanel
 type Show
     = ShowGarden
     | ShowFlower Int
+    | ShowOnTrail Int (List ( String, Int ))
     | ShowBatch Int
 
 
@@ -160,8 +161,9 @@ type alias Model =
     , search : Maybe String
     , dried : List Store.DriedBatch
     , flower : Maybe Int
-    , flowerTrail : List Int
+    , flowerTrail : List ( String, Int )
     , backlinks : List Store.Hit
+    , linkedAway : List Store.Hit
     , gardenFlowers : Bool
     , suggestOn : Bool
     , notNow : Set String
@@ -233,6 +235,7 @@ type Msg
     | DryVersion Int
     | ConnectThought Int Int
     | BacklinksFound Decode.Value
+    | LinkedFound Decode.Value
     | ChooseSuggestion Int
     | NotNowSuggestion String
     | OpenBatch Int
@@ -316,6 +319,7 @@ initialModel =
     , flower = Nothing
     , flowerTrail = []
     , backlinks = []
+    , linkedAway = []
     , gardenFlowers = True
     , suggestOn = True
     , notNow = Set.empty

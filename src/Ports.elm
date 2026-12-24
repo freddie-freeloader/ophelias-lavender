@@ -9,6 +9,8 @@ port module Ports exposing
     , findTag
     , backlinksOf
     , backlinksFound
+    , linkedTo
+    , linkedFound
     , saveSetting
     , saveBackup
     , gatherFiles
@@ -42,7 +44,7 @@ The glue in index.html answers each request: the saved outline (DuckDB in OPFS),
 and the store's state for the debug panel. Org files are read in Elm (see Org).
 
 @docs saveBackup, gatherFiles, filesGathered, incomingWanted, incomingDone, gardenDo, gardenState, gardenGathered, joinGarden, syncGathered, syncPlanned, syncApply, syncApplied, folderDo, folderState, composeWanted, composed, bookLoaded, requestBook, pagesLoaded, requestPages, download, saveItems, loadStored, itemsLoaded, filesLoaded, requestDebug, debugLoaded
-@docs saveDraft, loadDraft, draftLoaded, fieldCursor
+@docs saveDraft, loadDraft, draftLoaded, fieldCursor, linkedTo, linkedFound
 
 -}
 
@@ -176,6 +178,16 @@ port backlinksOf : String -> Cmd msg
 {-| The hits that link to a thought, as the glue reports them.
 -}
 port backlinksFound : (Decode.Value -> msg) -> Sub msg
+
+
+{-| Where the thoughts with these org ids are. The hits come back on `linkedFound`.
+-}
+port linkedTo : List String -> Cmd msg
+
+
+{-| The thoughts a thought links to, as the glue reports them.
+-}
+port linkedFound : (Decode.Value -> msg) -> Sub msg
 
 
 {-| Keep a setting in this browser, under a name, so it holds on the next visit.

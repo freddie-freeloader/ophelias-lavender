@@ -325,6 +325,30 @@ card kind words place msg =
         ]
 
 
+{-| A linked thought that lives in another file.
+-}
+awayCard : Store.Hit -> Html Msg
+awayCard hit =
+    let
+        file =
+            String.replace ".org" "" hit.file
+    in
+    card Flora.Sprout
+        (if hit.folded then
+            "A folded thought"
+
+         else
+            Links.display hit.title
+        )
+        (if hit.dried then
+            file ++ " · dried, in the book"
+
+         else
+            file
+        )
+        (OpenHit hit.file hit.id)
+
+
 backlinkView : Model -> Store.Hit -> Html Msg
 backlinkView model hit =
     let
@@ -511,6 +535,7 @@ flowerView model item =
                 , group "Connected to"
                     (List.map (\other -> card (flowerOf other.orgId) (Links.display other.title) "On this page" (OpenFlower other.id)) linked
                         ++ List.map (driedCard model) (driedConnections model item)
+                        ++ List.map awayCard (List.filter (\hit -> hit.file /= model.fileName) model.linkedAway)
                     )
                 , group "Also mentioned in" (List.map (backlinkView model) model.backlinks)
                 , suggestionView model item

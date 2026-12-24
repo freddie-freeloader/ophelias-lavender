@@ -109,6 +109,7 @@ showLoaded show model =
                 , flower = Nothing
                 , flowerTrail = []
                 , backlinks = []
+                , linkedAway = []
                 , mode = Normal
                 , capturing = dated
                 , tending = not dated
@@ -122,6 +123,10 @@ showLoaded show model =
         ShowFlower id ->
             openShelved id shown
                 |> Maybe.withDefault { shown | book = False, bookOpen = Nothing, flower = Just id }
+
+        ShowOnTrail id trail ->
+            openShelved id shown
+                |> Maybe.withDefault { shown | book = False, bookOpen = Nothing, flower = Just id, flowerTrail = trail }
 
         ShowBatch stamp ->
             { shown | book = True, bookOpen = Just stamp }
@@ -141,7 +146,7 @@ openShelved id model =
             |> List.head
             |> Maybe.map
                 (\batch ->
-                    { model | book = True, bookOpen = Just batch.driedAt, flower = Nothing, flowerTrail = [], backlinks = [] }
+                    { model | book = True, bookOpen = Just batch.driedAt, flower = Nothing, flowerTrail = [], backlinks = [], linkedAway = [] }
                 )
 
 

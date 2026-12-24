@@ -68,6 +68,7 @@ One file per day (OML0037). Mockups: boards 14 to 17.
 | OML0060 | Feature | Link thoughts and org-roam notes |
 | OML0063 | Feature | Changed in both places: keep both |
 | OML0064 | Feature | A thought deleted in Emacs is dried |
+| OML0078 | Feature | Wander the paths: a flower and its neighbours |
 
 ### Next: hosting 🏡
 
@@ -136,6 +137,7 @@ The full acceptance notes are in this file's git history, up to commit `b66c969`
 | OML0065 | `release` builds a folder that holds only the app |
 | OML0061 | Read Emacs edits back into the app |
 | OML0062 | Notice changes in the folder, and **Sync now** |
+| OML0077 | Follow links to thoughts in other files |
 | OML0067 | Save a backup and read it in at a new address |
 | OML0069 | A device joins the garden |
 | OML0070 | Devices stay together, and keep working while the Mac sleeps |
@@ -222,7 +224,7 @@ The full acceptance notes are in this file's git history, up to commit `b66c969`
 
 Mockup: screen 7, "The pressed-flower book".
 
-**Left:** The book works, and an opened dried thought shows its words. It lists connections only within the open file.
+**Left:** The book works, and an opened dried thought shows its words. Its **Connected to** covers only the open file.
 
 **Acceptance**
 - Dried thoughts are kept by the month they were dried, on paper pages, as the same flower in softer colours.
@@ -407,6 +409,22 @@ Mockups: boards 16 and 17.
 - A thought moved to another file in the folder is not treated as deleted.
 
 **Files:** `src/Dry.elm`, `src/Day.elm`, `folder.js`
+
+## OML0078: Wander the paths: a flower and its neighbours
+
+**Type:** Feature · **Status:** Open · **Depends on:** OML0077 (done)
+
+Mockup: board 27. org-roam notes join the paths with OML0060.
+
+**Acceptance**
+- An opened thought with connections offers **What grows nearby**. Without any, nothing is offered.
+- The thought is in the middle, with only its direct neighbours around it, linked in either direction.
+- At most six are drawn. **See them as a list** shows them all.
+- Tapping a neighbour puts it in the middle. **Walk back** retraces the steps.
+- A dried neighbour looks dried, and leads to the book.
+- Nothing moves by itself, and it works with a keyboard and at phone width.
+
+**Files:** `src/Garden.elm`, `src/Model.elm`, `src/Main.elm`, `app.css`
 
 ## OML0066: Serve the app on the tailnet
 

@@ -27,7 +27,7 @@
   <script type="module">
     // Glue between Elm's ports and the browser side: DuckDB-WASM in OPFS for the
     // saved outline. Built by `glue-build`.
-    import { openStore, listFiles, loadItems, saveItems, deleteFile, searchAll, taggedAcross, backlinksTo, driedShelves, pagePreviews, saveDraft, flushDrafts, loadDraft, debugInfo } from "./glue/dist/store.bundle.js";
+    import { openStore, listFiles, loadItems, saveItems, deleteFile, searchAll, taggedAcross, backlinksTo, linkedTo, driedShelves, pagePreviews, saveDraft, flushDrafts, loadDraft, debugInfo } from "./glue/dist/store.bundle.js";
 
     import { startFolder } from "./folder.js";
 
@@ -84,6 +84,11 @@
     app.ports.backlinksOf.subscribe((orgId) => {
       backlinksTo(orgId)
         .then((hits) => app.ports.backlinksFound.send(hits))
+        .catch((error) => console.error("could not find the links", error));
+    });
+    app.ports.linkedTo.subscribe((orgIds) => {
+      linkedTo(orgIds)
+        .then((hits) => app.ports.linkedFound.send(hits))
         .catch((error) => console.error("could not find the links", error));
     });
     app.ports.requestPages.subscribe(() => {
