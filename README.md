@@ -25,6 +25,7 @@ devenv shell -- build       # build dist/elm.js once
 devenv shell -- test        # run the Elm tests (elm-test)
 devenv shell -- format      # elm-format the sources
 devenv shell -- glue-build  # rebuild the store's TypeScript (and the unused orgize WASM)
+devenv shell -- handbook    # docs/handbook.typ -> docs/handbook.pdf
 ```
 
 ## A copy to serve

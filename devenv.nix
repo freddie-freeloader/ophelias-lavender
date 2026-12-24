@@ -13,6 +13,8 @@
     pkgs.nodejs
     pkgs.typescript
     pkgs.esbuild
+    # the handbook
+    pkgs.typst
   ];
 
   languages.elm = {
@@ -48,6 +50,19 @@
 
   scripts.garden-build.exec = ''
     cd jmap-stub && cargo build --release --bin garden
+  '';
+
+  # docs/handbook.typ -> docs/handbook.pdf, in the app's own fonts.
+  scripts.handbook.exec = ''
+    set -e
+    # Typst cannot read woff2, so unpack the app's Latin fonts for it.
+    fonts=$(mktemp -d)
+    trap 'rm -rf "$fonts"' EXIT
+    cp fonts/*-latin.woff2 "$fonts"/
+    for file in "$fonts"/*.woff2; do ${pkgs.woff2}/bin/woff2_decompress "$file"; done
+    typst compile --ignore-system-fonts \
+      --font-path "$fonts" --font-path ${pkgs.dejavu_fonts}/share/fonts \
+      docs/handbook.typ docs/handbook.pdf "$@"
   '';
 
   scripts.release.exec = ''
