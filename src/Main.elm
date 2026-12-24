@@ -899,6 +899,21 @@ fieldCursorCmd before after =
         Cmd.none
 
 
+{-| Leaving the garden screen. From the writing page, the field is ready to type again.
+-}
+closeGarden : Model -> Model
+closeGarden model =
+    { model
+        | gardenOpen = False
+        , mode =
+            if model.tending || model.resting then
+                model.mode
+
+            else
+                Insert
+    }
+
+
 {-| While a sync runs, the file's outline must not change under it, so edits and
 file loads wait. Switching files is allowed; the sync then notices and stops.
 -}
@@ -1427,7 +1442,11 @@ step msg model =
 
         KeyPressed key ->
             if model.gardenOpen then
-                ( { model | gardenOpen = key /= "Escape" }, Cmd.none )
+                if key == "Escape" then
+                    ( closeGarden model, Cmd.none )
+
+                else
+                    ( model, Cmd.none )
 
             else if not model.folderOpen then
                 handleKey key model
@@ -1466,7 +1485,7 @@ step msg model =
             ( { model | gardenOpen = True, mode = Normal }, Ports.gardenDo "look" )
 
         CloseGarden ->
-            ( { model | gardenOpen = False }, Cmd.none )
+            ( closeGarden model, Cmd.none )
 
         GardenDo action ->
             ( model, Ports.gardenDo action )

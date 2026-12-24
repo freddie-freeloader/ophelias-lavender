@@ -95,13 +95,34 @@ const stats: {
   lastError: string | null;
 } = { bundle: null, duckdbVersion: null, saves: 0, lastSaveAt: null, lastError: null };
 
+/** Fetch a wasm module, telling how far along it is, and give it a local address. */
+async function fetchCounted(url: string, onProgress?: (received: number, total: number) => void): Promise<string> {
+  const answer = await fetch(url);
+  if (!answer.ok || answer.body === null) {
+    throw new Error(`could not fetch ${url}: ${answer.status}`);
+  }
+  // A packed answer gives the unpacked length in its own header.
+  const total = Number(answer.headers.get("x-full-length") ?? answer.headers.get("content-length") ?? 0);
+  const reader = answer.body.getReader();
+  const parts: BlobPart[] = [];
+  let received = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    received += value.length;
+    onProgress?.(received, total);
+  }
+  return URL.createObjectURL(new Blob(parts, { type: "application/wasm" }));
+}
+
 /**
  * Open the database, create its tables if needed, and keep it open.
  *
  * `bundleDir` is the URL of the folder holding duckdb-mvp.wasm, duckdb-eh.wasm
  * and the two worker scripts. Calling it again does nothing.
  */
-export async function openStore(bundleDir: string): Promise<void> {
+export async function openStore(bundleDir: string, onProgress?: (received: number, total: number) => void): Promise<void> {
   if (connection !== undefined) {
     return;
   }
@@ -129,7 +150,10 @@ export async function openStore(bundleDir: string): Promise<void> {
     new Blob([`importScripts("${bundle.mainWorker}");`], { type: "text/javascript" }),
   );
   const db = new duckdb.AsyncDuckDB(new duckdb.ConsoleLogger(), new Worker(workerUrl));
-  await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
+  // The engine is by far the largest file, so it is fetched here, where it can be counted.
+  const engine = await fetchCounted(bundle.mainModule, onProgress);
+  await db.instantiate(engine, bundle.pthreadWorker);
+  URL.revokeObjectURL(engine);
   await db.open({ path: DATABASE_PATH, accessMode: duckdb.DuckDBAccessMode.READ_WRITE });
   stats.duckdbVersion = await db.getVersion();
 

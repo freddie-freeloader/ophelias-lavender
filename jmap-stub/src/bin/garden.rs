@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 
 use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, Request, State};
-use axum::http::{header, HeaderMap, StatusCode, Uri};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode, Uri};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -152,19 +152,59 @@ fn content_type(path: &Path) -> &'static str {
     }
 }
 
-async fn page(State(garden): State<Shared>, uri: Uri) -> Response {
+/// A mark that changes when the file does, so a device can ask "still the same?".
+fn mark(about: &std::fs::Metadata, packed: bool) -> String {
+    let when = about.modified().ok().and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok());
+    format!("\"{:x}-{:x}{}\"", about.len(), when.map_or(0, |time| time.as_nanos()), if packed { "-gz" } else { "" })
+}
+
+/// The packed copy `release` leaves beside a large file, when the device takes
+/// gzip and the copy is not older than the file.
+async fn packed_copy(path: &Path, about: &std::fs::Metadata, headers: &HeaderMap) -> Option<PathBuf> {
+    let takes = headers.get(header::ACCEPT_ENCODING)?.to_str().ok()?;
+    if !takes.split(',').any(|one| one.trim().split(';').next() == Some("gzip")) {
+        return None;
+    }
+    let mut name = path.as_os_str().to_owned();
+    name.push(".gz");
+    let copy = PathBuf::from(name);
+    let made = tokio::fs::metadata(&copy).await.ok()?.modified().ok()?;
+    (made >= about.modified().ok()?).then_some(copy)
+}
+
+async fn page(State(garden): State<Shared>, uri: Uri, headers: HeaderMap) -> Response {
     let Some(path) = file_for(&garden.site, uri.path()) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    match tokio::fs::read(&path).await {
-        // `no-cache` asks again each time, so a new release is seen at once.
-        Ok(bytes) => (
-            [(header::CONTENT_TYPE, content_type(&path)), (header::CACHE_CONTROL, "no-cache")],
-            Body::from(bytes),
-        )
-            .into_response(),
-        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    let Ok(about) = tokio::fs::metadata(&path).await else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    if !about.is_file() {
+        return StatusCode::NOT_FOUND.into_response();
     }
+    let copy = packed_copy(&path, &about, &headers).await;
+    let tag = mark(&about, copy.is_some());
+    // `no-cache` asks again each time, so a new release is seen at once. The
+    // answer is short when the device already has this very file.
+    let mut answer = HeaderMap::new();
+    answer.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    answer.insert(header::VARY, HeaderValue::from_static("accept-encoding"));
+    if let Ok(value) = HeaderValue::from_str(&tag) {
+        answer.insert(header::ETAG, value);
+    }
+    if headers.get(header::IF_NONE_MATCH).and_then(|value| value.to_str().ok()) == Some(tag.as_str()) {
+        return (StatusCode::NOT_MODIFIED, answer).into_response();
+    }
+    let Ok(bytes) = tokio::fs::read(copy.as_deref().unwrap_or(&path)).await else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    answer.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type(&path)));
+    if copy.is_some() {
+        answer.insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
+        // How long the file is once unpacked, for the progress bar.
+        answer.insert("x-full-length", HeaderValue::from(about.len()));
+    }
+    (answer, Body::from(bytes)).into_response()
 }
 
 #[tokio::main]

@@ -47,9 +47,22 @@ view model =
                     ]
                 ]
             ]
+        , gardenChip model
         , if model.gardenOpen then
             Html.main_ [ Attr.class "todo-panel" ]
-                [ GardenRoom.view { join = GardenDo "join", leave = GardenDo "leave", close = CloseGarden } model.garden ]
+                [ GardenRoom.view
+                    { join = GardenDo "join"
+                    , leave = GardenDo "leave"
+                    , close = CloseGarden
+                    , back =
+                        if model.tending then
+                            "Back to Files"
+
+                        else
+                            "Back to writing"
+                    }
+                    model.garden
+                ]
 
           else if model.folderOpen then
             Html.main_ [ Attr.class "todo-panel" ] [ FolderRoom.view
@@ -148,7 +161,12 @@ catchView model =
         , picksView model
         , fieldView model
         , div [ Attr.class "catch-doors" ]
-            [ if blank then
+            [ if blank && model.garden.offered && not model.garden.joined then
+                Button.view Button.Primary [ Events.onClick OpenGarden ] [ text "Join your garden" ]
+
+              else
+                text ""
+            , if blank then
                 Button.view Button.Plain [ Events.onClick LookBack ] [ text "Look back" ]
 
               else
@@ -157,11 +175,52 @@ catchView model =
         ]
 
 
-{-| Whether this device is together with the others, said quietly.
+{-| How this device stands with the others, said quietly: a shape and a word.
+-}
+gardenChip : Model -> Html Msg
+gardenChip model =
+    let
+        word =
+            case model.garden.link of
+                "together" ->
+                    Just "Together"
+
+                "sending" ->
+                    Just "Sending"
+
+                "away" ->
+                    Just "On this device"
+
+                _ ->
+                    Nothing
+    in
+    case ( model.garden.joined, word ) of
+        ( True, Just said ) ->
+            div [ Attr.class ("garden-chip is-" ++ model.garden.link), Attr.attribute "role" "status" ]
+                [ span [ Attr.class "garden-dot", Attr.attribute "aria-hidden" "true" ] []
+                , span [] [ text said ]
+                ]
+
+        _ ->
+            text ""
+
+
+{-| A few more words under the page while something has not travelled yet.
 -}
 gardenLine : Model -> Html Msg
 gardenLine model =
-    p [ Attr.class "quiet-status" ] [ text model.garden.line ]
+    p [ Attr.class "quiet-status" ]
+        [ text
+            (if model.garden.link == "away" then
+                "The Mac can’t be reached just now. Keep writing, nothing is lost."
+
+             else if model.garden.link == "sending" && not (List.isEmpty model.items) then
+                "On its way to your other devices."
+
+             else
+                ""
+            )
+        ]
 
 
 {-| In the quiet rooms a message is shown as words, with no mode or command.

@@ -43,7 +43,13 @@ each day in `copies/`.
 
 In Files, **Shared garden** → **Join the garden** adds this device's pages beside
 the garden's and saves the whole garden here. Join on the Mac first, so its pages
-keep their names.
+keep their names. A device that has not joined finds **Join your garden** on the
+writing page, once the garden holds pages.
+
+A small chip says where this device stands: **Together**, **Sending**, or **On
+this device** while the Mac cannot be reached. `release` packs the large files and
+the garden server sends the packed copies, so a device downloads much less and
+asks only whether its own copy is still current.
 
 From then on changes travel by themselves: a few seconds after you write, when
 you come back to the app, and every half minute. While the Mac sleeps you write

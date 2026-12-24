@@ -17,28 +17,30 @@ type alias State =
     { joined : Bool
     , busy : Bool
     , message : String
-    , line : String
+    , link : String
+    , offered : Bool
     }
 
 
 unknown : State
 unknown =
-    { joined = False, busy = False, message = "", line = "" }
+    { joined = False, busy = False, message = "", link = "", offered = False }
 
 
 stateDecoder : Decode.Decoder State
 stateDecoder =
-    Decode.map4 State
+    Decode.map5 State
         (Decode.field "joined" Decode.bool)
         (Decode.field "busy" Decode.bool)
         (Decode.field "message" Decode.string)
-        (Decode.field "line" Decode.string)
+        (Decode.field "link" Decode.string)
+        (Decode.field "offered" Decode.bool)
 
 
-view : { join : msg, leave : msg, close : msg } -> State -> Html msg
+view : { join : msg, leave : msg, close : msg, back : String } -> State -> Html msg
 view on state =
     div [ Attr.class "folder" ]
-        [ div [] [ Button.view Button.Plain [ Events.onClick on.close ] [ text "Back to Files" ] ]
+        [ div [] [ Button.view Button.Plain [ Events.onClick on.close ] [ text on.back ] ]
         , h2 [ Attr.class "rest-title" ] [ text "One garden, on all your devices" ]
         , p []
             [ text
@@ -57,7 +59,6 @@ view on state =
                 Button.view Button.Primary [ Events.onClick on.join, Attr.disabled state.busy ] [ text "Join the garden" ]
             ]
         , p [ Attr.attribute "role" "status" ] [ text state.message ]
-        , p [] [ text state.line ]
         , p [] [ text "Pages already here are added beside the others. Nothing is written over." ]
         , p [] [ text "You can leave at any time. This device keeps its copy." ]
         ]

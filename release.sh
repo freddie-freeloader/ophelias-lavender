@@ -21,6 +21,9 @@ cp vendor/ophelias-flowers/flowers.css site/vendor/ophelias-flowers/
 cp "$store" site/glue/dist/
 cp "$duckdb"/duckdb-{mvp,eh}.wasm "$duckdb"/duckdb-browser-{mvp,eh}.worker.js "site/$duckdb/"
 
+# Packed copies of the large files, for the garden server to send instead.
+find site -type f \( -name '*.wasm' -o -name '*.js' -o -name '*.css' \) -exec gzip -9 -k {} +
+
 # The page as it is, without the script that reloads it after a rebuild.
 sed '/<!-- dev-reload -->/,/<!-- \/dev-reload -->/d' index.html > site/index.html
 if grep -q "dev-reload\|method: \"HEAD\"" site/index.html; then

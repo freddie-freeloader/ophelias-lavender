@@ -748,7 +748,9 @@
 
 .catch-doors {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 0.75rem;
   margin-top: 2rem;
 }
 
@@ -1011,12 +1013,15 @@
   }
 
   .side-foot {
-    flex-direction: row;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
   }
 
   .side-foot .btn {
+    min-height: 44px;
     padding: 0 0.5rem;
+    border-color: var(--color-line);
   }
 
   .files.is-typing .files-side {
@@ -1749,4 +1754,139 @@ body {
 .rest > .place .place-files,
 .rest > .place .place-new {
   justify-content: center;
+}
+
+/* Opening, and how this device stands with the others (mockup boards 22 to 26). */
+#opening {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  margin: auto;
+  padding: 22vh 1.5rem 0;
+  text-align: center;
+  font-family: var(--font-sans);
+  color: var(--color-ink-soft);
+}
+
+#opening h1 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 1.6rem;
+  color: var(--color-ink);
+}
+
+#opening p {
+  margin: 0;
+}
+
+#opening progress {
+  width: 14rem;
+  accent-color: #a9cdb8;
+}
+
+#opening svg {
+  overflow: visible;
+}
+
+#opening .soil,
+#opening .stem {
+  fill: none;
+  stroke-linecap: round;
+}
+
+#opening .soil {
+  stroke: var(--color-line);
+  stroke-width: 3;
+}
+
+#opening .stem {
+  stroke: #8eae9c;
+  stroke-width: 4;
+}
+
+#opening .leaf {
+  fill: #8eae9c;
+}
+
+#opening .bud {
+  fill: #f0c2b4;
+  transform-origin: 60px 64px;
+  animation: bloom 3.2s ease-in-out infinite;
+}
+
+#opening .sway {
+  transform-origin: 60px 122px;
+  animation: sway 3.2s ease-in-out infinite;
+}
+
+.garden-chip {
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  color: var(--color-ink-soft);
+}
+
+.garden-dot {
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #8eae9c;
+}
+
+.is-sending .garden-dot {
+  background: transparent;
+  border: 2px solid #a995d0;
+  border-top-color: transparent;
+  animation: turn 1.4s linear infinite;
+}
+
+.is-away .garden-dot {
+  background: transparent;
+  border: 2px solid #b39552;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sway {
+  0%, 100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes bloom {
+  0%, 100% {
+    transform: scale(0.72);
+  }
+  50% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #opening .sway,
+  #opening .bud,
+  .is-sending .garden-dot {
+    animation: none;
+  }
+}
+
+.app-files .garden-chip {
+  margin: 0.75rem 0.75rem 0;
 }
