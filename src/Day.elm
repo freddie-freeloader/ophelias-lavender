@@ -1,4 +1,4 @@
-module Day exposing (Page, fileName, pagesOf, toDay)
+module Day exposing (Page, fileName, pagesOf, toDay, withIds)
 
 {-| A day as one org-roam daily file (OML0058).
 
@@ -6,7 +6,7 @@ The file has its own `:ID:` and `#+title:`, and each page is a top-level
 headline with its thoughts one level below. A page's headline names the page in
 `:ML_PAGE:`, so it can be found again when it was renamed in Emacs.
 
-@docs Page, fileName, pagesOf, toDay
+@docs Page, fileName, pagesOf, toDay, withIds
 
 -}
 
@@ -55,6 +55,15 @@ toDay date existing pages =
             List.foldl (putPage date) (treesOf parsed.items) pages
     in
     Org.toOrg preamble (List.concat trees)
+
+
+{-| Give the thoughts that have no id one made from the page's name, so that it
+is the same each time. Thoughts saved by older versions have none, and they are
+matched by id when the folder is read back.
+-}
+withIds : String -> List Item -> List Item
+withIds name items =
+    Outline.giveIds (String.foldl (\char sum -> modBy 1000000007 (sum * 31 + Char.toCode char)) 7 name) items
 
 
 {-| The pages in a day file. Headlines written in Emacs beside the pages are not

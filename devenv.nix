@@ -46,8 +46,12 @@
     elm make src/Main.elm --output=dist/elm.js
   '';
 
+  scripts.release.exec = ''
+    ./release.sh
+  '';
+
   scripts.test.exec = ''
-    elm-test "$@"
+    ./check-keys.sh && elm-test "$@"
   '';
 
   # Rebuild the orgize WASM module and the TypeScript glue around it.

@@ -10,6 +10,11 @@ port module Ports exposing
     , backlinksOf
     , backlinksFound
     , saveSetting
+    , saveBackup
+    , gatherFiles
+    , filesGathered
+    , incomingWanted
+    , incomingDone
     , folderDo
     , folderState
     , composeWanted
@@ -28,13 +33,38 @@ port module Ports exposing
 The glue in index.html answers each request: the saved outline (DuckDB in OPFS),
 and the store's state for the debug panel. Org files are read in Elm (see Org).
 
-@docs folderDo, folderState, composeWanted, composed, bookLoaded, requestBook, pagesLoaded, requestPages, download, saveItems, loadStored, itemsLoaded, filesLoaded, requestDebug, debugLoaded
+@docs saveBackup, gatherFiles, filesGathered, incomingWanted, incomingDone, folderDo, folderState, composeWanted, composed, bookLoaded, requestBook, pagesLoaded, requestPages, download, saveItems, loadStored, itemsLoaded, filesLoaded, requestDebug, debugLoaded
 @docs saveDraft, loadDraft, draftLoaded, fieldCursor
 
 -}
 
 import Json.Decode as Decode
 import Json.Encode as Encode
+
+
+{-| Download everything saved in this browser as one file.
+-}
+port saveBackup : () -> Cmd msg
+
+
+{-| Ask for every saved outline. It answers on `filesGathered`.
+-}
+port gatherFiles : () -> Cmd msg
+
+
+{-| Every saved outline.
+-}
+port filesGathered : (Decode.Value -> msg) -> Sub msg
+
+
+{-| A file in the folder changed, and its edits may be read in.
+-}
+port incomingWanted : (Decode.Value -> msg) -> Sub msg
+
+
+{-| What became of them.
+-}
+port incomingDone : Encode.Value -> Cmd msg
 
 
 {-| Ask for something to be done with the org-roam folder.

@@ -1,5 +1,6 @@
 module CommandsTest exposing (suite)
 
+import Keys
 import Commands exposing (Command(..))
 import Expect
 import Fixtures exposing (item, modelWith, sample)
@@ -49,6 +50,6 @@ suite =
                     ( Commands.run Save model == model, Commands.run ShowDebug model == model )
                         |> Expect.equal ( True, True )
             , test "help names the key for editing a description" <|
-                \_ -> Commands.helpText |> String.contains "E description" |> Expect.equal True
+                \_ -> Keys.helpText |> String.contains "E description" |> Expect.equal True
             ]
         ]

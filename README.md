@@ -27,6 +27,29 @@ devenv shell -- format      # elm-format the sources
 devenv shell -- glue-build  # rebuild the store's TypeScript (and the unused orgize WASM)
 ```
 
+## A copy to serve
+
+In the devenv shell, `release` puts only what the app needs into `site/` (about
+73 MB, nearly all DuckDB). Run `glue-build` first if the store script is missing
+or old. The folder is what a host serves, not the repository.
+
+### On your tailnet
+
+`./serve-tailnet.sh on` serves `site/` from this Mac to your own devices over
+HTTPS, and again after each login. The address is shown when it starts, and by
+`tailscale serve status`. `./serve-tailnet.sh off` stops it. Nothing is offered
+to the internet.
+
+To update, run `release` again. The Mac has to be awake and logged in.
+`:jmap` only works on a device that runs the stub itself (OML0066).
+
+## Moving to another address
+
+The browser keeps pages for each address. In Files, **Save a backup** at the old
+one downloads everything, and **Read a backup** at the new one reads it in.
+Nothing there is written over, and reading it twice adds nothing. A half-typed
+thought and the folder connection are not in it.
+
 ## Keys
 
 These are the keys of the Files room, in normal mode:
@@ -214,10 +237,15 @@ you add yourself, and an id org-roam gave the file, are kept.
 In Files, **Emacs folder** connects your org-roam folder. From then on each day is
 saved to `daily/`, and each named file under its own name, shortly after it changes.
 
-- A file that was already there, or changed or was removed outside the app, is
-  left as it is, and the screen says which. You can then add your new pages to a
-  day; the pages already in it are not replaced after that.
-- Saving is one way: an edit made in Emacs does not show in the app (OML0061).
+- A file that was already there, or was removed outside the app, is left as it
+  is, and the screen says which. You can then add your new pages to a day; the
+  pages already in it are not replaced after that.
+- Edits made in Emacs to the app's pages are read back the next time it saves
+  (after you change something, open the app or press **Save now**), matched by
+  `:ID:`. A copy of what Emacs had is kept beside the file as `.org.bak`, and
+  **Take back what was read in** (or `u` on the open page) undoes it.
+- A thought changed in both places, or removed or moved to another page in Emacs,
+  is not settled yet: the file is left as it is (OML0063, OML0064).
 - Dried thoughts are not in these files. Deleting or renaming a page in the app
   leaves the folder's copy.
 - **Disconnect** stops saving and leaves the files.
@@ -289,6 +317,11 @@ task made then.
 - `src/Outline.elm`, `src/Selection.elm`, `src/Actions.elm`: the outline and its edits.
 - `src/Vim.elm`, `src/Editor.elm`, `src/FieldVim.elm`, `src/Buffer.elm`: keys and text fields.
 - `src/Commands.elm`, `src/Files.elm`: the `:` commands and file creation.
+- `src/Keys.elm`: the one list of keys and commands. `./check-keys.sh` checks that this README names
+  each of them, and `test` in the devenv shell runs it.
+- `src/Day.elm`, `src/FolderRoom.elm`, `folder.js`: the org-roam folder.
+- `src/Incoming.elm`, `src/ReadBack.elm`: reading Emacs edits back.
+- `src/Backup.elm`: reading a backup in.
 - `src/Org.elm`, `src/Load.elm`: reading and writing `.org`, and restoring saved outlines.
 - `src/Store.elm`, `src/Ports.elm`: the JSON for the browser store, and the ports.
 - `src/Sync.elm`, `src/Jmap/`: the sync rules and the JMAP client and reader.

@@ -111,6 +111,17 @@ side model =
                     []
                 ]
             , Button.view Button.Plain [ Events.onClick OpenFolder ] [ text "Emacs folder" ]
+            , Button.view Button.Plain [ Events.onClick SaveBackup ] [ text "Save a backup" ]
+            , label [ Attr.class "btn btn-plain file-pick" ]
+                [ text "Read a backup"
+                , input
+                    [ Attr.type_ "file"
+                    , Attr.accept ".json"
+                    , Attr.class "file-input"
+                    , Events.on "change" (Decode.map BackupChosen (Decode.at [ "target", "files", "0" ] File.decoder))
+                    ]
+                    []
+                ]
             , Button.view Button.Plain [ Events.onClick ClickedDone ] [ text "Done for now" ]
             ]
         ]

@@ -27,7 +27,9 @@ the outline is saved whenever its items change.
 
 -}
 
+import Keys
 import Actions
+import Backup
 import Browser
 import Browser.Events
 import Dict
@@ -42,6 +44,7 @@ import Links
 import Garden
 import Book
 import Archive
+import ReadBack
 import Rooms
 import Dry
 import File
@@ -103,6 +106,8 @@ subscriptions _ =
         , Ports.pagesLoaded PagesLoaded
         , Ports.filesLoaded FilesLoaded
         , Ports.folderState FolderChanged
+        , Ports.filesGathered FilesGathered
+        , Ports.incomingWanted IncomingWanted
         , Ports.composeWanted ComposeWanted
         , Time.every 200 Tick
         ]
@@ -731,6 +736,39 @@ finishMerge target value model =
             ( { model | pendingMerge = Nothing, status = "Could not read " ++ target }, Cmd.none )
 
 
+{-| Save what a backup holds and this browser does not, beside what is here.
+-}
+readBackup : Decode.Value -> Model -> ( Model, Cmd Msg )
+readBackup value model =
+    case ( model.backup, Decode.decodeValue (Decode.list Store.storedDecoder) value ) of
+        ( Just text, Ok here ) ->
+            case Backup.plan model.files here text of
+                Ok found ->
+                    ( { model
+                        | backup = Nothing
+                        , files = List.foldl (.file >> Load.addFile) model.files found
+                        , status =
+                            if List.isEmpty found then
+                                "Everything in that backup is here already"
+
+                            else
+                                "Brought in " ++ String.fromInt (List.length found) ++ " from the backup"
+                      }
+                    , Cmd.batch (List.map saveStored found)
+                    )
+
+                Err why ->
+                    ( { model | backup = Nothing, status = why }, Cmd.none )
+
+        _ ->
+            ( { model | backup = Nothing, status = "Could not read the backup" }, Cmd.none )
+
+
+saveStored : Store.Stored -> Cmd Msg
+saveStored stored =
+    Ports.saveItems (Store.encodeSave stored.file stored.preamble (Set.fromList stored.folded) stored.dried stored.items stored.links)
+
+
 {-| `u`: undo the latest edit. When there is none left, take back the latest append to a file.
 -}
 undoOrTakeBack : Model -> ( Model, Cmd Msg )
@@ -1352,11 +1390,6 @@ step msg model =
             else
                 ( { model | resting = False, looking = False }, Ports.loadDraft model.fileName )
 
-        MakeNewFile ->
-            ( { model | tending = True, resting = False, mode = Command "keep ", status = "Name the file to keep this page as, then press Enter" }
-            , Cmd.none
-            )
-
         StartAddToFile ->
             ( { model | picking = True, pickedFile = "" }, Cmd.none )
 
@@ -1366,17 +1399,24 @@ step msg model =
         CancelAddToFile ->
             ( { model | picking = False, pickedFile = "" }, Cmd.none )
 
-        ConfirmAddToFile ->
+        AddPageTo raw ->
+            let
+                name =
+                    Files.normalizeName raw
+            in
             if model.fileName == "" then
                 ( { model | status = "Type a thought first, then add it to a file" }, Cmd.none )
 
-            else if model.pickedFile == "" then
-                ( { model | status = "Choose a file first" }, Cmd.none )
+            else if name == "" || name == model.fileName then
+                ( { model | status = "Choose a file, or type a name for a new one" }, Cmd.none )
+
+            else if List.member name model.files then
+                ( { model | pendingMerge = Just name, status = "Adding to " ++ name ++ "..." }
+                , Ports.loadStored name
+                )
 
             else
-                ( { model | pendingMerge = Just model.pickedFile, status = "Adding to " ++ model.pickedFile ++ "..." }
-                , Ports.loadStored model.pickedFile
-                )
+                keepAs name { model | picking = False, pickedFile = "" }
 
         KeyPressed key ->
             if not model.folderOpen then
@@ -1387,6 +1427,30 @@ step msg model =
 
             else
                 ( model, Cmd.none )
+
+        SaveBackup ->
+            ( { model | status = "Saving a backup of everything here" }, Ports.saveBackup () )
+
+        BackupChosen file ->
+            ( model, Task.perform BackupRead (File.toString file) )
+
+        BackupRead text ->
+            ( { model | backup = Just text, status = "Reading the backup..." }, Ports.gatherFiles () )
+
+        FilesGathered value ->
+            readBackup value model
+
+        IncomingWanted value ->
+            case ReadBack.readBack value model of
+                Just ( next, saves, reply ) ->
+                    ( next, Cmd.batch (Ports.incomingDone reply :: List.map saveStored saves) )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        TakeBackIncoming ->
+            ReadBack.takeBack model
+                |> Tuple.mapSecond (List.map saveStored >> Cmd.batch)
 
         OpenFolder ->
             ( { model | folderOpen = True, mode = Normal }, Cmd.none )
@@ -1792,7 +1856,7 @@ runAction action model =
             Actions.tabIndent model
 
         Vim.Help ->
-            { model | status = Commands.helpText }
+            { model | status = Keys.helpText }
 
 
 commandKey : String -> String -> Model -> ( Model, Cmd Msg )

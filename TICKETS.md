@@ -67,7 +67,17 @@ One file per day (OML0037). Mockups: boards 14 to 17.
 | --- | --- | --- |
 | OML0059 | Feature | Connect an org-roam folder |
 | OML0060 | Feature | Link thoughts and org-roam notes |
-| OML0061 | Feature | Read Emacs edits back into the app |
+| OML0062 | Feature | Notice changes in the folder, and **Sync now** |
+| OML0063 | Feature | Changed in both places: keep both |
+| OML0064 | Feature | A thought deleted in Emacs is dried |
+
+### Next: hosting 🏡
+
+On the tailnet (OML0066).
+
+| ID | Type | Title |
+| --- | --- | --- |
+| OML0066 | Feature | Serve the app on the tailnet |
 
 ### To decide 🤔
 
@@ -81,7 +91,6 @@ One file per day (OML0037). Mockups: boards 14 to 17.
 
 | ID | Type | Title |
 | --- | --- | --- |
-| OML0013 | Chore | One source for the key list, shared by `?`, `:help` and the README |
 | OML0011 | Feature | Due dates, stored as org `DEADLINE` |
 | OML0014 | Feature | Sync automatically after edits, with a debounce |
 | OML0016 | Feature | Conflict view when both sides changed a task |
@@ -90,9 +99,9 @@ One file per day (OML0037). Mockups: boards 14 to 17.
 ## Not checked yet 👀
 
 - On a real phone, including whether the keyboard opens without a tap (OML0051).
-- In the light theme.
+- In the light theme: the Book, an opened thought and earlier pages (the garden, Files and the folder
+  screen look right).
 - A move between files followed by a real `:jmap` against the stub (OML0057); covered by tests only.
-- `Enter` on a focused toolbar button (OML0021).
 
 ## Small gaps 🤏
 
@@ -101,7 +110,6 @@ Not tickets yet.
 - `:append` sends a page's thoughts to the new file as new tasks; any already synced stay behind on the server (OML0029).
 - Arrow keys then `Esc` while typing can leave the cursor a little off (OML0031).
 - Tags are gathered with `:tag name` in Files only. They cannot be tapped, and dried thoughts are not included (OML0044).
-- The garden's "Put it somewhere" still uses a dropdown, and "Make it a new file" goes to Files (OML0053).
 
 ## Done ✅
 
@@ -118,6 +126,10 @@ The full acceptance notes are in this file's git history, up to commit `b66c969`
 | OML0032 | Keep everything in an `.org` file, even what the app does not know |
 | OML0037 | Decided: an org-roam day is one file, with each page under its own headline |
 | OML0058 | Save a day as one org-roam daily file |
+| OML0065 | `release` builds a folder that holds only the app |
+| OML0061 | Read Emacs edits back into the app |
+| OML0067 | Save a backup and read it in at a new address |
+| OML0013 | One list of keys for `?`, `:help` and the hints, checked against the README |
 | OML0033 | Give every thought a lasting org id |
 | OML0034 | Recognise synced tasks when a file is reopened |
 | OML0002 | Make task creates safe to retry |
@@ -239,19 +251,6 @@ Mockup: screen 7, "The pressed-flower book".
 
 **Files:** `src/View.elm`, `src/Files.elm`, `src/Main.elm`, `src/Vim.elm`, `README.md`
 
-## OML0013: One source for the key list, shared by `?`, `:help` and the README
-
-**Type:** Chore · **Status:** Open
-
-`?` and `:help` already share `Commands.helpText`. The hints under the outline (`View.hints`) and
-the README table are written separately and can drift apart.
-
-**Acceptance**
-- The key list lives in one Elm module, used by `?`, `:help` and the on-screen hints.
-- A test checks that every key in the list is in the README table.
-
-**Files:** `src/Main.elm`, `src/Commands.elm`, `src/View.elm`, `tests/CommandsTest.elm`
-
 ## OML0011: Due dates, stored as org `DEADLINE`
 
 **Type:** Feature · **Status:** Open · **Depends on:** OML0032
@@ -319,7 +318,10 @@ Today the newer change wins silently.
 
 ## OML0019: CI: run `elm-test` and an `elm-format` check on push
 
-**Type:** Chore · **Status:** Open
+**Type:** Chore · **Status:** Open · **Depends on:** OML0066
+
+The code is to stay on the tailnet (OML0066), so a git remote there needs its own runner or hook
+for the checks.
 
 The repository has no git remote yet, and 22 Elm files in `src` and `tests` fail
 `elm-format --validate` (checked 2026-12-23).
@@ -388,16 +390,63 @@ Mockups: boards 16 and 17.
 
 **Files:** `src/Garden.elm`, `src/Main.elm`, `src/Org.elm`
 
-## OML0061: Read Emacs edits back into the app
+## OML0062: Notice changes in the folder, and Sync now
 
-**Type:** Feature · **Status:** Open · **Depends on:** OML0059
+**Type:** Feature · **Status:** Open · **Depends on:** OML0061 (done)
 
-Saving is one way for now: an edit made in Emacs stays in the file and does not show in the app.
+The folder is already read whenever the app saves to it. What is left is reading it when nothing
+has changed here.
 
-**Proposed, not yet agreed**
-- Thoughts edited or added under a page in a daily file show in the app.
-- A thought changed in both places is kept in both versions.
-- A thought deleted in Emacs is dried, not removed.
-- Only pages the app wrote are read. Nothing pops up while writing.
+**Acceptance**
+- The folder is read when you come back to the tab, and on **Sync now** (today's **Save now**).
+- Nothing changes under your hands while you are writing, and nothing pops up.
+- The folder screen says quietly what came in.
+- A day that was held back because it changed is synced again, not held.
 
-**Files:** `src/Day.elm`, `src/FolderRoom.elm`, `src/Main.elm`, `folder.js`
+**Files:** `folder.js`, `src/FolderRoom.elm`, `src/Main.elm`
+
+## OML0063: Changed in both places: keep both
+
+**Type:** Feature · **Status:** Open · **Depends on:** OML0061 (done)
+
+**Acceptance**
+- A thought changed in the app and in Emacs since the last sync is kept in both versions, side by side.
+- The app knows which side changed by comparing with what it last wrote.
+- No version is ever thrown away, and there is no question to answer in the middle of writing.
+
+**Files:** `src/Day.elm`, `src/Sync.elm`, `folder.js`
+
+## OML0064: A thought deleted in Emacs is dried
+
+**Type:** Feature · **Status:** Open · **Depends on:** OML0061 (done)
+
+**Acceptance**
+- A thought removed from a daily file goes to the pressed-flower book, and can be planted again.
+- A missing or unreadable file, or a removed page, dries nothing.
+- A thought moved to another file in the folder is not treated as deleted.
+
+**Files:** `src/Dry.elm`, `src/Day.elm`, `folder.js`
+
+## OML0066: Serve the app on the tailnet
+
+**Type:** Feature · **Status:** Part done · **Depends on:** OML0065
+
+The folder to serve is `site/`, made by `release`. `./serve-tailnet.sh on` serves it from the Mac mini.
+
+It opens on another device.
+
+**Left:** write a thought there and reload; check it comes back after a restart;
+make `:jmap` reach the stub from other devices, and keep the stub running.
+
+**Decided:** the tailnet, not Cloudflare. Only your own devices can open it, the sync stub can run
+beside it, and the DuckDB files (34 to 39 MB) need no special handling.
+
+**Acceptance**
+- `tailscale serve` offers the built folder over HTTPS, which the browser store and the folder
+  picker need.
+- It is not offered to the internet (no `tailscale funnel`), since the sync stub has no login (OML0018).
+- It comes back after the machine restarts.
+- `:jmap` reaches the stub from another device, not only from `127.0.0.1`.
+- The README says how to deploy and update.
+
+**Files:** `README.md`, deploy script, `src/Jmap/Client.elm`, `jmap-stub/`

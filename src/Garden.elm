@@ -1,4 +1,4 @@
-module Garden exposing (clusters, flowerOf, gardenView, flowerView, pairKey, suggest)
+module Garden exposing (clusters, flowerOf, gardenView, flowerView, pairKey, placeView, suggest)
 
 {-| The garden: the page's thoughts after Esc, as flowers. Each thought keeps the
 same flower, because the flower comes from its org id. Thoughts that link to each
@@ -8,7 +8,7 @@ A thought opened from the garden shows its words in large letters, what it is
 connected to, and what mentions it across all files. One similar thought may be
 suggested, gently; "Not now" leaves that pair alone.
 
-@docs clusters, flowerOf, gardenView, flowerView, pairKey, suggest
+@docs placeView, clusters, flowerOf, gardenView, flowerView, pairKey, suggest
 
 -}
 
@@ -373,14 +373,14 @@ metaLine model item =
 
 {-| Where to put one thought: a tap on a file, or a name for a new one.
 -}
-placeView : Model -> Html Msg
-placeView model =
+placeView : (String -> Msg) -> String -> Model -> Html Msg
+placeView put question model =
     let
         others =
             List.filter (\name -> name /= "" && name /= model.fileName && not (Rooms.isDatedPage name)) model.files
     in
     div [ Attr.class "place" ]
-        [ h3 [] [ text "Put it where?" ]
+        [ h3 [] [ text question ]
         , if List.isEmpty others then
             text ""
 
@@ -390,13 +390,13 @@ placeView model =
                     (\name ->
                         li []
                             [ Button.view Button.Ghost
-                                [ Events.onClick (PutFlowerIn name) ]
+                                [ Events.onClick (put name) ]
                                 [ Flora.icon "M4 8h16l-2 11H6zM8 8l3-4M16 8l-3-4", text (String.replace ".org" "" name) ]
                             ]
                     )
                     others
                 )
-        , Html.form [ Attr.class "place-new", Events.onSubmit (PutFlowerIn model.pickedFile) ]
+        , Html.form [ Attr.class "place-new", Events.onSubmit (put model.pickedFile) ]
             [ Html.input
                 [ Attr.id "place-name"
                 , Attr.type_ "text"
@@ -464,7 +464,7 @@ flowerView model item =
                 ]
             ]
         , if model.picking then
-            placeView model
+            placeView PutFlowerIn "Put it where?" model
 
           else
             div [ Attr.class "flower-actions" ]

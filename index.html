@@ -59,6 +59,29 @@
     requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("field")?.focus()));
     // Garden and suggestion settings are kept in this browser, so they hold on the next visit.
     app.ports.saveSetting.subscribe(({ name, value }) => localStorage.setItem(`mentalLog.${name}`, value));
+    // A backup is every saved outline in one file, to carry to another address.
+    const everything = async () => {
+      const files = [];
+      for (const name of await listFiles()) files.push(await loadItems(name));
+      return files;
+    };
+    app.ports.gatherFiles.subscribe(() => {
+      everything()
+        .then((files) => app.ports.filesGathered.send(files))
+        .catch((error) => console.error("could not read the saved files", error));
+    });
+    app.ports.saveBackup.subscribe(() => {
+      everything()
+        .then((files) => {
+          const text = JSON.stringify({ app: "mental-log", version: 1, files });
+          const link = document.createElement("a");
+          link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+          link.download = "mental-log-backup.json";
+          link.click();
+          URL.revokeObjectURL(link.href);
+        })
+        .catch((error) => console.error("could not save the backup", error));
+    });
     app.ports.deleteFile.subscribe((file) => deleteFile(file).then(() => folder?.changed()).catch((error) => console.error("could not delete the file", error)));
 
     // Put the caret in the field where the model has it, and focus it when a field opens.
@@ -160,6 +183,7 @@
       true,
     );
   </script>
+  <!-- dev-reload -->
   <script>
     // Dev only: reload the page when `devenv up` rebuilds dist/elm.js.
     (function () {
@@ -176,5 +200,6 @@
       }, 700);
     })();
   </script>
+  <!-- /dev-reload -->
 </body>
 </html>

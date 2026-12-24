@@ -6,6 +6,7 @@ module View exposing (typing, view)
 
 -}
 
+import Keys
 import DebugView
 import Editor
 import Flowers.Button as Button
@@ -46,7 +47,18 @@ view model =
                 ]
             ]
         , if model.folderOpen then
-            Html.main_ [ Attr.class "todo-panel" ] [ FolderRoom.view { act = FolderDo, close = CloseFolder } model.folder ]
+            Html.main_ [ Attr.class "todo-panel" ] [ FolderRoom.view
+                    { act = FolderDo
+                    , close = CloseFolder
+                    , takeBack =
+                        if List.isEmpty model.readBack then
+                            Nothing
+
+                        else
+                            Just TakeBackIncoming
+                    }
+                    model.folder
+                ]
 
           else if model.resting then
             Html.main_ [ Attr.class "todo-panel" ] [ restView model, quietStatus model ]
@@ -97,7 +109,7 @@ addThought model =
 -}
 keyHelp : Model -> Html Msg
 keyHelp model =
-    if model.status == Commands.helpText then
+    if model.status == Keys.helpText then
         hints
 
     else
@@ -367,28 +379,8 @@ picksView model =
 
 
 pickView : Model -> Html Msg
-pickView model =
-    let
-        others =
-            List.filter (\name -> name /= "" && name /= model.fileName) model.files
-    in
-    div [ Attr.class "rest-pick" ]
-        [ label [ Attr.class "rest-pick-label", Attr.for "rest-file" ] [ text "Put these thoughts in which file?" ]
-        , select
-            [ Attr.id "rest-file"
-            , Attr.class "file-select"
-            , Attr.value model.pickedFile
-            , Events.onInput PickFile
-            ]
-            (option [ Attr.value "" ] [ text "Choose a file" ]
-                :: List.map (\name -> option [ Attr.value name ] [ text name ]) others
-            )
-        , div [ Attr.class "rest-choices" ]
-            [ Button.view Button.Primary [ Events.onClick ConfirmAddToFile ] [ text "Add these thoughts" ]
-            , Button.view Button.Ghost [ Events.onClick MakeNewFile ] [ text "Make it a new file" ]
-            , Button.view Button.Plain [ Events.onClick CancelAddToFile ] [ text "Cancel" ]
-            ]
-        ]
+pickView =
+    Garden.placeView AddPageTo "Put these thoughts where?"
 
 
 filterChoices : Model -> Html Msg
@@ -667,7 +659,7 @@ statusBar model =
                 span [ Attr.class "status-text", Attr.attribute "aria-live" "polite" ]
                     [ text
                         -- The key list has its own place, and "--" lines name a mode.
-                        (if detail == Commands.helpText || String.startsWith "--" detail then
+                        (if detail == Keys.helpText || String.startsWith "--" detail then
                             ""
 
                          else
@@ -679,21 +671,10 @@ statusBar model =
 
 hints : Html msg
 hints =
-    p [ Attr.class "hints" ]
-        [ hint "j k" "move"
-        , hint "o O" "add"
-        , hint "s" "subtask"
-        , hint "> <" "indent"
-        , hint "Tab" "indent cycle"
-        , hint "u" "undo"
-        , hint "Ctrl-r" "redo"
-        , hint "Enter" "state"
-        , hint "x" "delete"
-        , hint "p P" "paste"
-        , hint "e E" "title / description"
-        , hint "f" "filter"
-        , hint ":" "command"
-        ]
+    Keys.keys
+        |> List.filter .hinted
+        |> List.map (\entry -> hint (String.join " " entry.keys) entry.label)
+        |> p [ Attr.class "hints" ]
 
 
 hint : String -> String -> Html msg

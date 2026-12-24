@@ -115,6 +115,18 @@ suite =
             \_ ->
                 List.map Rooms.isDatedPage [ "2026-12-23 thoughts.org", "2026-12-23 thoughts 2.org", "home.org" ]
                     |> Expect.equal [ True, True, False ]
+        , test "a new name keeps the page as that file, and the garden stays" <|
+            \_ ->
+                let
+                    kept =
+                        run (AddPageTo "shelf") (run StartAddToFile resting)
+                in
+                ( kept.fileName, ( kept.resting, kept.tending, kept.picking ) )
+                    |> Expect.equal ( "shelf.org", ( True, False, False ) )
+        , test "a file that is there is read, to add the page to it" <|
+            \_ ->
+                (run (AddPageTo "home.org") { resting | files = "home.org" :: resting.files }).pendingMerge
+                    |> Expect.equal (Just "home.org")
         ]
 
 

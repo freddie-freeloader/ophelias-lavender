@@ -105,8 +105,12 @@ compose value =
 
 textOf : Wanted -> String
 textOf wanted =
+    let
+        pages =
+            List.map (\page -> { page | items = Day.withIds page.name page.items }) wanted.pages
+    in
     if wanted.date == "" then
-        case List.filter (.items >> List.isEmpty >> not) wanted.pages of
+        case List.filter (.items >> List.isEmpty >> not) pages of
             page :: _ ->
                 Org.toOrg page.preamble page.items
 
@@ -125,15 +129,15 @@ textOf wanted =
                 else
                     not (List.isEmpty page.items)
         in
-        case List.filter writes wanted.pages of
+        case List.filter writes pages of
             [] ->
                 wanted.existing
 
-            pages ->
-                Day.toDay wanted.date wanted.existing pages
+            written ->
+                Day.toDay wanted.date wanted.existing written
 
 
-view : { act : String -> String -> msg, close : msg } -> State -> Html msg
+view : { act : String -> String -> msg, close : msg, takeBack : Maybe msg } -> State -> Html msg
 view on state =
     let
         button kind action label =
@@ -168,6 +172,12 @@ view on state =
                 [ button Button.Ghost "save" "Save now", button Button.Plain "disconnect" "Disconnect" ]
             )
         , p [ Attr.attribute "role" "status" ] [ text state.message ]
+        , case on.takeBack of
+            Just takeBack ->
+                Button.view Button.Plain [ Events.onClick takeBack ] [ text "Take back what was read in" ]
+
+            Nothing ->
+                text ""
         , ul [ Attr.class "folder-held" ] (List.map (heldRow on.act) state.held)
         , ul [ Attr.class "folder-promises" ]
             [ li [] [ text "Nothing is read or written until you choose." ]
@@ -186,7 +196,7 @@ heldRow act held =
                     " was edited outside the app, so only new pages are added to it. Changes to its other pages stay here."
 
                 "changed" ->
-                    " was changed outside the app, so it was left as it is."
+                    " was changed outside the app in a way that does not match what is here, so it was left as it is."
 
                 "removed" ->
                     " was removed from the folder, so it was not written again."

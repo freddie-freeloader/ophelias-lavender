@@ -1,7 +1,8 @@
 // The org-roam folder (OML0059). A day is saved as daily/YYYY-MM-DD.org and a
 // named file under its own name. Elm writes the text; this file reads and writes
-// the folder. A file this app did not write, or one that changed since it did, is
-// held back and never written over.
+// the folder. A file this app did not write is held back and never written over.
+// One that changed since it did is read back in (OML0061), with a copy kept
+// beside it as .org.bak; if the two do not match it is held back too.
 
 const DATED = /^(\d{4}-\d\d-\d\d) thoughts(?: (\d+))?\.org$/;
 
@@ -59,13 +60,28 @@ export function startFolder({ app, listFiles, loadItems }) {
   let nextKey = 0;
   let held = [];
   let message = "";
+  let later = false;
   let queue = Promise.resolve();
   let timer;
 
-  app.ports.composed.subscribe(({ key, text }) => {
-    waiting.get(key)?.(text);
-    waiting.delete(key);
-  });
+  let cameIn = 0;
+
+  const answered = (reply, value) => {
+    waiting.get(reply.key)?.(value);
+    waiting.delete(reply.key);
+  };
+  app.ports.composed.subscribe((reply) => answered(reply, reply.text));
+  app.ports.incomingDone.subscribe((reply) => answered(reply, reply));
+
+  async function readIn(target, base, existing) {
+    const files = [];
+    for (const file of target.files) files.push(await loadItems(file));
+    return new Promise((resolve) => {
+      const key = ++nextKey;
+      waiting.set(key, resolve);
+      app.ports.incomingWanted.send({ key, date: target.date, base, existing, files });
+    });
+  }
 
   const compose = (request) =>
     new Promise((resolve) => {
@@ -129,8 +145,22 @@ export function startFolder({ app, listFiles, loadItems }) {
       return;
     }
     const foreign = !addOnly && existing !== "" && existing !== record?.text;
-    const text = await textFor(target, existing, addOnly);
+    let text = await textFor(target, existing, addOnly);
     if (text === "") return false;
+    if (foreign && record && text !== existing) {
+      const reply = await readIn(target, record.text, existing);
+      cameIn += reply.count;
+      if (reply.outcome === "later") {
+        later = true;
+        return false;
+      }
+      if (reply.outcome === "read") {
+        await write(root, `${target.path}.bak`, existing);
+        if (reply.text !== existing) await write(root, target.path, reply.text);
+        await put(`written:${target.path}`, { text: reply.text, addOnly });
+        return true;
+      }
+    }
     if (text !== existing) {
       if (foreign) {
         held.push({ path: target.path, why: record ? "changed" : "there", canAdd: target.date !== "" });
@@ -150,12 +180,15 @@ export function startFolder({ app, listFiles, loadItems }) {
     const root = await connection();
     held = [];
     message = "";
+    later = false;
     if (root && (await allowed(root))) {
       try {
         let saved = 0;
         for (const target of await targets()) if (await saveOne(root, target)) saved++;
         if (saved > 0) message = "Saved to the folder.";
         else if (held.length === 0) message = "Nothing to save yet. Your next thought goes here.";
+        if (cameIn > 0) message += ` Read ${cameIn} change${cameIn === 1 ? "" : "s"} from Emacs.`;
+        if (later) message += " Edits from Emacs are waiting until you finish writing.";
       } catch (error) {
         console.error("could not save to the folder", error);
         message = "Could not write to the folder. Your pages are still safe here.";

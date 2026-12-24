@@ -1,5 +1,6 @@
 elm-stuff/
 dist/
+site/
 .devenv/
 .devenv.flake.nix
 glue/dist/

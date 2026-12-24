@@ -1,13 +1,14 @@
-module Commands exposing (Command(..), helpText, parse, run)
+module Commands exposing (Command(..), parse, run)
 
 {-| The `:` command line. `parse` says what was typed; `run` does the
 commands that only change the model. Saving and the debug panel need the
 page, so the app handles those itself.
 
-@docs Command, parse, run, helpText
+@docs Command, parse, run
 
 -}
 
+import Keys
 import Dry
 import Files
 import Model exposing (Model)
@@ -194,16 +195,10 @@ run command model =
             model
 
         Help ->
-            { model | status = helpText }
+            { model | status = Keys.helpText }
 
         Quit ->
             { model | status = "Nothing to quit here. Close the tab when you're done." }
 
         Unknown line ->
             { model | status = "Unknown command: :" ++ line }
-
-
-helpText : String
-helpText =
-    "j/k move  o/O add  s subtask  > < indent  e title  E description  Enter state  u undo  Ctrl-r redo  x delete  p/P paste  f filter  :new name  new file  :append name  add this page to a file  :keep name  keep this page as a file  / text  search this file  :find text  search every file  z fold  Z zoom  :archive  download the dried thoughts  :book  the pressed flowers  :garden list  plain list instead of flowers  :suggest on  or off  :tag name  thoughts with a tag  :refile name  move this thought to a file  n N next and previous match  :rename name  rename this file  :delete  delete this file, after asking  : command"
-

@@ -181,6 +181,8 @@ type alias Model =
     , pendingShow : Maybe Show
     , folder : FolderRoom.State
     , folderOpen : Bool
+    , backup : Maybe String
+    , readBack : List Store.Stored
     , shelf : Maybe (List Store.Shelf)
     , previews : Maybe (List Store.PagePreview)
     , bookHome : String
@@ -190,6 +192,12 @@ type alias Model =
 type Msg
     = KeyPressed String
     | SetFilter Filter
+    | SaveBackup
+    | BackupChosen File
+    | BackupRead String
+    | FilesGathered Decode.Value
+    | IncomingWanted Decode.Value
+    | TakeBackIncoming
     | OpenFolder
     | CloseFolder
     | FolderDo String String
@@ -247,10 +255,9 @@ type Msg
     | CloseResults
     | ClickedDone
     | KeepWriting
-    | MakeNewFile
     | StartAddToFile
     | PickFile String
-    | ConfirmAddToFile
+    | AddPageTo String
     | CancelAddToFile
     | FilesLoaded Decode.Value
     | SelectFile String
@@ -318,6 +325,8 @@ initialModel =
     , pendingShow = Nothing
     , folder = FolderRoom.unknown
     , folderOpen = False
+    , backup = Nothing
+    , readBack = []
     , shelf = Nothing
     , previews = Nothing
     , bookHome = ""
