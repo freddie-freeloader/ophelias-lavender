@@ -28,4 +28,5 @@ The first numbered release.
 **Known limits**
 - Moving and deleting across two real devices, and a Mac restart, are still untried.
 - Notes are not yet tried with a real org-roam folder.
+- Dark theme only.
 - No license file yet.

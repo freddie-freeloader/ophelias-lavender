@@ -110,8 +110,7 @@ Every device keeps a full copy; the Mac is where they meet. Mockups: boards 18 t
 
 - On a real phone: checked on 2026-12-25 (opening, keeping a thought, Files, offline, one garden with
   the Mac). Moving a thought and deleting a page across two devices are still untried (OML0072).
-- In the light theme: the Book, an opened thought and earlier pages (the garden, Files and the folder
-  screen look right).
+- The light theme: the colours exist, but the app has no way to choose it, so it is not offered.
 - A move between files followed by a real `:jmap` against the stub (OML0057); covered by tests only.
 
 ## Done ✅
