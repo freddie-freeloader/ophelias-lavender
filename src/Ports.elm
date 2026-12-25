@@ -27,6 +27,7 @@ port module Ports exposing
     , syncApplied
     , folderDo
     , folderState
+    , notesRead
     , composeWanted
     , composed
     , searchResults
@@ -125,6 +126,11 @@ port folderDo : { action : String, path : String } -> Cmd msg
 {-| Whether a folder is connected, and what was held back.
 -}
 port folderState : (Decode.Value -> msg) -> Sub msg
+
+
+{-| The files of the org-roam folder that may be notes, as `{ path, text }`.
+-}
+port notesRead : (Decode.Value -> msg) -> Sub msg
 
 
 {-| A request for the text of a file in the folder.

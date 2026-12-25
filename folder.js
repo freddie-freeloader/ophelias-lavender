@@ -125,6 +125,34 @@ export function startFolder({ app, listFiles, loadItems }) {
     return compose({ date: target.date, existing, addOnly, pages });
   }
 
+  // Any .org file may be a note (OML0060); Elm leaves out the days it saved.
+  // Notes are read and never written, and only sent again when one changed.
+  let notesSeen = "";
+
+  async function notesIn(directory, prefix, found) {
+    for await (const [name, handle] of directory.entries()) {
+      if (name.startsWith(".")) continue;
+      if (handle.kind === "directory") await notesIn(handle, `${prefix}${name}/`, found);
+      else if (name.endsWith(".org")) {
+        found.push({ path: prefix + name, file: await handle.getFile() });
+      }
+    }
+    return found;
+  }
+
+  async function readNotes() {
+    const root = await connection();
+    // Until the browser allows the folder again, keep what was last read.
+    if (root && !(await allowed(root))) return;
+    const found = root ? await notesIn(root, "", []) : [];
+    const seen = found.map(({ path, file }) => `${path} ${file.lastModified} ${file.size}`).sort().join("\n");
+    if (seen === notesSeen) return;
+    const notes = [];
+    for (const { path, file } of found) notes.push({ path, text: await file.text() });
+    app.ports.notesRead.send(notes);
+    notesSeen = seen;
+  }
+
   const connection = async () => ((await get("connected")) ? await get("handle") : undefined);
   const allowed = async (handle) =>
     !handle.queryPermission || (await handle.queryPermission({ mode: "readwrite" })) === "granted";
@@ -204,6 +232,7 @@ export function startFolder({ app, listFiles, loadItems }) {
         message = "Could not write to the folder. Your pages are still safe here.";
       }
     }
+    await readNotes().catch((error) => console.error("could not read the notes", error));
     await report();
   }
 
@@ -254,6 +283,7 @@ export function startFolder({ app, listFiles, loadItems }) {
       } else if (action === "disconnect") {
         await enqueue(async () => {
           await put("connected", false);
+          await readNotes();
           message = "Disconnected. The files are still in your folder.";
           await report();
         });

@@ -65,7 +65,6 @@ One file per day (OML0037). Mockups: boards 14 to 17.
 | ID | Type | Title |
 | --- | --- | --- |
 | OML0059 | Feature | Connect an org-roam folder |
-| OML0060 | Feature | Link thoughts and org-roam notes |
 | OML0063 | Feature | Changed in both places: keep both |
 | OML0064 | Feature | A thought deleted in Emacs is dried |
 
@@ -114,6 +113,8 @@ Every device keeps a full copy; the Mac is where they meet. Mockups: boards 18 t
 
 Not tickets yet.
 
+- Notes (OML0060) are tested with a private browser folder, not a real org-roam folder. A linked note
+  cannot be opened in the app, and a device without the folder does not show it.
 - `:append` sends a page's thoughts to the new file as new tasks; any already synced stay behind on the server (OML0029).
 - Arrow keys then `Esc` while typing can leave the cursor a little off (OML0031).
 - Tags are gathered with `:tag name` in Files only. They cannot be tapped, and dried thoughts are not included (OML0044).
@@ -138,6 +139,7 @@ The full acceptance notes are in this file's git history, up to commit `b66c969`
 | OML0062 | Notice changes in the folder, and **Sync now** |
 | OML0077 | Follow links to thoughts in other files |
 | OML0078 | Wander the paths: a flower and its neighbours |
+| OML0060 | Link thoughts and org-roam notes |
 | OML0067 | Save a backup and read it in at a new address |
 | OML0069 | A device joins the garden |
 | OML0070 | Devices stay together, and keep working while the Mac sleeps |
@@ -363,7 +365,7 @@ Mockup: board 14. Board 15 showed the choice that is now made.
 
 **Left:** saving works with a real folder. Check there that a file edited in Emacs is held back (tested
 with a private browser folder), and try the `.zip` button in Firefox or Safari. The preview of notes
-(board 16) moves to OML0060.
+(board 16) was not built.
 
 **Acceptance**
 - Nothing is read or written until a folder is chosen.
@@ -373,20 +375,6 @@ with a private browser folder), and try the `.zip` button in Firefox or Safari. 
 - The folder can be disconnected, and its files stay.
 
 **Files:** `src/View.elm`, `src/Main.elm`, `glue/src/store.ts`, `app.css`
-
-## OML0060: Link thoughts and org-roam notes
-
-**Type:** Feature · **Status:** Open · **Depends on:** OML0059
-
-Mockups: boards 16 and 17.
-
-**Acceptance**
-- An opened thought lists the notes that link to it.
-- **Connect to a note** writes an org `id:` link.
-- A file without an `:ID:` is left alone.
-- Nothing pops up while writing.
-
-**Files:** `src/Garden.elm`, `src/Main.elm`, `src/Org.elm`
 
 ## OML0063: Changed in both places: keep both
 

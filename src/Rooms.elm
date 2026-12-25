@@ -110,6 +110,7 @@ showLoaded show model =
                 , flowerTrail = []
                 , backlinks = []
                 , linkedAway = []
+                , noteQuery = Nothing
                 , mode = Normal
                 , capturing = dated
                 , tending = not dated
@@ -118,11 +119,11 @@ showLoaded show model =
     in
     case show of
         ShowGarden ->
-            { shown | book = False, bookOpen = Nothing, wandering = False }
+            { shown | book = False, bookOpen = Nothing, wandering = False, noteQuery = Nothing }
 
         ShowFlower id ->
             openShelved id shown
-                |> Maybe.withDefault { shown | book = False, bookOpen = Nothing, flower = Just id, wandering = False }
+                |> Maybe.withDefault { shown | book = False, bookOpen = Nothing, flower = Just id, wandering = False, noteQuery = Nothing }
 
         ShowOnTrail id trail ->
             openShelved id shown

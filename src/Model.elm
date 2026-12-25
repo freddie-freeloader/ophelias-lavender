@@ -28,6 +28,7 @@ import Jmap.Task exposing (TaskGet)
 import Json.Decode as Decode
 import Outline exposing (Item)
 import Links
+import Notes exposing (Note)
 import Set exposing (Set)
 import GardenRoom
 import Store
@@ -165,6 +166,8 @@ type alias Model =
     , backlinks : List Store.Hit
     , linkedAway : List Store.Hit
     , wandering : Bool
+    , notes : List Note
+    , noteQuery : Maybe String
     , wanderList : Bool
     , gardenFlowers : Bool
     , suggestOn : Bool
@@ -239,6 +242,9 @@ type Msg
     | BacklinksFound Decode.Value
     | LinkedFound Decode.Value
     | Wandering Bool
+    | NotesRead Decode.Value
+    | NoteSearch (Maybe String)
+    | ConnectNote Int String
     | WanderAsList Bool
     | ChooseSuggestion Int
     | NotNowSuggestion String
@@ -325,6 +331,8 @@ initialModel =
     , backlinks = []
     , linkedAway = []
     , wandering = False
+    , notes = []
+    , noteQuery = Nothing
     , wanderList = False
     , gardenFlowers = True
     , suggestOn = True

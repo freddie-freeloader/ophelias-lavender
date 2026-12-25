@@ -281,6 +281,14 @@ saved to `daily/`, and each named file under its own name, shortly after it chan
 - Choosing a folder needs a Chromium-based browser. Others offer **Download a
   folder**, a `.zip`.
 
+### Your notes
+
+Any other `.org` file in the folder, in any subfolder, with an `:ID:` above its
+first headline is a note. An opened thought lists the notes it links to and the
+notes that link to it. **Connect to a note…** adds an `[[id:…][title]]` link to
+the thought. Notes are only read, never written, and a file without an `:ID:` is
+left alone. Notes show only on a device with the folder connected.
+
 ## Sync with a JMAP Task server
 
 `:jmap` syncs the current file's tasks with the server at
@@ -350,6 +358,7 @@ task made then.
   each of them, and `test` in the devenv shell runs it.
 - `src/Day.elm`, `src/FolderRoom.elm`, `folder.js`: the org-roam folder.
 - `src/Incoming.elm`, `src/ReadBack.elm`: reading Emacs edits back.
+- `src/Notes.elm`: notes in the folder, and their links with thoughts.
 - `src/Backup.elm`: reading a backup in.
 - `src/SharedGarden.elm`, `src/GardenRoom.elm`: joining the shared garden.
 - `src/Together.elm`, `src/Arrive.elm`: staying together.

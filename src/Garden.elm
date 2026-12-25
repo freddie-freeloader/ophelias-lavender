@@ -21,6 +21,7 @@ import Html.Attributes as Attr
 import Html.Events as Events
 import Links
 import Model exposing (Model, Msg(..))
+import Notes exposing (Note)
 import Outline exposing (Item)
 import Quiet
 import Rooms
@@ -376,6 +377,63 @@ backlinkView model hit =
         (OpenHit hit.file hit.id)
 
 
+{-| A note from the folder. It is read in Emacs, so the card is not a door.
+-}
+noteCard : Note -> Html Msg
+noteCard note =
+    li [ Attr.class "note-card" ]
+        [ Flora.flower False (flowerOf note.id)
+        , span [ Attr.class "card-text" ]
+            [ span [ Attr.class "card-words" ] [ text note.title ]
+            , span [ Attr.class "card-place" ] [ text ("Note \u{00B7} " ++ note.path) ]
+            ]
+        ]
+
+
+{-| "Connect to a note…", and the search it opens. Nothing without a folder's notes.
+-}
+connectNoteView : Model -> Item -> Html Msg
+connectNoteView model item =
+    case model.noteQuery of
+        Nothing ->
+            if List.isEmpty (Notes.matching "" model.notes item) then
+                text ""
+
+            else
+                Button.view Button.Ghost [ Events.onClick (NoteSearch (Just "")) ] [ text "Connect to a note\u{2026}" ]
+
+        Just query ->
+            let
+                found =
+                    Notes.matching query model.notes item
+            in
+            div [ Attr.class "note-find" ]
+                [ Html.label [ Attr.for "note-find" ] [ text "Find a note" ]
+                , Html.input
+                    [ Attr.id "note-find"
+                    , Attr.type_ "text"
+                    , Attr.value query
+                    , Attr.autocomplete False
+                    , Events.onInput (Just >> NoteSearch)
+                    ]
+                    []
+                , ul [ Attr.class "flower-list" ]
+                    (List.map
+                        (\note -> card (flowerOf note.id) note.title note.path (ConnectNote item.id note.id))
+                        (List.take 6 found)
+                    )
+                , if List.isEmpty found then
+                    p [ Attr.class "card-place", Attr.attribute "role" "status" ] [ text "No note by that name." ]
+
+                  else if List.length found > 6 then
+                    p [ Attr.class "card-place" ] [ text "Type a little more to see others." ]
+
+                  else
+                    text ""
+                , Button.view Button.Plain [ Events.onClick (NoteSearch Nothing) ] [ text "Cancel" ]
+                ]
+
+
 suggestionView : Model -> Item -> Html Msg
 suggestionView model item =
     case suggest model item of
@@ -547,12 +605,14 @@ thoughtView model item =
                         ++ List.map (driedCard model) (driedConnections model item)
                         ++ List.map awayCard (List.filter (\hit -> hit.file /= model.fileName) model.linkedAway)
                     )
+                , group "Linked with your notes" (List.map noteCard (Notes.linking model.notes item))
                 , group "Also mentioned in" (List.map (backlinkView model) model.backlinks)
                 , if List.isEmpty (Wander.neighbours model item) then
                     text ""
 
                   else
                     Button.view Button.Ghost [ Events.onClick (Wandering True) ] [ text "What grows nearby" ]
+                , connectNoteView model item
                 , suggestionView model item
                 ]
             ]

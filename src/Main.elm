@@ -53,6 +53,7 @@ import Json.Decode as Decode
 import FolderRoom
 import Files
 import Load
+import Notes
 import Model exposing (DebugPanel(..), Filter(..), Mode(..), Model, Msg(..), Part(..), Show(..), initialModel)
 import Org
 import Outline
@@ -110,6 +111,7 @@ subscriptions _ =
         , Ports.pagesLoaded PagesLoaded
         , Ports.filesLoaded FilesLoaded
         , Ports.folderState FolderChanged
+        , Ports.notesRead NotesRead
         , Ports.filesGathered FilesGathered
         , Ports.incomingWanted IncomingWanted
         , Ports.gardenState GardenChanged
@@ -200,6 +202,7 @@ openFlower id model =
                 , backlinks = []
                 , linkedAway = []
                 , picking = False
+                , noteQuery = Nothing
 
                 -- A flower opened from the garden starts off the paths.
                 , wandering = model.wandering && model.flower /= Nothing
@@ -1238,7 +1241,7 @@ step msg model =
             openFlower id model
 
         BackFlower ->
-            backFlower { model | picking = False }
+            backFlower { model | picking = False, noteQuery = Nothing }
 
         BacklinksFound value ->
             case Decode.decodeValue Store.hitsDecoder value of
@@ -1255,6 +1258,37 @@ step msg model =
 
                 Err _ ->
                     ( { model | status = "Could not find the links" }, Cmd.none )
+
+        NotesRead value ->
+            ( { model | notes = Result.withDefault model.notes (Decode.decodeValue Notes.decoder value) }, Cmd.none )
+
+        NoteSearch query ->
+            ( { model | noteQuery = query, picking = False }, Cmd.none )
+
+        ConnectNote itemId noteId ->
+            case List.filter (\note -> note.id == noteId) model.notes of
+                note :: _ ->
+                    let
+                        connected =
+                            { model
+                                | items =
+                                    List.map
+                                        (\item ->
+                                            if item.id == itemId then
+                                                Links.connect note.id note.title item
+
+                                            else
+                                                item
+                                        )
+                                        model.items
+                                , noteQuery = Nothing
+                                , status = "Connected"
+                            }
+                    in
+                    ( History.recordChange model connected, Cmd.none )
+
+                [] ->
+                    ( model, Cmd.none )
 
         Wandering on ->
             ( { model | wandering = on, picking = False }, Cmd.none )
@@ -1273,7 +1307,7 @@ step msg model =
 
         -- The list of files opens under the thought itself, so the room stays quiet.
         RefileFlower _ ->
-            ( { model | picking = True, pickedFile = "", status = "" }, Cmd.none )
+            ( { model | picking = True, pickedFile = "", noteQuery = Nothing, status = "" }, Cmd.none )
 
         PutFlowerIn raw ->
             let
@@ -1792,7 +1826,14 @@ leaveBook model =
 -}
 handleKey : String -> Model -> ( Model, Cmd Msg )
 handleKey key model =
-    if model.resting then
+    if model.resting && (model.picking || (model.flower /= Nothing && model.noteQuery /= Nothing)) then
+        if key == "Escape" then
+            ( { model | picking = False, pickedFile = "", noteQuery = Nothing }, Cmd.none )
+
+        else
+            ( model, Cmd.none )
+
+    else if model.resting then
         if key == "Escape" then
             leaveRest model
 
