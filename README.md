@@ -131,7 +131,8 @@ back** or `u` returns it), or **dry** it. **Bring it back**, or `u`, undoes a dr
 straight away.
 
 Write `[[tea shelf]]` to link to a thought of that name, and `#home` to tag one.
-Both settle when you stop typing.
+Both settle when you stop typing. Typing `[[` offers the names of the page's thoughts:
+tap one, or choose with the arrows and `Enter`. `Esc` closes the list.
 
 ### Earlier pages
 
@@ -393,6 +394,7 @@ task made then.
   each of them, and `test` in the devenv shell runs it.
 - `src/Day.elm`, `src/FolderRoom.elm`, `folder.js`: the org-roam folder.
 - `src/Incoming.elm`, `src/ReadBack.elm`: reading Emacs edits back.
+- `src/Complete.elm`: the names offered at `[[`.
 - `src/Notes.elm`: notes in the folder, and their links with thoughts.
 - `src/Starters.elm`: gentle starters for an empty page.
 - `src/WhereWasI.elm`: the soft way back to your last thought.

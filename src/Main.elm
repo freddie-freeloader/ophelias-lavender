@@ -35,6 +35,7 @@ import Browser
 import Browser.Events
 import Buffer
 import Commands
+import Complete
 import Dict
 import Dry
 import Editor
@@ -868,7 +869,65 @@ update msg model =
     if blockedBySync msg model then
         ( { model | status = "Syncing... edits wait until it is done" }, Cmd.none )
 
-    else if inField model && leavesThought msg then
+    else if msg == KeyPressed "Enter" || msg == KeyPressed "Escape" || msg == KeyPressed "ArrowUp" || msg == KeyPressed "ArrowDown" then
+        case ( Complete.offer model, msg ) of
+            ( Just offer, KeyPressed "Enter" ) ->
+                writeName (List.head (List.drop offer.at offer.names) |> Maybe.withDefault "") offer model
+
+            ( Just offer, KeyPressed "Escape" ) ->
+                ( { model | namesClosed = Just offer.start }, Cmd.none )
+
+            ( Just offer, KeyPressed key ) ->
+                ( { model
+                    | nameAt =
+                        offer.at
+                            + (if key == "ArrowUp" then
+                                -1
+
+                               else
+                                1
+                              )
+                  }
+                , Cmd.none
+                )
+
+            _ ->
+                dispatch msg model
+
+    else
+        case ( msg, Complete.offer model ) of
+            ( PickName name, Just offer ) ->
+                writeName name offer model
+
+            _ ->
+                dispatch msg model
+
+
+{-| Put the chosen name in the field, as if it had been typed, and move the caret after it.
+-}
+writeName : String -> Complete.Offer -> Model -> ( Model, Cmd Msg )
+writeName name offer model =
+    let
+        ( text, caret ) =
+            Complete.accept name offer.start (Buffer.caret model.field) (Buffer.toString model.field)
+
+        ( next, cmd ) =
+            dispatch (FieldTyped text caret) model
+    in
+    -- At the end, the browser leaves the caret there itself. Moving it a moment later
+    -- would jump back over whatever was typed meanwhile.
+    if caret == String.length text then
+        ( next, cmd )
+
+    else
+        ( next, Cmd.batch [ cmd, Ports.fieldCursor { caret = caret, focus = True } ] )
+
+
+{-| Every other message.
+-}
+dispatch : Msg -> Model -> ( Model, Cmd Msg )
+dispatch msg model =
+    if inField model && leavesThought msg then
         -- The side stays in reach while writing, so what is typed is kept first.
         let
             ( kept, keepCmd ) =
@@ -1236,6 +1295,13 @@ track msg before after =
 step : Msg -> Model -> ( Model, Cmd Msg )
 step msg model =
     case msg of
+        KeepFocus ->
+            ( model, Cmd.none )
+
+        -- Handled before this, while the names are open.
+        PickName _ ->
+            ( model, Cmd.none )
+
         ItemsLoaded value ->
             case ( model.pendingRefile, model.pendingMerge ) of
                 ( Just ( target, id ), _ ) ->
@@ -1858,7 +1924,22 @@ step msg model =
                     ( { model | mode = Command text }, Cmd.none )
 
                 _ ->
-                    ( Editor.typedText text at model, Cmd.none )
+                    let
+                        typed =
+                            Editor.typedText text at model
+                    in
+                    -- A closed list stays closed for its `[[`, and the keys start at the top.
+                    ( { typed
+                        | nameAt = 0
+                        , namesClosed =
+                            if Maybe.map .start (Complete.opening at text) == model.namesClosed then
+                                model.namesClosed
+
+                            else
+                                Nothing
+                      }
+                    , Cmd.none
+                    )
 
         DraftLoaded value ->
             case Decode.decodeValue draftDecoder value of

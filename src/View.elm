@@ -11,6 +11,7 @@ module View exposing
 
 import Book
 import Buffer
+import Complete
 import DebugView
 import Earlier
 import Editor
@@ -647,20 +648,57 @@ fieldView model =
             , Attr.attribute "aria-label" (fieldLabel model)
             , Events.on "input" (Decode.map2 FieldTyped (Decode.at [ "target", "value" ] Decode.string) (Decode.at [ "target", "selectionStart" ] Decode.int))
             ]
+
+        typed given =
+            case model.mode of
+                Editing _ DescriptionPart ->
+                    Html.textarea (given ++ [ Attr.rows 3 ]) []
+
+                _ ->
+                    input (given ++ [ Attr.type_ "text", Attr.autocomplete False ]) []
     in
     -- Keyed by the session, so each new field starts as a fresh element with the
     -- model's text, rather than reusing one that still shows the last thought.
     Keyed.node "span"
         [ Attr.class "field-wrap" ]
-        [ ( fieldKeyOf model
-          , case model.mode of
-                Editing _ DescriptionPart ->
-                    Html.textarea (attributes ++ [ Attr.rows 3 ]) []
+        (( fieldKeyOf model, typed attributes ) :: names model)
 
-                _ ->
-                    input (attributes ++ [ Attr.type_ "text", Attr.autocomplete False ]) []
-          )
-        ]
+
+{-| The names offered below the field, if any.
+-}
+names : Model -> List ( String, Html Msg )
+names model =
+    case Complete.offer model of
+        Just offer ->
+            [ ( "names", namesView offer ) ]
+
+        Nothing ->
+            []
+
+
+{-| The names offered at `[[`. A press must not take focus from the field.
+-}
+namesView : Complete.Offer -> Html Msg
+namesView offer =
+    Html.ul [ Attr.id "names", Attr.class "names", Attr.attribute "role" "listbox", Attr.attribute "aria-label" "Link to a thought" ]
+        (List.indexedMap
+            (\index name ->
+                Html.li
+                    [ Attr.attribute "role" "option"
+                    , Attr.attribute "aria-selected"
+                        (if index == offer.at then
+                            "true"
+
+                         else
+                            "false"
+                        )
+                    , Events.preventDefaultOn "mousedown" (Decode.succeed ( KeepFocus, True ))
+                    , Events.onClick (PickName name)
+                    ]
+                    [ text name ]
+            )
+            offer.names
+        )
 
 
 {-| Names the field's session: an edit of one task part, or a new thought numbered by the next id.

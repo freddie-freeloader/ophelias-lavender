@@ -2253,3 +2253,42 @@ button.wander-node {
   flex-wrap: wrap;
   gap: 0.75rem;
 }
+
+/* Names offered while a link is written (`[[`). */
+.field-wrap {
+  position: relative;
+}
+
+.names {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.5rem);
+  left: 0;
+  box-sizing: border-box;
+  width: min(22rem, 100%);
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  background: var(--color-sheet);
+  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 35%);
+  font-size: 1rem;
+  text-align: left;
+}
+
+.names li {
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  padding: 0.65rem 0.9rem;
+  overflow: hidden;
+  border-radius: 0.7rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.names li[aria-selected="true"],
+.names li:hover {
+  background: var(--color-info-bg);
+}

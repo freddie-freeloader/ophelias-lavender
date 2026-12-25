@@ -99,7 +99,7 @@ Both appear only when you ask.
 == Tend it, if you like
 - *Put it somewhere* moves thoughts into a file you name.
 - *Dry* a thought to press it into the book. `u` brings it back.
-- `[[tea shelf]]` links to a thought of that name. `#home` tags one.
+- `[[tea shelf]]` links to a thought of that name. `#home` tags one. Typing `[[` offers names to choose from.
 
 A new thought is just a note. It becomes a TODO only if you make it one.
 

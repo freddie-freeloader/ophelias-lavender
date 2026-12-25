@@ -161,6 +161,10 @@ type alias Model =
     , wandering : Bool
     , notes : List Note
     , noteQuery : Maybe String
+
+    -- The drop-down of names at `[[`: where the keys are, and the `[[` it was closed for.
+    , nameAt : Int
+    , namesClosed : Maybe Int
     , readingNote : Maybe String
     , wanderList : Bool
     , gardenFlowers : Bool
@@ -195,6 +199,8 @@ type alias Model =
 
 type Msg
     = KeyPressed String
+    | PickName String
+    | KeepFocus
     | SetFilter Filter
     | SaveBackup
     | BackupChosen File
@@ -337,6 +343,8 @@ initialModel =
     , wandering = False
     , notes = []
     , noteQuery = Nothing
+    , nameAt = 0
+    , namesClosed = Nothing
     , readingNote = Nothing
     , wanderList = False
     , gardenFlowers = True

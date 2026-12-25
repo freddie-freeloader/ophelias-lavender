@@ -387,6 +387,11 @@
           event.stopPropagation();
         }
 
+        // While names are offered at `[[`, the arrows choose one instead of moving the caret.
+        if (document.getElementById("names") && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+          event.preventDefault();
+        }
+
         // Ctrl-r is redo here, not a page reload.
         if (event.ctrlKey && event.key === "r") event.preventDefault();
       },
