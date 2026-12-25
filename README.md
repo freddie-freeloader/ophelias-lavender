@@ -405,3 +405,11 @@ task made then.
 - `index.html`: the page script that connects Elm to the glue.
 - `tests/`: Elm tests.
 - `e2e/`: whole-app smoke tests; they use a throwaway garden.
+
+## License
+
+Mental log is free software under the [GNU Affero General Public License v3.0](LICENSE).
+If you run a changed version for others over a network, offer them its source too.
+
+The fonts in `fonts/` have their own license (`fonts/OFL.txt`). The theme in `vendor/ophelias-flowers` is a
+separate project.

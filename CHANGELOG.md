@@ -1,5 +1,10 @@
 # Changelog 🌷
 
+## Unreleased
+
+- Licensed under the GNU Affero General Public License v3.0.
+- Fixed: **Join your garden** on the writing page works.
+
 ## 0.42 · 2026-12-25
 
 The first numbered release.
@@ -29,4 +34,3 @@ The first numbered release.
 - Moving and deleting across two real devices, and a Mac restart, are still untried.
 - Notes are not yet tried with a real org-roam folder.
 - Dark theme only.
-- No license file yet.
