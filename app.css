@@ -1977,6 +1977,19 @@ body {
   text-align: left;
 }
 
+/* "Where was I?": one card, a few small words, two choices. */
+.where-was-i h3 {
+  margin: 1rem 0 0.5rem;
+  color: var(--color-ink-soft);
+  font-size: 0.95rem;
+}
+
+.lately {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 /* The org-roam folder's screen. */
 .folder {
   display: flex;

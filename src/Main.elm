@@ -1338,6 +1338,22 @@ step msg model =
         PickStarter asks ->
             ( { model | choosingStarter = False, starter = Just asks }, Cmd.none )
 
+        ShowWhereWasI on ->
+            ( { model | whereWasI = on, previews = Nothing, mode = Normal, field = Buffer.empty }
+            , if on then
+                Ports.requestPages ()
+
+              else
+                Cmd.none
+            )
+
+        PickUp file id ->
+            if file == model.fileName then
+                openFlower id { model | whereWasI = False, resting = True }
+
+            else
+                ( { model | whereWasI = False, pendingShow = Just (ShowFlower id) }, Ports.loadStored file )
+
         NotesRead value ->
             ( { model | notes = Result.withDefault model.notes (Decode.decodeValue Notes.decoder value) }, Cmd.none )
 
@@ -1611,9 +1627,9 @@ step msg model =
                 keepAs name { model | picking = False, pickedFile = "" }
 
         KeyPressed key ->
-            if model.choosingStarter then
+            if model.choosingStarter || model.whereWasI then
                 if key == "Escape" then
-                    ( { model | choosingStarter = False }, Cmd.none )
+                    ( { model | choosingStarter = False, whereWasI = False }, Cmd.none )
 
                 else
                     ( model, Cmd.none )

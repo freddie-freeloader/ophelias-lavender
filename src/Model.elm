@@ -154,6 +154,7 @@ type alias Model =
     , zone : Time.Zone
     , capturing : Bool
     , choosingStarter : Bool
+    , whereWasI : Bool
     , sideFolded : Bool
     , starter : Maybe String
     , resting : Bool
@@ -253,6 +254,8 @@ type Msg
     | NoteSearch (Maybe String)
     | ConnectNote Int String
     | ReadNote (Maybe String)
+    | ShowWhereWasI Bool
+    | PickUp String Int
     | WanderAsList Bool
     | ChooseSuggestion Int
     | NotNowSuggestion String
@@ -327,6 +330,7 @@ initialModel =
     , zone = Time.utc
     , capturing = True
     , choosingStarter = False
+    , whereWasI = False
     , sideFolded = False
     , starter = Nothing
     , resting = False

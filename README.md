@@ -127,9 +127,11 @@ what is typed and shows the garden. There is no toolbar, mode or key list here.
 Your first thought names the page with today's local date, for example
 `2026-12-23 thoughts.org`; a second page that day gets ` 2`. An empty page is
 never saved. A thought you are still typing is kept: reloading brings it back.
-An empty page has two doors. **Look back** goes to your earlier pages. **Not sure
+An empty page has three doors. **Look back** goes to your earlier pages. **Not sure
 where to start?** offers a few gentle starters; one only changes what the empty
-field asks, and nothing is written for you.
+field asks, and nothing is written for you. **Where was I?** shows the last
+thought of your newest day page, with **Pick it up** to open it, up to three of
+your latest tags, and **Start fresh**. It appears only when you ask.
 
 ### The garden
 
@@ -372,6 +374,7 @@ task made then.
 - `src/Incoming.elm`, `src/ReadBack.elm`: reading Emacs edits back.
 - `src/Notes.elm`: notes in the folder, and their links with thoughts.
 - `src/Starters.elm`: gentle starters for an empty page.
+- `src/WhereWasI.elm`: the soft way back to your last thought.
 - `src/Backup.elm`: reading a backup in.
 - `src/SharedGarden.elm`, `src/GardenRoom.elm`: joining the shared garden.
 - `src/Together.elm`, `src/Arrive.elm`: staying together.

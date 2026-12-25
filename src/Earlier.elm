@@ -39,7 +39,7 @@ thoughtsOf model name =
 
 preview : Item -> Store.Preview
 preview item =
-    { title = item.title, orgId = item.orgId }
+    { title = item.title, orgId = item.orgId, id = item.id, tags = item.tags }
 
 
 bed : Model -> String -> Html Msg

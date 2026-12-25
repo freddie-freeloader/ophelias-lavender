@@ -752,11 +752,13 @@ export async function linkedTo(orgIds: string[]): Promise<LinkedHit[]> {
 }
 
 /** The names of the files that have a saved outline, in name order. Call after `openStore`. */
-/** The thoughts of every file, only as much as the earlier pages draw. */
-export async function pagePreviews(): Promise<{ file: string; thoughts: { title: string; orgId: string }[] }[]> {
+type Preview = { id: number; title: string; orgId: string; tags: string };
+
+/** The thoughts of every file, only as much as the quiet rooms draw. */
+export async function pagePreviews(): Promise<{ file: string; thoughts: Preview[] }[]> {
   await writes;
-  const rows = (await requireConnection().query("SELECT file, title, org_id FROM outlines ORDER BY file, pos")).toArray();
-  const pages: { file: string; thoughts: { title: string; orgId: string }[] }[] = [];
+  const rows = (await requireConnection().query("SELECT file, id, title, org_id, tags FROM outlines ORDER BY file, pos")).toArray();
+  const pages: { file: string; thoughts: Preview[] }[] = [];
   for (const row of rows) {
     const file = String(row.file);
     let page = pages[pages.length - 1];
@@ -764,7 +766,12 @@ export async function pagePreviews(): Promise<{ file: string; thoughts: { title:
       page = { file, thoughts: [] };
       pages.push(page);
     }
-    page.thoughts.push({ title: String(row.title ?? ""), orgId: String(row.org_id ?? "") });
+    page.thoughts.push({
+      id: Number(row.id),
+      title: String(row.title ?? ""),
+      orgId: String(row.org_id ?? ""),
+      tags: String(row.tags ?? ""),
+    });
   }
   return pages;
 }

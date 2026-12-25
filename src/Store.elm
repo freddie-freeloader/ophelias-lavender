@@ -368,7 +368,7 @@ shelfDecoder =
 {-| As much of a thought as a garden bed needs.
 -}
 type alias Preview =
-    { title : String, orgId : String }
+    { title : String, orgId : String, id : Int, tags : String }
 
 
 {-| A saved file's thoughts, in order.
@@ -386,9 +386,11 @@ previewsDecoder =
             (Decode.field "file" Decode.string)
             (Decode.field "thoughts"
                 (Decode.list
-                    (Decode.map2 Preview
+                    (Decode.map4 Preview
                         (Decode.field "title" Decode.string)
                         (Decode.field "orgId" Decode.string)
+                        (Decode.field "id" Decode.int)
+                        (Decode.field "tags" Decode.string)
                     )
                 )
             )

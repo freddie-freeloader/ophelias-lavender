@@ -147,6 +147,7 @@ The full acceptance notes are in this file's git history, up to commit `b66c969`
 | OML0080 | Every new thought starts with no status |
 | OML0081 | A cosy side that stays put and folds into a dock |
 | OML0082 | Look through a folder before connecting, and read a linked note |
+| OML0083 | Where was I?, a soft way back to the last thought |
 | OML0067 | Save a backup and read it in at a new address |
 | OML0069 | A device joins the garden |
 | OML0070 | Devices stay together, and keep working while the Mac sleeps |

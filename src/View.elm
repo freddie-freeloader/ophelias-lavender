@@ -6,6 +6,9 @@ module View exposing (typing, view)
 
 -}
 
+import WhereWasI
+import Timestamp
+import Time
 import GardenRoom
 import Keys
 import DebugView
@@ -82,6 +85,14 @@ view model =
 
           else if model.resting then
             Html.main_ [ Attr.class "todo-panel" ] [ restView model, quietStatus model, gardenLine model ]
+
+          else if model.whereWasI then
+            Html.main_ [ Attr.class "todo-panel" ]
+                [ WhereWasI.view
+                    { pick = PickUp, fresh = ShowWhereWasI False }
+                    (Timestamp.localDate model.zone (Time.millisToPosix model.nowMillis))
+                    model.previews
+                ]
 
           else if model.choosingStarter then
             Html.main_ [ Attr.class "todo-panel" ] [ Starters.view { pick = PickStarter, close = ShowStarters False } ]
@@ -173,6 +184,11 @@ catchView model =
         , div [ Attr.class "catch-doors" ]
             [ if blank && model.garden.offered && not model.garden.joined then
                 Button.view Button.Primary [ Events.onClick OpenGarden ] [ text "Join your garden" ]
+
+              else
+                text ""
+            , if blank then
+                Button.view Button.Plain [ Events.onClick (ShowWhereWasI True) ] [ text "Where was I?" ]
 
               else
                 text ""
