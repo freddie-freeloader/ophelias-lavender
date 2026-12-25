@@ -87,10 +87,20 @@ export function startFolder({ app, listFiles, loadItems }) {
     }
     const files = [];
     for (const file of target.files) files.push(await loadItems(file));
+    // The app's other files that the folder reads, so a moved thought is followed.
+    const homes = [];
+    for (const other of await targets()) {
+      const record = await get(`written:${other.path}`);
+      if (!record) continue;
+      for (const file of other.files) {
+        const elsewhere = other.path !== target.path && (!record.addOnly || record.own?.includes(file));
+        if (elsewhere) homes.push(await loadItems(file));
+      }
+    }
     return new Promise((resolve) => {
       const key = ++nextKey;
       waiting.set(key, resolve);
-      app.ports.incomingWanted.send({ key, date: target.date, base, existing, others, files });
+      app.ports.incomingWanted.send({ key, date: target.date, base, existing, others, files, homes });
     });
   }
 
@@ -253,7 +263,14 @@ export function startFolder({ app, listFiles, loadItems }) {
     if (root && (await allowed(root))) {
       try {
         let saved = 0;
-        for (const target of await targets()) if (await saveOne(root, target)) saved++;
+        const all = await targets();
+        for (const target of all) if (await saveOne(root, target)) saved++;
+        // A thought moved to a file read after its old one is settled on a second look.
+        const stuck = new Set(held.filter((entry) => entry.why === "changed").map((entry) => entry.path));
+        if (stuck.size > 0 && cameIn > 0) {
+          held = held.filter((entry) => !stuck.has(entry.path));
+          for (const target of all) if (stuck.has(target.path) && (await saveOne(root, target))) saved++;
+        }
         if (saved > 0) message = "Saved to the folder.";
         else if (held.length === 0) message = "Nothing to save yet. Your next thought goes here.";
         if (cameIn > 0) {

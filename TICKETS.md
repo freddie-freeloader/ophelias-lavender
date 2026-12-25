@@ -99,7 +99,6 @@ Every device keeps a full copy; the Mac is where they meet. Mockups: boards 18 t
 | OML0014 | Feature | Sync automatically after edits, with a debounce |
 | OML0016 | Feature | Conflict view when both sides changed a task |
 | OML0019 | Chore | CI: run `elm-test` and an `elm-format` check on push |
-| OML0084 | Feature | Follow a thought that Emacs moved to another page or file |
 | OML0085 | Chore | Try notes with a real org-roam folder |
 | OML0086 | Bug | `:append` leaves synced tasks behind on the server |
 | OML0087 | Bug | Arrow keys then `Esc` can leave the cursor a little off |
@@ -109,7 +108,7 @@ Every device keeps a full copy; the Mac is where they meet. Mockups: boards 18 t
 ## Not checked yet 👀
 
 - On a real phone: checked on 2026-12-25 (opening, keeping a thought, Files, offline, one garden with
-  the Mac). Moving a thought and deleting a page across two devices are still untried (OML0072).
+  the Mac). Moving a thought and deleting a page across two devices are tested with two browsers, not yet on two real devices (OML0072).
 - The light theme: the colours exist, but the app has no way to choose it, so it is not offered.
 - A move between files followed by a real `:jmap` against the stub (OML0057); covered by tests only.
 
@@ -141,6 +140,7 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 | OML0081 | A cosy side that stays put and folds into a dock |
 | OML0082 | Look through a folder before connecting, and read a linked note |
 | OML0083 | Where was I?, a soft way back to the last thought |
+| OML0084 | Follow a thought that Emacs moved to another page or file |
 | OML0090 | **Join your garden** on the writing page opens the garden screen |
 | OML0067 | Save a backup and read it in at a new address |
 | OML0069 | A device joins the garden |
@@ -428,8 +428,10 @@ It runs on the Mac mini, and its address check holds through `tailscale serve`.
 The merge in `src/Together.elm` carries removals, dried batches and deleted pages, and an emptied
 device or garden removes nothing.
 
-**Left:** try moving and deleting pages on two real devices (drying and planting matched on a phone
-and the Mac).
+Moving a thought and deleting a page are covered by browser tests with two devices
+(`e2e/together.spec.js`).
+
+**Left:** try both on two real devices (drying and planting matched on a phone and the Mac).
 
 **Acceptance**
 - A thought dried or planted on one device is the same on the others.
@@ -438,15 +440,6 @@ and the Mac).
 - A device that was away for a long time cannot remove anything by being old.
 
 **Files:** `src/Incoming.elm`, `jmap-stub/`
-
-## OML0084: Follow a thought that Emacs moved
-
-**Type:** Feature · **Status:** Open · **Depends on:** OML0064 (done)
-
-A thought moved to another page or file in Emacs is not followed: the app keeps it, and the file is left as it is.
-
-**Acceptance**
-- The thought is where Emacs put it, once, with its links.
 
 ## OML0085: Try notes with a real org-roam folder
 

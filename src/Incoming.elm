@@ -48,9 +48,10 @@ type alias Sofar =
 {-| `elsewhere` are the ids of thoughts on the day's other pages, `nextId` the
 first free id of this page, and `millis` the time, for the ids of new thoughts.
 `stillThere` are the ids anywhere in the file or the rest of the folder: a
-thought whose id is not among them was removed.
+thought whose id is not among them was removed. `movedTo` are the ids the app
+already holds in another file: such a thought leaves this page without drying.
 -}
-merge : { millis : Int, nextId : Int, elsewhere : Set String, stillThere : Set String } -> { base : Page, ours : Page, theirs : Page } -> Merged
+merge : { millis : Int, nextId : Int, elsewhere : Set String, stillThere : Set String, movedTo : Set String } -> { base : Page, ours : Page, theirs : Page } -> Merged
 merge context { base, ours, theirs } =
     let
         baseById =
@@ -178,12 +179,22 @@ merge context { base, ours, theirs } =
         missing =
             List.filter (\item -> Dict.member item.orgId baseById && not (Set.member item.orgId done.seen) && not (Set.member item.orgId inTheirs)) ours.items
 
+        -- Moved to another file, unchanged here, and already held there.
+        ( moved, lost ) =
+            List.partition
+                (\item ->
+                    Set.member item.orgId context.movedTo
+                        && Set.member item.orgId context.stillThere
+                        && (Dict.get item.orgId baseById == Just (written item))
+                )
+                missing
+
         -- A headline without an id may be this thought with its drawer removed.
         unnamed =
             theirs.items |> List.filter (.orgId >> (==) "") |> List.map .title |> Set.fromList
 
         ( unsure, gone ) =
-            List.partition (\item -> Set.member item.orgId context.stillThere || Set.member item.title unnamed) missing
+            List.partition (\item -> Set.member item.orgId context.stillThere || Set.member item.title unnamed) lost
 
         -- Removed in Emacs and untouched here: it is dried. A change made here
         -- outlasts the removal.
@@ -192,6 +203,9 @@ merge context { base, ours, theirs } =
 
         removedIds =
             Set.fromList (List.map .orgId removed)
+
+        leftIds =
+            Set.union removedIds (Set.fromList (List.map .orgId moved))
 
         stays =
             List.map .orgId (unsure ++ outlasting)
@@ -208,7 +222,7 @@ merge context { base, ours, theirs } =
                 in
                 weave
                     (ours.items
-                        |> List.filter (\item -> not (Set.member item.orgId removedIds))
+                        |> List.filter (\item -> not (Set.member item.orgId leftIds))
                         |> List.map (\item -> Dict.get item.orgId updated |> Maybe.withDefault item)
                     )
                     resolved

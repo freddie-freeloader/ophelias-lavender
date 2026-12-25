@@ -299,8 +299,9 @@ notes and earlier days first. Nothing is written until **Connect the folder**;
   can keep one later, or leave both.
 - A thought removed in Emacs is dried into the book. One that moved to another
   file in the folder, or that you changed in the app meanwhile, is not.
-- A thought moved to another page in Emacs is not settled: the file is left as it
-  is.
+- A thought moved in Emacs to another of the app's pages or files is followed,
+  and keeps its server task. Moved anywhere else, such as under your own headline,
+  it is not: the file is left as it is.
 - Dried thoughts are not in these files. Deleting or renaming a page in the app
   leaves the folder's copy.
 - **Disconnect** stops saving and leaves the files.

@@ -9,6 +9,7 @@ is answered with the text to write now, or told to leave the file alone.
 -}
 
 import Day
+import Dict
 import Dry
 import History
 import Incoming
@@ -28,18 +29,22 @@ type alias Request =
     , existing : String
     , others : List String
     , files : List Stored
+
+    -- The app's other files that the folder reads, to follow a moved thought.
+    , homes : List Stored
     }
 
 
 requestDecoder : Decode.Decoder Request
 requestDecoder =
-    Decode.map6 Request
+    Decode.map7 Request
         (Decode.field "key" Decode.int)
         (Decode.field "date" Decode.string)
         (Decode.field "base" Decode.string)
         (Decode.field "existing" Decode.string)
         (Decode.field "others" (Decode.list Decode.string))
         (Decode.field "files" (Decode.list Store.storedDecoder))
+        (Decode.oneOf [ Decode.field "homes" (Decode.list Store.storedDecoder), Decode.succeed [] ])
 
 
 answer : Int -> String -> String -> Int -> Encode.Value
@@ -110,14 +115,21 @@ apply request files model =
         named name =
             List.filter (\page -> page.name == name) >> List.head
 
-        basePages =
-            pagesIn request.base
-
         theirPages =
             pagesIn request.existing
 
         stillThere =
             idsIn (request.existing :: request.others)
+
+        -- Thoughts Emacs moved between these pages are moved first, then merged.
+        ( movedFiles, basePages ) =
+            relocate model theirPages ( files, pagesIn request.base )
+
+        homeIds =
+            request.homes
+                |> List.concatMap (.items >> List.map .orgId)
+                |> List.filter (\orgId -> orgId /= "")
+                |> Set.fromList
 
         mergeOne stored =
             let
@@ -132,18 +144,14 @@ apply request files model =
                     ( stored
                     , Incoming.merge
                         { millis = model.nowMillis
-                        , nextId =
-                            if stored.file == model.fileName then
-                                model.nextId
-
-                            else
-                                Store.nextIdAfter (stored.items ++ Store.driedItems stored.dried)
+                        , nextId = freeId model stored
                         , elsewhere =
-                            files
+                            movedFiles
                                 |> List.filter (\other -> other.file /= stored.file)
                                 |> List.concatMap (.items >> List.map .orgId)
                                 |> Set.fromList
                         , stillThere = stillThere
+                        , movedTo = homeIds
                         }
                         { base = base, ours = ours, theirs = theirs }
                     )
@@ -156,27 +164,68 @@ apply request files model =
                     untouched 1
 
         merged =
-            List.map mergeOne files
+            List.map mergeOne movedFiles
 
         changes ( _, result ) =
             result.changed + result.added + List.length (List.concat result.dried)
 
-        updated ( stored, result ) =
+        -- A thought that left takes its server task along, and one that arrived from
+        -- another file brings it: neither is destroyed or made again.
+        linksFor homes before ( stored, result ) =
+            let
+                after =
+                    Set.fromList (List.map .orgId result.page.items ++ List.map .orgId (List.concat result.dried))
+
+                gone =
+                    stored.items
+                        |> List.filter (\item -> not (Set.member item.orgId after))
+
+                leaving =
+                    List.filterMap (\item -> Dict.get item.id stored.links) gone
+
+                had =
+                    Set.fromList (List.map .orgId before.items)
+
+                arrived =
+                    result.page.items
+                        |> List.filter (\item -> not (Set.member item.orgId had))
+                        |> List.filterMap
+                            (\item ->
+                                homes
+                                    |> List.concatMap
+                                        (\home ->
+                                            home.items
+                                                |> List.filter (\other -> other.orgId == item.orgId)
+                                                |> List.filterMap (\other -> Dict.get other.id home.links)
+                                        )
+                                    |> List.head
+                                    |> Maybe.map (Tuple.pair item.id)
+                            )
+                        |> Dict.fromList
+
+                staying =
+                    Dict.filter (\key _ -> not (List.any (\item -> item.id == key) gone)) stored.links
+
+                kept =
+                    List.filter (\item -> List.all (\other -> other.id /= item.id) gone) stored.items
+            in
             { stored
                 | items = result.page.items
                 , preamble = result.page.preamble
-                , links = Sync.touch model.clock stored.items result.page.items stored.links
+                , links = Sync.movedAway leaving (Dict.union arrived (Sync.touch model.clock kept result.page.items staying))
                 , dried = List.foldl press stored.dried result.dried
             }
 
         press branch batches =
             batches ++ [ { driedAt = Dry.stampFor model.nowMillis batches, folded = False, items = branch } ]
 
+        -- Each file as it was, beside what it is now.
         altered =
-            List.filter (\( stored, result ) -> result.page.items /= stored.items || result.page.preamble /= stored.preamble) merged
+            List.map2 (\before ( moved, result ) -> ( before, linksFor request.homes before ( moved, result ) )) files merged
+                |> List.filter (\( before, now ) -> now.items /= before.items || now.preamble /= before.preamble)
 
         saves =
-            List.map updated altered
+            List.map Tuple.second altered
 
         pages =
             List.map (\( _, result ) -> result.page) merged
@@ -233,6 +282,133 @@ apply request files model =
       else
         answer request.key "read" text count
     )
+
+
+{-| A free number for a new thought on this page.
+-}
+freeId : Model -> Stored -> Int
+freeId model stored =
+    let
+        after =
+            Store.nextIdAfter (stored.items ++ Store.driedItems stored.dried)
+    in
+    if stored.file == model.fileName then
+        max model.nextId after
+
+    else
+        after
+
+
+{-| Move the thoughts that Emacs took from one of these pages to another, in the
+app's pages and in what was last written, with their folding and server task.
+-}
+relocate : Model -> List Day.Page -> ( List Stored, List Day.Page ) -> ( List Stored, List Day.Page )
+relocate model theirPages ( files, basePages ) =
+    let
+        pageOf orgId =
+            List.filter (.items >> List.any (\item -> item.orgId == orgId)) >> List.head >> Maybe.map .name
+
+        moves =
+            files
+                |> List.concatMap
+                    (\stored ->
+                        List.filterMap
+                            (\item ->
+                                case ( pageOf item.orgId basePages, pageOf item.orgId theirPages ) of
+                                    ( Just from, Just to ) ->
+                                        if from == stored.file && to /= from && List.any (.file >> (==) to) files then
+                                            Just ( item.orgId, from, to )
+
+                                        else
+                                            Nothing
+
+                                    _ ->
+                                        Nothing
+                            )
+                            stored.items
+                    )
+
+        move ( orgId, from, to ) ( allFiles, pages ) =
+            case
+                ( List.filter (.file >> (==) from) allFiles |> List.head
+                , List.filter (.file >> (==) to) allFiles |> List.head
+                )
+            of
+                ( Just source, Just target ) ->
+                    case List.filter (.orgId >> (==) orgId) source.items of
+                        item :: _ ->
+                            let
+                                id =
+                                    freeId model target
+
+                                link =
+                                    Dict.get item.id source.links
+
+                                left =
+                                    { source
+                                        | items = List.filter (.orgId >> (/=) orgId) source.items
+                                        , folded = List.filter ((/=) item.id) source.folded
+                                        , links = Sync.movedAway (List.filterMap identity [ link ]) (Dict.remove item.id source.links)
+                                    }
+
+                                joined =
+                                    { target
+                                        | items = target.items ++ [ { item | id = id } ]
+                                        , folded =
+                                            if List.member item.id source.folded then
+                                                id :: target.folded
+
+                                            else
+                                                target.folded
+                                        , links =
+                                            case link of
+                                                Just found ->
+                                                    target.links
+                                                        |> Dict.filter (\key other -> key >= 0 || other.remoteId /= found.remoteId)
+                                                        |> Dict.insert id found
+
+                                                Nothing ->
+                                                    target.links
+                                    }
+
+                                carried =
+                                    pages
+                                        |> List.filter (.name >> (==) from)
+                                        |> List.concatMap .items
+                                        |> List.filter (.orgId >> (==) orgId)
+
+                                shifted page =
+                                    if page.name == from then
+                                        { page | items = List.filter (.orgId >> (/=) orgId) page.items }
+
+                                    else if page.name == to then
+                                        { page | items = page.items ++ carried }
+
+                                    else
+                                        page
+                            in
+                            ( List.map
+                                (\stored ->
+                                    if stored.file == from then
+                                        left
+
+                                    else if stored.file == to then
+                                        joined
+
+                                    else
+                                        stored
+                                )
+                                allFiles
+                            , List.map shifted pages
+                            )
+
+                        [] ->
+                            ( allFiles, pages )
+
+                _ ->
+                    ( allFiles, pages )
+    in
+    List.foldl move ( files, basePages ) moves
 
 
 {-| Every id named by an `:ID:` line.

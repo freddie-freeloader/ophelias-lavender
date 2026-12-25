@@ -1,6 +1,7 @@
 // The org-roam folder, stood in for by a private browser folder: what "Emacs" writes
 // there is written by the test.
 const { test, expect } = require('@playwright/test');
+const { command, addThought, filesWith } = require('./helpers');
 
 const pad = (n) => String(n).padStart(2, '0');
 const now = new Date();
@@ -74,4 +75,39 @@ test('a page the app did not add is never written over', async ({ page }) => {
   await page.getByRole('button', { name: 'Sync now' }).click();
   await page.waitForTimeout(2000);
   expect(await inFolder(page)).toContain(theirs);
+});
+
+test('a thought moved to another file in Emacs is followed', async ({ page }) => {
+  await connectWithExistingDay(page);
+  await page.getByRole('button', { name: 'Back to Files' }).click();
+  await command(page, 'new home');
+  await addThought(page, 'Buy oat milk');
+  const read = (parts) =>
+    page.evaluate(async (names) => {
+      let folder = await (await navigator.storage.getDirectory()).getDirectoryHandle('roam');
+      for (const name of names.slice(0, -1)) folder = await folder.getDirectoryHandle(name);
+      return (await (await folder.getFileHandle(names.at(-1))).getFile()).text();
+    }, parts);
+  await expect.poll(() => read(['home.org']).catch(() => '')).toContain('Buy oat milk');
+
+  // In Emacs: cut the thought out of today and put it at the end of home.org.
+  const before = await inFolder(page);
+  const thought = before.match(/\*\* Water the fern\n:PROPERTIES:\n:ID:.*\n:END:\n/)[0];
+  await emacs(page, before.replace(thought, ''));
+  await page.evaluate(async (line) => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('roam');
+    const handle = await root.getFileHandle('home.org');
+    const text = await (await handle.getFile()).text();
+    const writable = await handle.createWritable();
+    await writable.write(text + line);
+    await writable.close();
+  }, thought.replace('** ', '* '));
+
+  await page.getByRole('button', { name: 'Emacs folder' }).click();
+  await page.getByRole('button', { name: 'Sync now' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'from Emacs' })).toBeVisible();
+  await expect(page.locator('.folder-held li')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to Files' }).click();
+  await expect.poll(async () => (await filesWith(page, 'Water the fern')).join()).toBe('home.org');
+  expect(await inFolder(page)).not.toContain('Water the fern');
 });

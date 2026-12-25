@@ -1,5 +1,10 @@
 # Changelog 🌷
 
+## Unreleased
+
+- A thought you move in Emacs to another of the app's pages or files is now moved
+  in the app too.
+
 ## 0.42.1 · 2026-12-25
 
 - Licensed under the GNU Affero General Public License v3.0.

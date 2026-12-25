@@ -34,7 +34,7 @@ pageIn text =
 
 read : Page -> String -> Incoming.Merged
 read ours emacs =
-    Incoming.merge { millis = 1000, nextId = 10, elsewhere = Set.empty, stillThere = ids emacs }
+    Incoming.merge { millis = 1000, nextId = 10, elsewhere = Set.empty, stillThere = ids emacs, movedTo = Set.empty }
         { base = pageIn file, ours = ours, theirs = pageIn emacs }
 
 
@@ -155,7 +155,7 @@ suite =
             \_ ->
                 let
                     merged =
-                        Incoming.merge { millis = 1000, nextId = 10, elsewhere = Set.empty, stillThere = Set.fromList [ "a", "b" ] }
+                        Incoming.merge { millis = 1000, nextId = 10, elsewhere = Set.empty, stillThere = Set.fromList [ "a", "b" ], movedTo = Set.empty }
                             { base = pageIn file, ours = app, theirs = pageIn withoutOatMilk }
                 in
                 ( titles merged, merged.dried, merged.clashes )
