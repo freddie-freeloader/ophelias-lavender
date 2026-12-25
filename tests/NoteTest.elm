@@ -50,7 +50,7 @@ suite =
                                 |> Editor.fieldKey "Escape"
                     in
                     List.map .keyword typed.items |> Expect.equal [ Note ]
-            , test "a task typed on a saved page still starts as a TODO" <|
+            , test "a thought typed on a saved page starts with no status either" <|
                 \_ ->
                     let
                         typed =
@@ -58,7 +58,7 @@ suite =
                                 |> typeText "x"
                                 |> Editor.fieldKey "Enter"
                     in
-                    List.map .keyword typed.items |> Expect.equal [ Todo ]
+                    List.map .keyword typed.items |> Expect.equal [ Note ]
             ]
         , describe "states"
             [ test "Enter turns a note into a TODO" <|

@@ -1,8 +1,8 @@
-module Flora exposing (Kind(..), envelope, flower, icon, kinds, state)
+module Flora exposing (Kind(..), buddy, envelope, flower, icon, kinds, state)
 
 {-| The drawn flowers and the small icons, as inline SVG, after mockups 8 and 9.
 
-@docs Kind, envelope, flower, icon, kinds, state
+@docs Kind, buddy, envelope, flower, icon, kinds, state
 
 -}
 
@@ -180,6 +180,30 @@ flower soft kind =
             )
         ]
         (parts kind)
+
+
+{-| The little daisy who keeps the side of Files company.
+-}
+buddy : Html msg
+buddy =
+    let
+        petal turn =
+            oval ( 50, 19 ) ( 12, 17 ) "#f6f1e6" [ at "stroke" "#c4a466", at "stroke-width" "1", at "transform" ("rotate(" ++ String.fromInt (turn * 45) ++ " 50 50)") ]
+
+        face d =
+            line d "#3b2f22" "3"
+    in
+    svgNode "svg"
+        [ at "viewBox" "0 0 100 100", at "aria-hidden" "true", at "class" "buddy" ]
+        (List.map petal (List.range 0 7)
+            ++ [ oval ( 50, 50 ) ( 25, 25 ) "#f2d58c" []
+               , face "M38 48 q4 -6 8 0"
+               , face "M54 48 q4 -6 8 0"
+               , face "M45 57 q5 6 10 0"
+               , oval ( 34, 56 ) ( 5, 3.5 ) "#e79aa0" []
+               , oval ( 66, 56 ) ( 5, 3.5 ) "#e79aa0" []
+               ]
+        )
 
 
 {-| A small line icon from its path, beside a word that says the same.

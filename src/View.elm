@@ -33,6 +33,7 @@ import Quiet
 import Rooms
 import Garden
 import Links
+import Starters
 import Store
 
 
@@ -81,11 +82,14 @@ view model =
           else if model.resting then
             Html.main_ [ Attr.class "todo-panel" ] [ restView model, quietStatus model, gardenLine model ]
 
+          else if model.choosingStarter then
+            Html.main_ [ Attr.class "todo-panel" ] [ Starters.view { pick = PickStarter, close = ShowStarters False } ]
+
           else if not model.tending then
             Html.main_ [ Attr.class "todo-panel" ] [ catchView model, gardenLine model ]
 
           else
-            Html.main_ [ Attr.classList [ ( "todo-panel", True ), ( "files", True ), ( "is-typing", typing model ) ] ]
+            Html.main_ [ Attr.classList [ ( "todo-panel", True ), ( "files", True ), ( "is-folded", model.sideFolded ) ] ]
                 [ FilesRoom.side model
                 , div [ Attr.class "files-main" ]
                     [ filesHead model
@@ -94,7 +98,7 @@ view model =
                     , DebugView.view model
                     , statusBar model
                     , if typing model then
-                        Button.view Button.Ghost [ Events.onClick StopTyping ] [ text "Stop typing" ]
+                        text ""
 
                       else
                         keyHelp model
@@ -115,7 +119,12 @@ filesHead model =
 
 addThought : Model -> Html Msg
 addThought model =
-    if typing model || model.results /= Nothing then
+    if typing model then
+        -- In the same place as "Add a thought", so nothing under the list moves.
+        div [ Attr.class "files-add is-stop" ]
+            [ Button.view Button.Ghost [ Events.onClick StopTyping ] [ text "Stop typing" ] ]
+
+    else if model.results /= Nothing then
         text ""
 
     else
@@ -163,6 +172,11 @@ catchView model =
         , div [ Attr.class "catch-doors" ]
             [ if blank && model.garden.offered && not model.garden.joined then
                 Button.view Button.Primary [ Events.onClick OpenGarden ] [ text "Join your garden" ]
+
+              else
+                text ""
+            , if blank then
+                Button.view Button.Plain [ Events.onClick (ShowStarters True) ] [ text "Not sure where to start?" ]
 
               else
                 text ""
@@ -653,10 +667,10 @@ placeholder model =
 
         _ ->
             if model.tending then
-                "What needs doing?"
+                "A new thought…"
 
             else if List.isEmpty model.items then
-                "What is on your mind?"
+                Maybe.withDefault "What is on your mind?" model.starter
 
             else
                 ""

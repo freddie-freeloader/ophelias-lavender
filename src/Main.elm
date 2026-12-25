@@ -75,6 +75,7 @@ type alias Flags =
     { garden : String
     , suggest : String
     , notNow : String
+    , side : String
     }
 
 
@@ -87,6 +88,7 @@ main =
                     { initialModel
                         | gardenFlowers = flags.garden /= "list"
                         , suggestOn = flags.suggest /= "off"
+                        , sideFolded = flags.side == "folded"
                         , notNow = Set.fromList (List.filter (not << String.isEmpty) (String.split "," flags.notNow))
                     }
                 , Cmd.batch [ Task.perform Tick Time.now, Task.perform GotZone Time.here ]
@@ -847,6 +849,17 @@ update msg model =
     if blockedBySync msg model then
         ( { model | status = "Syncing... edits wait until it is done" }, Cmd.none )
 
+    else if inField model && leavesThought msg then
+        -- The side stays in reach while writing, so what is typed is kept first.
+        let
+            ( kept, keepCmd ) =
+                update StopTyping model
+
+            ( left, leaveCmd ) =
+                update msg kept
+        in
+        ( left, Cmd.batch [ keepCmd, leaveCmd ] )
+
     else
         let
             ( next, cmd ) =
@@ -864,6 +877,52 @@ update msg model =
         ( keepAppend model settledIn
         , Cmd.batch [ cmd, fieldCursorFor msg model settledIn ]
         )
+
+
+inField : Model -> Bool
+inField model =
+    case model.mode of
+        Insert ->
+            True
+
+        Editing _ _ ->
+            True
+
+        _ ->
+            False
+
+
+{-| Choices beside the outline that leave the thought being written.
+-}
+leavesThought : Msg -> Bool
+leavesThought msg =
+    case msg of
+        SelectFile _ ->
+            True
+
+        NewPage ->
+            True
+
+        ClickedNewFile ->
+            True
+
+        FileChosen _ ->
+            True
+
+        OpenGarden ->
+            True
+
+        OpenFolder ->
+            True
+
+        SaveBackup ->
+            True
+
+        BackupChosen _ ->
+            True
+
+        _ ->
+            False
 
 
 {-| After typing, the browser's field already holds the text and caret, so nothing is sent
@@ -1259,6 +1318,25 @@ step msg model =
                 Err _ ->
                     ( { model | status = "Could not find the links" }, Cmd.none )
 
+        FoldSide folded ->
+            ( { model | sideFolded = folded }
+            , Ports.saveSetting
+                { name = "side"
+                , value =
+                    if folded then
+                        "folded"
+
+                    else
+                        "open"
+                }
+            )
+
+        ShowStarters on ->
+            ( { model | choosingStarter = on, mode = Normal, field = Buffer.empty }, Cmd.none )
+
+        PickStarter asks ->
+            ( { model | choosingStarter = False, starter = Just asks }, Cmd.none )
+
         NotesRead value ->
             ( { model | notes = Result.withDefault model.notes (Decode.decodeValue Notes.decoder value) }, Cmd.none )
 
@@ -1529,7 +1607,14 @@ step msg model =
                 keepAs name { model | picking = False, pickedFile = "" }
 
         KeyPressed key ->
-            if model.gardenOpen then
+            if model.choosingStarter then
+                if key == "Escape" then
+                    ( { model | choosingStarter = False }, Cmd.none )
+
+                else
+                    ( model, Cmd.none )
+
+            else if model.gardenOpen then
                 if key == "Escape" then
                     ( closeGarden model, Cmd.none )
 

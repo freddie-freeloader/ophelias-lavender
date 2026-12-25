@@ -142,6 +142,9 @@ The full acceptance notes are in this file's git history, up to commit `b66c969`
 | OML0060 | Link thoughts and org-roam notes |
 | OML0063 | Changed in the app and in Emacs: keep both |
 | OML0064 | A thought deleted in Emacs is dried |
+| OML0079 | Gentle starters for an empty page |
+| OML0080 | Every new thought starts with no status |
+| OML0081 | A cosy side that stays put and folds into a dock |
 | OML0067 | Save a backup and read it in at a new address |
 | OML0069 | A device joins the garden |
 | OML0070 | Devices stay together, and keep working while the Mac sleeps |

@@ -29,7 +29,7 @@ thoughts is shown in Files instead.
 -}
 keepCatching : Model -> Model
 keepCatching model =
-    if model.tending || model.resting || model.mode /= Normal then
+    if model.tending || model.resting || model.choosingStarter || model.mode /= Normal then
         model
 
     else if not model.capturing then
@@ -73,6 +73,7 @@ newPage model =
                 , cursor = 0
                 , nextId = 1
                 , capturing = True
+                , starter = Nothing
                 , mode = Normal
                 , tending = False
                 , resting = False

@@ -127,7 +127,9 @@ what is typed and shows the garden. There is no toolbar, mode or key list here.
 Your first thought names the page with today's local date, for example
 `2026-12-23 thoughts.org`; a second page that day gets ` 2`. An empty page is
 never saved. A thought you are still typing is kept: reloading brings it back.
-An empty page has one door, **Look back**, to your earlier pages.
+An empty page has two doors. **Look back** goes to your earlier pages. **Not sure
+where to start?** offers a few gentle starters; one only changes what the empty
+field asks, and nothing is written for you.
 
 ### The garden
 
@@ -175,9 +177,11 @@ and your pages (a menu on a narrow screen), with **New file**, **Open .org** and
 half full (doing), ticked (done), or a dot (note). **+ Add a thought** adds one,
 and `?` lists the keys. **Back to writing** starts
 a new page. **Stop typing** saves the field where there is no `Esc` key.
+The side list stays put while you write. Its arrow button folds it away on a wide
+screen, and it stays as you left it.
 
-A **note** is a thought, not a task: it has no TODO state. Thoughts typed on the
-capture page start as notes. Notes show under All only, do not count in
+A **note** is a thought, not a task: it has no TODO state. Every new thought
+starts as a note; `Enter` or `n` makes it a TODO. Notes show under All only, do not count in
 "done of total", are never synced to the JMAP server, and are written to the
 `.org` file without a keyword (and read back as notes). A task turned into a
 note stays on the server as it was, and comes back to sync if it becomes a TODO
@@ -363,6 +367,7 @@ task made then.
 - `src/Day.elm`, `src/FolderRoom.elm`, `folder.js`: the org-roam folder.
 - `src/Incoming.elm`, `src/ReadBack.elm`: reading Emacs edits back.
 - `src/Notes.elm`: notes in the folder, and their links with thoughts.
+- `src/Starters.elm`: gentle starters for an empty page.
 - `src/Backup.elm`: reading a backup in.
 - `src/SharedGarden.elm`, `src/GardenRoom.elm`: joining the shared garden.
 - `src/Together.elm`, `src/Arrive.elm`: staying together.

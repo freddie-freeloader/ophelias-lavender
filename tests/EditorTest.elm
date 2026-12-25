@@ -61,7 +61,7 @@ suite =
                     in
                     ( find 10 model.items, model.mode, model.nextId )
                         |> Expect.equal
-                            ( Just { id = 10, title = "New thing", description = "", keyword = Outline.Todo, level = 1, tags = "", keep = "", word = "", orgId = "" }
+                            ( Just { id = 10, title = "New thing", description = "", keyword = Outline.Note, level = 1, tags = "", keep = "", word = "", orgId = "" }
                             , Normal
                             , 11
                             )

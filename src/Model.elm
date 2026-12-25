@@ -153,6 +153,9 @@ type alias Model =
     , nowMillis : Int
     , zone : Time.Zone
     , capturing : Bool
+    , choosingStarter : Bool
+    , sideFolded : Bool
+    , starter : Maybe String
     , resting : Bool
     , picking : Bool
     , pickedFile : String
@@ -243,6 +246,9 @@ type Msg
     | LinkedFound Decode.Value
     | Wandering Bool
     | NotesRead Decode.Value
+    | ShowStarters Bool
+    | FoldSide Bool
+    | PickStarter String
     | NoteSearch (Maybe String)
     | ConnectNote Int String
     | WanderAsList Bool
@@ -318,6 +324,9 @@ initialModel =
     , nowMillis = 0
     , zone = Time.utc
     , capturing = True
+    , choosingStarter = False
+    , sideFolded = False
+    , starter = Nothing
     , resting = False
     , picking = False
     , pickedFile = ""
