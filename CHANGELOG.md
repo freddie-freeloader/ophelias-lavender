@@ -1,6 +1,6 @@
 # Changelog 🌷
 
-## Unreleased
+## 0.42.1 · 2026-12-25
 
 - Licensed under the GNU Affero General Public License v3.0.
 - Fixed: **Join your garden** on the writing page works.
