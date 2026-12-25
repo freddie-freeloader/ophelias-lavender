@@ -13,6 +13,8 @@
     pkgs.esbuild
     # the handbook
     pkgs.typst
+    # the whole-app tests
+    pkgs.playwright-test
   ];
 
   languages.elm = {
@@ -69,6 +71,16 @@
 
   scripts.test.exec = ''
     ./check-keys.sh && elm-test "$@"
+  '';
+
+  # Whole-app smoke tests (e2e/). Playwright and its browsers both come from nixpkgs.
+  scripts.e2e.exec = ''
+    set -e
+    build
+    [ -f glue/dist/store.bundle.js ] || glue-build
+    garden-build
+    cd "$DEVENV_ROOT/e2e"
+    playwright test "$@"
   '';
 
   # Rebuild the store script: glue/src -> glue/dist.

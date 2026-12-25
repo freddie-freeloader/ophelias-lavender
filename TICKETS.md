@@ -115,7 +115,7 @@ Every device keeps a full copy; the Mac is where they meet. Mockups: boards 18 t
 
 ## Done ✅
 
-The full acceptance notes are in this file's git history, up to commit `b66c969`.
+The full acceptance notes are in this file's git history, up to commit `95a4c78`.
 
 ### Safe ground 🛟
 
@@ -141,6 +141,7 @@ The full acceptance notes are in this file's git history, up to commit `b66c969`
 | OML0081 | A cosy side that stays put and folds into a dock |
 | OML0082 | Look through a folder before connecting, and read a linked note |
 | OML0083 | Where was I?, a soft way back to the last thought |
+| OML0090 | **Join your garden** on the writing page opens the garden screen |
 | OML0067 | Save a backup and read it in at a new address |
 | OML0069 | A device joins the garden |
 | OML0070 | Devices stay together, and keep working while the Mac sleeps |

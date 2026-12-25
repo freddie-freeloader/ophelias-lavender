@@ -9,3 +9,4 @@ jmap-stub/target/
 .DS_Store
 jmap-stub/data/
 docs/handbook.pdf
+e2e/test-results/

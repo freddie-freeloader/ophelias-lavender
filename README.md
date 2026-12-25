@@ -34,6 +34,7 @@ Other scripts:
 ```bash
 devenv shell -- build       # build dist/elm.js once
 devenv shell -- test        # run the Elm tests (elm-test)
+devenv shell -- e2e         # whole-app tests in a browser (Playwright, e2e/)
 devenv shell -- format      # elm-format the sources
 devenv shell -- glue-build  # rebuild the store's TypeScript
 devenv shell -- handbook    # docs/handbook.typ -> docs/handbook.pdf
@@ -403,3 +404,4 @@ task made then.
 - `glue/`: the TypeScript for the DuckDB store.
 - `index.html`: the page script that connects Elm to the glue.
 - `tests/`: Elm tests.
+- `e2e/`: whole-app smoke tests; they use a throwaway garden.
