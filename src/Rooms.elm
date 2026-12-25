@@ -29,7 +29,7 @@ thoughts is shown in Files instead.
 -}
 keepCatching : Model -> Model
 keepCatching model =
-    if model.tending || model.resting || model.choosingStarter || model.whereWasI || model.mode /= Normal then
+    if model.tending || model.resting || model.choosingStarter || model.whereWasI || model.gardenOpen || model.mode /= Normal then
         model
 
     else if not model.capturing then

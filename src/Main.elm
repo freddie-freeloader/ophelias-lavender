@@ -516,7 +516,8 @@ searchFor text model =
                     "No matches for " ++ text
 
                 else
-                    String.fromInt hits ++ " match"
+                    String.fromInt hits
+                        ++ " match"
                         ++ (if hits == 1 then
                                 ""
 
@@ -774,7 +775,8 @@ finishMerge target value model =
                                 , field = Buffer.empty
                                 , appended = Just (Load.appendedFrom stored model)
                                 , status =
-                                    "Added " ++ String.fromInt count
+                                    "Added "
+                                        ++ String.fromInt count
                                         ++ (if count == 1 then
                                                 " thought"
 
@@ -872,28 +874,36 @@ update msg model =
             ( kept, keepCmd ) =
                 update StopTyping model
 
+            -- `applyMsg`, not `update`: an empty page is still in its field after stopping.
             ( left, leaveCmd ) =
-                update msg kept
+                applyMsg msg kept
         in
         ( left, Cmd.batch [ keepCmd, leaveCmd ] )
 
     else
-        let
-            ( next, cmd ) =
-                updateNow msg model
-        in
-        -- Every thought gets its lasting org id as soon as it exists, whatever made it.
-        let
-            stamped =
-                { next | items = Outline.giveIds next.nowMillis next.items }
-        in
-        let
-            settledIn =
-                Rooms.keepCatching stamped
-        in
-        ( keepAppend model settledIn
-        , Cmd.batch [ cmd, fieldCursorFor msg model settledIn ]
-        )
+        applyMsg msg model
+
+
+{-| One message, and the tidying that follows each one.
+-}
+applyMsg : Msg -> Model -> ( Model, Cmd Msg )
+applyMsg msg model =
+    let
+        ( next, cmd ) =
+            updateNow msg model
+    in
+    -- Every thought gets its lasting org id as soon as it exists, whatever made it.
+    let
+        stamped =
+            { next | items = Outline.giveIds next.nowMillis next.items }
+    in
+    let
+        settledIn =
+            Rooms.keepCatching stamped
+    in
+    ( keepAppend model settledIn
+    , Cmd.batch [ cmd, fieldCursorFor msg model settledIn ]
+    )
 
 
 inField : Model -> Bool
@@ -1010,19 +1020,11 @@ fieldCursorCmd before after =
         Cmd.none
 
 
-{-| Leaving the garden screen. From the writing page, the field is ready to type again.
+{-| Leaving the garden screen. On the writing page, `Rooms.keepCatching` then opens the field.
 -}
 closeGarden : Model -> Model
 closeGarden model =
-    { model
-        | gardenOpen = False
-        , mode =
-            if model.tending || model.resting then
-                model.mode
-
-            else
-                Insert
-    }
+    { model | gardenOpen = False }
 
 
 {-| While a sync runs, the file's outline must not change under it, so edits and
