@@ -1012,6 +1012,13 @@
   height: 20px;
 }
 
+.side-version {
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
 /* Folded: a little dock with the daisy on top. Words stay for screen readers. */
 @media (min-width: 44.001rem) {
   .files.is-folded {
@@ -1024,7 +1031,7 @@
     border-radius: 999px;
   }
 
-  .files.is-folded :is(.side-buddy, .side-name, .side-group) {
+  .files.is-folded :is(.side-buddy, .side-name, .side-group, .side-version) {
     display: none;
   }
 
@@ -1201,6 +1208,10 @@
 
   .side-foot {
     order: 1;
+  }
+
+  .side-version {
+    order: 2;
   }
 
   .side-head,
