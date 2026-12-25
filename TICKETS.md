@@ -83,6 +83,20 @@ Every device keeps a full copy; the Mac is where they meet. Mockups: boards 18 t
 | OML0068 | Feature | The Mac holds the shared garden |
 | OML0072 | Feature | Dried thoughts, moves and deleted pages travel too |
 
+### Next: the kernoid bridge 🌉
+
+Org thoughts as JMAP tasks on [kernoid](https://kernoid.org) 0.10. Steadiness first; the order below is the order to work in.
+
+| Step | ID | Type | Title |
+| --- | --- | --- | --- |
+| 1 | OML0091 | Chore | Browser tests as a safety net |
+| 2 | OML0086 | Bug | `:append` leaves synced tasks behind on the server |
+| 2 | OML0087 | Bug | Arrow keys then `Esc` can leave the cursor a little off |
+| 2 | OML0092 | Bug | Typing right after `Enter` can land in the wrong place |
+| 3 | OML0089 | Chore | Split `src/Main.elm` into smaller modules |
+| 4 | OML0093 | Chore | The stub behaves like kernoid |
+| 5 | OML0094 | Feature | Sync with a real kernoid server |
+
 ### To decide 🤔
 
 | ID | Type | Title |
@@ -100,10 +114,7 @@ Every device keeps a full copy; the Mac is where they meet. Mockups: boards 18 t
 | OML0016 | Feature | Conflict view when both sides changed a task |
 | OML0019 | Chore | CI: run `elm-test` and an `elm-format` check on push |
 | OML0085 | Chore | Try notes with a real org-roam folder |
-| OML0086 | Bug | `:append` leaves synced tasks behind on the server |
-| OML0087 | Bug | Arrow keys then `Esc` can leave the cursor a little off |
 | OML0088 | Feature | Tap a tag to see its thoughts, dried ones too |
-| OML0089 | Chore | Split `src/Main.elm` into smaller modules |
 
 ## Not checked yet 👀
 
@@ -284,6 +295,8 @@ It could also be a relief: "not my turn right now".
 ## OML0018: Decide the future of the JMAP stub, and its login
 
 **Type:** Decision · **Status:** Open
+
+kernoid is to be a backend (OML0094); the stub would stay for development and tests (OML0093).
 
 **Acceptance**
 - Write down whether the stub stays a dev tool or becomes the real server.
@@ -477,9 +490,64 @@ Tags are gathered with `:tag name` in Files only.
 
 ## OML0089: Split `Main.elm`
 
-**Type:** Chore · **Status:** Open
+**Type:** Chore · **Status:** Open · **Depends on:** OML0091
 
-It holds about 2,400 lines.
+It holds about 2,500 lines. The sync part moves out first, so that OML0093 and OML0094 have one place to change.
 
 **Acceptance**
 - No change in behaviour, and the tests pass.
+- Talking to a JMAP server happens outside `src/Main.elm`.
+
+## OML0091: Browser tests as a safety net
+
+**Type:** Chore · **Status:** Open
+
+No browser test runs `:jmap`. The server address is fixed in `src/Jmap/Client.elm`, so a test would need the port that `devenv up` uses.
+
+**Acceptance**
+- The server address can be set, and tests run their own stub on their own port and database.
+- Browser tests cover `:jmap` (create, change, delete, changes on both sides, reopening a saved file), refiling and `:append`, drying and planting again, the Vim keys and the outline, and opening offline.
+- A test that shows a bug is kept, marked as expected to fail, until its ticket is done.
+
+**Files:** `e2e/`, `devenv.nix`, `src/Jmap/Client.elm`
+
+## OML0092: Typing right after `Enter`
+
+**Type:** Bug · **Status:** Open
+
+A new field places its caret a moment after it opens. Letters typed in that moment can land in the wrong place. The browser tests wait 300 ms to avoid it.
+
+**Acceptance**
+- Text typed at once after `Enter` arrives in the new field, in order.
+- `e2e/links.spec.js` no longer waits.
+
+**Files:** `index.html`, `src/Main.elm`
+
+## OML0093: The stub behaves like kernoid
+
+**Type:** Chore · **Status:** Open · **Depends on:** OML0089
+
+The app and the stub speak a simpler JMAP than kernoid 0.10 (`urn:ietf:params:jmap:tasks`, KPR 0004).
+
+**Acceptance**
+- Each file has a `TaskList`, found or made with `TaskList/get` and `TaskList/set`; the server gives its id.
+- A task names its list with `taskListIds`.
+- A file's tasks are found with `Task/query` (`inTaskList`), then read with `Task/get`.
+- A create sent again makes no second task: it carries a `uid`, and `alreadyExists` is understood.
+- The stub does the same and refuses what kernoid would refuse.
+- Links in files saved before still sync, or the README says what to do.
+
+**Files:** `src/Jmap/`, `src/Sync.elm`, `jmap-stub/`, `README.md`
+
+## OML0094: Sync with a real kernoid server
+
+**Type:** Feature · **Status:** Open · **Depends on:** OML0093
+
+**Acceptance**
+- The server address, mail address and app password can be set on a device.
+- The password is sent only over HTTPS or to this machine, never in a URL, and is not written to org files, backups or the shared garden.
+- A wrong password or an unreachable server is said softly, and nothing changes here.
+- The sync tests of OML0091 also pass against a local kernoid 0.10.
+- The README says how to set it up.
+
+**Files:** `src/Jmap/`, `index.html`, `devenv.nix`, `README.md`
