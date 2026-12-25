@@ -287,8 +287,9 @@ notes and earlier days first. Nothing is written until **Connect the folder**;
 **Not now** leaves it as it was.
 
 - A file that was already there, or was removed outside the app, is left as it
-  is, and the screen says which. You can then add your new pages to a day; the
-  pages already in it are not replaced after that.
+  is, and the screen says which. You can then add your new pages to a day (one
+  org-roam made first, say). The pages added that way are saved and read back like
+  any other; pages that were already there and differ are not touched.
 - Edits made in Emacs to the app's pages are read back the next time it saves
   (when you come back to the app, after you change something, or when you press
   **Sync now**), matched by `:ID:`. A copy of what Emacs had is kept

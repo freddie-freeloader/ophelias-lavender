@@ -312,7 +312,7 @@ heldRow act held =
         why =
             case held.why of
                 "apart" ->
-                    " was edited outside the app, so only new pages are added to it. Changes to its other pages stay here."
+                    " has pages the app did not add. Those are left as they are, and changes to them stay here."
 
                 "changed" ->
                     " was changed outside the app in a way that does not match what is here, so it was left as it is."

@@ -4,6 +4,8 @@
 
 - Licensed under the GNU Affero General Public License v3.0.
 - Fixed: **Join your garden** on the writing page works.
+- Fixed: in a day file that was already there, such as one org-roam made first, your
+  Emacs edits are now read back, and later changes in the app are saved to it.
 
 ## 0.42 · 2026-12-25
 

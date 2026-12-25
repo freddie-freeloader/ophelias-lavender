@@ -176,19 +176,45 @@ export function startFolder({ app, listFiles, loadItems }) {
     });
   }
 
+  // The pages a day file holds, by the names in their `:ML_PAGE:` lines.
+  const pagesIn = (text) => [...text.matchAll(/^[ \t]*:ML_PAGE:[ \t]*(.*?)[ \t]*$/gm)].map((found) => found[1]);
+
+  // In a day that was already there ("add my new pages"), the app looks after the
+  // pages it put there: those it remembers, any the file does not have yet, and any
+  // that read exactly as they do here. Other pages are never written or read.
+  async function ownPages(target, existing, record) {
+    const there = pagesIn(existing);
+    const own = [];
+    for (const file of target.files) {
+      const mine =
+        record.own?.includes(file) ||
+        !there.includes(file) ||
+        (await textFor({ ...target, files: [file] }, existing, false)) === existing;
+      if (mine) own.push(file);
+    }
+    return own;
+  }
+
   async function saveOne(root, target) {
     const existing = await read(root, target.path);
     const record = await get(`written:${target.path}`);
     const addOnly = !!record?.addOnly;
-    if (!addOnly && record && existing === "") {
+    if (record && existing === "") {
       held.push({ path: target.path, why: "removed", canAdd: true });
       return;
     }
-    const foreign = !addOnly && existing !== "" && existing !== record?.text;
-    let text = await textFor(target, existing, addOnly);
+    const mine = addOnly ? { ...target, files: await ownPages(target, existing, record) } : target;
+    const foreign = existing !== "" && existing !== record?.text;
+    let text = await textFor(mine, existing, false);
     if (text === "") return false;
+    const remember = (written) =>
+      put(`written:${target.path}`, {
+        text: written,
+        addOnly,
+        ...(addOnly ? { own: mine.files.filter((file) => pagesIn(written).includes(file)) } : {}),
+      });
     if (foreign && record && text !== existing) {
-      const reply = await readIn(root, target, record.text, existing);
+      const reply = await readIn(root, mine, record.text, existing);
       cameIn += reply.count;
       if (reply.count > 0) cameFrom.push(target.path);
       if (reply.outcome === "later") {
@@ -198,7 +224,7 @@ export function startFolder({ app, listFiles, loadItems }) {
       if (reply.outcome === "read") {
         await write(root, `${target.path}.bak`, existing);
         if (reply.text !== existing) await write(root, target.path, reply.text);
-        await put(`written:${target.path}`, { text: reply.text, addOnly });
+        await remember(reply.text);
         return true;
       }
     }
@@ -209,8 +235,8 @@ export function startFolder({ app, listFiles, loadItems }) {
       }
       await write(root, target.path, text);
     }
-    await put(`written:${target.path}`, { text, addOnly });
-    // Say so when the pages already in the day are no longer the ones kept here.
+    await remember(text);
+    // Say so when pages the app did not add differ from the ones kept here.
     if (addOnly && (await textFor(target, text, false)) !== text) {
       held.push({ path: target.path, why: "apart", canAdd: false });
     }
