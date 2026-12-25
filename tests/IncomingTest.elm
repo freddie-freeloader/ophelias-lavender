@@ -34,8 +34,18 @@ pageIn text =
 
 read : Page -> String -> Incoming.Merged
 read ours emacs =
-    Incoming.merge { millis = 1000, nextId = 10, elsewhere = Set.empty }
+    Incoming.merge { millis = 1000, nextId = 10, elsewhere = Set.empty, stillThere = ids emacs }
         { base = pageIn file, ours = ours, theirs = pageIn emacs }
+
+
+ids : String -> Set.Set String
+ids text =
+    Org.parse 1 text |> .items |> List.map .orgId |> Set.fromList
+
+
+withoutOatMilk : String
+withoutOatMilk =
+    String.split "** Buy" file |> List.head |> Maybe.withDefault ""
 
 
 titles : Incoming.Merged -> List String
@@ -99,7 +109,7 @@ suite =
                 in
                 ( titles merged, List.map .id merged.page.items, counts merged )
                     |> Expect.equal ( [ "Buy oat milk", "Water the fern" ], [ 2, 1 ], ( 0, 0, 0 ) )
-        , test "changed in both places keeps the app's and clashes" <|
+        , test "changed in both places keeps both, side by side, without asking" <|
             \_ ->
                 let
                     ours =
@@ -108,16 +118,55 @@ suite =
                     merged =
                         read ours (edit "Water the fern" "Water the big fern")
                 in
-                ( titles merged, merged.clashes )
-                    |> Expect.equal ( [ "Water the fern (here)", "Buy oat milk (here)" ], 1 )
-        , test "removed in Emacs is still here, and clashes" <|
+                ( titles merged, List.map .orgId merged.page.items, counts merged )
+                    |> Expect.equal
+                        ( [ "Water the fern (here)", "Water the big fern", "Buy oat milk (here)" ], [ "a", "a-2", "b" ], ( 0, 1, 0 ) )
+        , test "reading the same edit again adds no third version" <|
+            \_ ->
+                let
+                    ours =
+                        { app | items = List.map (\item -> { item | title = item.title ++ " (here)" }) app.items }
+
+                    emacs =
+                        edit "Water the fern" "Water the big fern"
+
+                    again =
+                        read (read ours emacs).page emacs
+                in
+                ( List.length again.page.items, counts again )
+                    |> Expect.equal ( 3, ( 0, 0, 0 ) )
+        , test "removed in Emacs is to be dried" <|
             \_ ->
                 let
                     merged =
-                        read app (String.split "** Buy" file |> List.head |> Maybe.withDefault "")
+                        read app withoutOatMilk
                 in
-                ( titles merged, merged.clashes )
-                    |> Expect.equal ( [ "Water the fern", "Buy oat milk" ], 1 )
+                ( titles merged, List.map (List.map .title) merged.dried, merged.clashes )
+                    |> Expect.equal ( [ "Water the fern" ], [ [ "Buy oat milk" ] ], 0 )
+        , test "removed in Emacs but changed here stays" <|
+            \_ ->
+                let
+                    merged =
+                        read { app | items = List.map (\item -> { item | title = item.title ++ "!" }) app.items } withoutOatMilk
+                in
+                ( titles merged, merged.dried, merged.clashes )
+                    |> Expect.equal ( [ "Water the fern!", "Buy oat milk!" ], [], 0 )
+        , test "moved to another file of the folder is not dried" <|
+            \_ ->
+                let
+                    merged =
+                        Incoming.merge { millis = 1000, nextId = 10, elsewhere = Set.empty, stillThere = Set.fromList [ "a", "b" ] }
+                            { base = pageIn file, ours = app, theirs = pageIn withoutOatMilk }
+                in
+                ( titles merged, merged.dried, merged.clashes )
+                    |> Expect.equal ( [ "Water the fern", "Buy oat milk" ], [], 1 )
+        , test "a thought whose id was removed in Emacs is not dried" <|
+            \_ ->
+                let
+                    merged =
+                        read app (edit ":ID: b\n" "")
+                in
+                merged.dried |> Expect.equal []
         , test "deleted here stays deleted" <|
             \_ ->
                 let

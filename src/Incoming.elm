@@ -4,8 +4,10 @@ module Incoming exposing (Merged, merge)
 
 Three versions are compared, thought by thought, matched by `:ID:`: what the app
 last wrote (`base`), what it has now (`ours`) and what the file says (`theirs`).
-A change made only in Emacs is taken. Anything else that does not agree is a
-clash: the app keeps its own version, and the caller leaves the file as it is.
+A change made only in Emacs is taken. A thought changed in both places is kept
+in both versions (OML0063), and one removed in Emacs is to be dried (OML0064).
+What cannot be settled, such as a thought moved to another page, is a clash:
+the app keeps its own, and the caller leaves the file as it is.
 
 @docs Merged, merge
 
@@ -18,13 +20,14 @@ import Outline exposing (Item)
 import Set exposing (Set)
 
 
-{-| The page as it should be now, how many thoughts were changed or added, and
-how many could not be settled.
+{-| The page as it should be now, how many thoughts were changed or added, the
+branches removed in Emacs, and how many thoughts could not be settled.
 -}
 type alias Merged =
     { page : Page
     , changed : Int
     , added : Int
+    , dried : List (List Item)
     , clashes : Int
     }
 
@@ -36,13 +39,18 @@ type alias Sofar =
     , changed : Int
     , added : Int
     , clashes : Int
+
+    -- The other versions, each with the id of the thought it goes after.
+    , versions : List ( String, Item )
     }
 
 
 {-| `elsewhere` are the ids of thoughts on the day's other pages, `nextId` the
 first free id of this page, and `millis` the time, for the ids of new thoughts.
+`stillThere` are the ids anywhere in the file or the rest of the folder: a
+thought whose id is not among them was removed.
 -}
-merge : { millis : Int, nextId : Int, elsewhere : Set String } -> { base : Page, ours : Page, theirs : Page } -> Merged
+merge : { millis : Int, nextId : Int, elsewhere : Set String, stillThere : Set String } -> { base : Page, ours : Page, theirs : Page } -> Merged
 merge context { base, ours, theirs } =
     let
         baseById =
@@ -73,12 +81,39 @@ merge context { base, ours, theirs } =
                 keep found =
                     { sofar | resolved = found :: sofar.resolved, seen = Set.insert found.orgId sofar.seen }
 
-                clash found =
+                -- Emacs's version, as a thought of its own with an id beside `of_`.
+                version of_ =
+                    let
+                        taken =
+                            Set.fromList (List.map .orgId (ours.items ++ theirs.items) ++ List.map (Tuple.second >> .orgId) sofar.versions)
+
+                        free n =
+                            if Set.member (of_ ++ "-" ++ String.fromInt n) taken then
+                                free (n + 1)
+
+                            else
+                                of_ ++ "-" ++ String.fromInt n
+                    in
+                    { item | id = sofar.nextId, orgId = free 2, keep = withoutId item.keep }
+
+                keepBoth here =
                     let
                         kept =
-                            keep found
+                            keep here
+
+                        -- It may be here already, from a read that was not written.
+                        known =
+                            List.any (\other -> String.startsWith (here.orgId ++ "-") other.orgId && says other == says item) ours.items
                     in
-                    { kept | clashes = kept.clashes + 1 }
+                    if known then
+                        kept
+
+                    else
+                        { kept
+                            | versions = ( here.orgId, version here.orgId ) :: kept.versions
+                            , nextId = kept.nextId + 1
+                            , added = kept.added + 1
+                        }
             in
             if Set.member item.orgId sofar.seen || Set.member item.orgId context.elsewhere then
                 -- Copied, or moved to another page.
@@ -98,14 +133,14 @@ merge context { base, ours, theirs } =
                             { taken | changed = taken.changed + 1 }
 
                         else
-                            clash here
+                            keepBoth here
 
                     ( Just here, Nothing ) ->
                         if item.orgId == "" || written item == written here then
                             keep here
 
                         else
-                            clash here
+                            keepBoth here
 
                     ( Nothing, Just before ) ->
                         -- Deleted here. It stays deleted, unless Emacs changed it too.
@@ -113,7 +148,11 @@ merge context { base, ours, theirs } =
                             sofar
 
                         else
-                            { sofar | clashes = sofar.clashes + 1 }
+                            let
+                                back =
+                                    keep (version item.orgId)
+                            in
+                            { back | nextId = back.nextId + 1, added = back.added + 1 }
 
                     ( Nothing, Nothing ) ->
                         let
@@ -128,7 +167,7 @@ merge context { base, ours, theirs } =
                         { taken | nextId = taken.nextId + 1, added = taken.added + 1 }
 
         done =
-            List.foldl step { resolved = [], seen = Set.empty, nextId = context.nextId, changed = 0, added = 0, clashes = 0 } theirs.items
+            List.foldl step { resolved = [], seen = Set.empty, nextId = context.nextId, changed = 0, added = 0, clashes = 0, versions = [] } theirs.items
 
         resolved =
             List.reverse done.resolved
@@ -136,31 +175,107 @@ merge context { base, ours, theirs } =
         inTheirs =
             Set.fromList (List.map .orgId theirs.items)
 
-        removedThere =
+        missing =
             List.filter (\item -> Dict.member item.orgId baseById && not (Set.member item.orgId done.seen) && not (Set.member item.orgId inTheirs)) ours.items
+
+        -- A headline without an id may be this thought with its drawer removed.
+        unnamed =
+            theirs.items |> List.filter (.orgId >> (==) "") |> List.map .title |> Set.fromList
+
+        ( unsure, gone ) =
+            List.partition (\item -> Set.member item.orgId context.stillThere || Set.member item.title unnamed) missing
+
+        -- Removed in Emacs and untouched here: it is dried. A change made here
+        -- outlasts the removal.
+        ( removed, outlasting ) =
+            List.partition (\item -> Dict.get item.orgId baseById == Just (written item)) gone
+
+        removedIds =
+            Set.fromList (List.map .orgId removed)
+
+        stays =
+            List.map .orgId (unsure ++ outlasting)
 
         -- The order of the file is taken when the app has not reordered anything.
         items =
             if List.map .orgId ours.items == List.map .orgId base.items then
-                weave resolved ours.items (List.map .orgId removedThere)
+                weave resolved ours.items stays
 
             else
                 let
                     updated =
                         Dict.fromList (List.map (\item -> ( item.orgId, item )) resolved)
                 in
-                weave (List.map (\item -> Dict.get item.orgId updated |> Maybe.withDefault item) ours.items)
+                weave
+                    (ours.items
+                        |> List.filter (\item -> not (Set.member item.orgId removedIds))
+                        |> List.map (\item -> Dict.get item.orgId updated |> Maybe.withDefault item)
+                    )
                     resolved
                     (List.map .orgId resolved)
 
         ( preamble, preambleClash, preambleChanged ) =
             mergePreamble base.preamble ours.preamble theirs.preamble
     in
-    { page = { ours | items = items, preamble = preamble }
+    { page = { ours | items = List.foldl beside items done.versions, preamble = preamble }
     , changed = done.changed + preambleChanged
     , added = done.added
-    , clashes = done.clashes + List.length removedThere + preambleClash
+    , dried = branches (\item -> Set.member item.orgId removedIds) ours.items
+    , clashes = done.clashes + List.length unsure + preambleClash
     }
+
+
+{-| Put a version after the thought it is a version of, and what is under that.
+-}
+beside : ( String, Item ) -> List Item -> List Item
+beside ( orgId, version ) items =
+    case items of
+        [] ->
+            [ version ]
+
+        item :: rest ->
+            if item.orgId == orgId then
+                let
+                    under =
+                        Outline.subtree 0 items
+
+                in
+                under ++ ({ version | level = item.level } :: List.drop (List.length under) items)
+
+            else
+                item :: beside ( orgId, version ) rest
+
+
+{-| The removed thoughts, each with the removed thoughts that were under it.
+-}
+branches : (Item -> Bool) -> List Item -> List (List Item)
+branches isRemoved items =
+    case items of
+        [] ->
+            []
+
+        item :: rest ->
+            if isRemoved item then
+                let
+                    under =
+                        Outline.subtree 0 items |> List.filter isRemoved
+                in
+                under :: branches isRemoved (List.drop (List.length (Outline.subtree 0 items)) items)
+
+            else
+                branches isRemoved rest
+
+
+withoutId : String -> String
+withoutId =
+    Org.setProperties [ ( "ID", "" ) ]
+
+
+{-| What a thought says, whatever its ids and place.
+-}
+says : Item -> String
+says item =
+    written { item | orgId = "", level = 1, keep = withoutId item.keep }
 
 
 {-| A thought as it is written to a file.

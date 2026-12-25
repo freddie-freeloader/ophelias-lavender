@@ -9,6 +9,7 @@ is answered with the text to write now, or told to leave the file alone.
 -}
 
 import Day
+import Dry
 import History
 import Incoming
 import Json.Decode as Decode
@@ -25,17 +26,19 @@ type alias Request =
     , date : String
     , base : String
     , existing : String
+    , others : List String
     , files : List Stored
     }
 
 
 requestDecoder : Decode.Decoder Request
 requestDecoder =
-    Decode.map5 Request
+    Decode.map6 Request
         (Decode.field "key" Decode.int)
         (Decode.field "date" Decode.string)
         (Decode.field "base" Decode.string)
         (Decode.field "existing" Decode.string)
+        (Decode.field "others" (Decode.list Decode.string))
         (Decode.field "files" (Decode.list Store.storedDecoder))
 
 
@@ -113,13 +116,16 @@ apply request files model =
         theirPages =
             pagesIn request.existing
 
+        stillThere =
+            idsIn (request.existing :: request.others)
+
         mergeOne stored =
             let
                 ours =
                     { name = stored.file, preamble = stored.preamble, items = stored.items }
 
                 untouched unsettled =
-                    ( stored, { page = ours, changed = 0, added = 0, clashes = unsettled } )
+                    ( stored, { page = ours, changed = 0, added = 0, dried = [], clashes = unsettled } )
             in
             case ( named stored.file basePages, named stored.file theirPages ) of
                 ( Just base, Just theirs ) ->
@@ -137,6 +143,7 @@ apply request files model =
                                 |> List.filter (\other -> other.file /= stored.file)
                                 |> List.concatMap (.items >> List.map .orgId)
                                 |> Set.fromList
+                        , stillThere = stillThere
                         }
                         { base = base, ours = ours, theirs = theirs }
                     )
@@ -152,14 +159,18 @@ apply request files model =
             List.map mergeOne files
 
         changes ( _, result ) =
-            result.changed + result.added
+            result.changed + result.added + List.length (List.concat result.dried)
 
         updated ( stored, result ) =
             { stored
                 | items = result.page.items
                 , preamble = result.page.preamble
                 , links = Sync.touch model.clock stored.items result.page.items stored.links
+                , dried = List.foldl press stored.dried result.dried
             }
+
+        press branch batches =
+            batches ++ [ { driedAt = Dry.stampFor model.nowMillis batches, folded = False, items = branch } ]
 
         altered =
             List.filter (\( stored, result ) -> result.page.items /= stored.items || result.page.preamble /= stored.preamble) merged
@@ -193,6 +204,13 @@ apply request files model =
                             | items = stored.items
                             , preamble = stored.preamble
                             , links = stored.links
+                            , dried = stored.dried
+                            , flower =
+                                if List.any (\item -> Just item.id == model.flower) stored.items then
+                                    model.flower
+
+                                else
+                                    Nothing
                             , nextId = max model.nextId (Store.nextIdAfter stored.items)
                             , cursor = min model.cursor (max 0 (List.length stored.items - 1))
                         }
@@ -217,6 +235,27 @@ apply request files model =
     )
 
 
+{-| Every id named by an `:ID:` line.
+-}
+idsIn : List String -> Set.Set String
+idsIn texts =
+    texts
+        |> List.concatMap String.lines
+        |> List.filterMap
+            (\line ->
+                let
+                    trimmed =
+                        String.trim line
+                in
+                if String.startsWith ":ID:" (String.toUpper trimmed) then
+                    Just (String.trim (String.dropLeft 4 trimmed))
+
+                else
+                    Nothing
+            )
+        |> Set.fromList
+
+
 {-| Put the pages back as they were before the last read.
 -}
 takeBack : Model -> ( Model, List Stored )
@@ -225,7 +264,7 @@ takeBack model =
         restored =
             case List.filter (\stored -> stored.file == model.fileName) model.readBack of
                 stored :: _ ->
-                    History.record model { model | items = stored.items, preamble = stored.preamble, links = stored.links }
+                    History.record model { model | items = stored.items, preamble = stored.preamble, links = stored.links, dried = stored.dried }
 
                 [] ->
                     model

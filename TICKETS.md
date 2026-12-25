@@ -65,8 +65,6 @@ One file per day (OML0037). Mockups: boards 14 to 17.
 | ID | Type | Title |
 | --- | --- | --- |
 | OML0059 | Feature | Connect an org-roam folder |
-| OML0063 | Feature | Changed in both places: keep both |
-| OML0064 | Feature | A thought deleted in Emacs is dried |
 
 ### Next: hosting 🏡
 
@@ -113,6 +111,8 @@ Every device keeps a full copy; the Mac is where they meet. Mockups: boards 18 t
 
 Not tickets yet.
 
+- A thought moved to another page or file in Emacs is not followed there: the app keeps it, and the
+  file is left as it is (OML0064).
 - Notes (OML0060) are tested with a private browser folder, not a real org-roam folder. A linked note
   cannot be opened in the app, and a device without the folder does not show it.
 - `:append` sends a page's thoughts to the new file as new tasks; any already synced stay behind on the server (OML0029).
@@ -140,6 +140,8 @@ The full acceptance notes are in this file's git history, up to commit `b66c969`
 | OML0077 | Follow links to thoughts in other files |
 | OML0078 | Wander the paths: a flower and its neighbours |
 | OML0060 | Link thoughts and org-roam notes |
+| OML0063 | Changed in the app and in Emacs: keep both |
+| OML0064 | A thought deleted in Emacs is dried |
 | OML0067 | Save a backup and read it in at a new address |
 | OML0069 | A device joins the garden |
 | OML0070 | Devices stay together, and keep working while the Mac sleeps |
@@ -375,28 +377,6 @@ with a private browser folder), and try the `.zip` button in Firefox or Safari. 
 - The folder can be disconnected, and its files stay.
 
 **Files:** `src/View.elm`, `src/Main.elm`, `glue/src/store.ts`, `app.css`
-
-## OML0063: Changed in both places: keep both
-
-**Type:** Feature · **Status:** Open · **Depends on:** OML0061 (done)
-
-**Acceptance**
-- A thought changed in the app and in Emacs since the last sync is kept in both versions, side by side.
-- The app knows which side changed by comparing with what it last wrote.
-- No version is ever thrown away, and there is no question to answer in the middle of writing.
-
-**Files:** `src/Day.elm`, `src/Sync.elm`, `folder.js`
-
-## OML0064: A thought deleted in Emacs is dried
-
-**Type:** Feature · **Status:** Open · **Depends on:** OML0061 (done)
-
-**Acceptance**
-- A thought removed from a daily file goes to the pressed-flower book, and can be planted again.
-- A missing or unreadable file, or a removed page, dries nothing.
-- A thought moved to another file in the folder is not treated as deleted.
-
-**Files:** `src/Dry.elm`, `src/Day.elm`, `folder.js`
 
 ## OML0066: Serve the app on the tailnet
 

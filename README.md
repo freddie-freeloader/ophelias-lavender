@@ -273,8 +273,12 @@ saved to `daily/`, and each named file under its own name, shortly after it chan
   **Sync now**), matched by `:ID:`. A copy of what Emacs had is kept
   beside the file as `.org.bak`, and
   **Take back what was read in** (or `u` on the open page) undoes it.
-- A thought changed in both places, or removed or moved to another page in Emacs,
-  is not settled yet: the file is left as it is (OML0063, OML0064).
+- A thought changed in both places is kept in both versions, side by side. You
+  can keep one later, or leave both.
+- A thought removed in Emacs is dried into the book. One that moved to another
+  file in the folder, or that you changed in the app meanwhile, is not.
+- A thought moved to another page in Emacs is not settled: the file is left as it
+  is.
 - Dried thoughts are not in these files. Deleting or renaming a page in the app
   leaves the folder's copy.
 - **Disconnect** stops saving and leaves the files.

@@ -77,13 +77,18 @@ export function startFolder({ app, listFiles, loadItems }) {
   app.ports.composed.subscribe((reply) => answered(reply, reply.text));
   app.ports.incomingDone.subscribe((reply) => answered(reply, reply));
 
-  async function readIn(target, base, existing) {
+  async function readIn(root, target, base, existing) {
+    // A thought that moved to another file in the folder is not a removed one.
+    const others = [];
+    for (const { path, file } of await notesIn(root, "", [])) {
+      if (path !== target.path) others.push(await file.text());
+    }
     const files = [];
     for (const file of target.files) files.push(await loadItems(file));
     return new Promise((resolve) => {
       const key = ++nextKey;
       waiting.set(key, resolve);
-      app.ports.incomingWanted.send({ key, date: target.date, base, existing, files });
+      app.ports.incomingWanted.send({ key, date: target.date, base, existing, others, files });
     });
   }
 
@@ -180,7 +185,7 @@ export function startFolder({ app, listFiles, loadItems }) {
     let text = await textFor(target, existing, addOnly);
     if (text === "") return false;
     if (foreign && record && text !== existing) {
-      const reply = await readIn(target, record.text, existing);
+      const reply = await readIn(root, target, record.text, existing);
       cameIn += reply.count;
       if (reply.count > 0) cameFrom.push(target.path);
       if (reply.outcome === "later") {
