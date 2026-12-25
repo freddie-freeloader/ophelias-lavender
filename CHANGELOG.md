@@ -1,6 +1,6 @@
 # Changelog 🌷
 
-## Unreleased
+## 0.42.2 · 2026-12-25
 
 - A thought you move in Emacs to another of the app's pages or files is now moved
   in the app too.
