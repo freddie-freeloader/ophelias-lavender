@@ -227,7 +227,14 @@ openLine below buffer =
     in
     { saved
         | chars = List.take at saved.chars ++ [ '\n' ] ++ List.drop at saved.chars
-        , cursor = at + (if below then 1 else 0)
+        , cursor =
+            at
+                + (if below then
+                    1
+
+                   else
+                    0
+                  )
     }
 
 

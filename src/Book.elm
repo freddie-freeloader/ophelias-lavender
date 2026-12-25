@@ -212,7 +212,7 @@ spreadView model =
             p [ Attr.class "empty" ]
                 [ text
                     (if model.shelf == Nothing then
-                        "Opening the book\u{2026}"
+                        "Opening the book…"
 
                      else
                         "Nothing has been dried yet. Dry a flower from the garden, and it waits here."
@@ -255,7 +255,19 @@ batchView model batch =
         plantedBelow =
             batch.items
                 |> List.drop 1
-                |> List.map (\item -> li [] (text (if batch.folded then "" else Links.display item.title) :: said item))
+                |> List.map
+                    (\item ->
+                        li []
+                            (text
+                                (if batch.folded then
+                                    ""
+
+                                 else
+                                    Links.display item.title
+                                )
+                                :: said item
+                            )
+                    )
 
         said item =
             if batch.folded || Links.onlyLinks item.description then
@@ -278,7 +290,7 @@ batchView model batch =
         [ div [ Attr.class "flower-nav" ]
             [ Button.view Button.Ghost [ Events.onClick CloseBatch ] [ text "Back to the book" ] ]
         , div [ Attr.class "flower-head" ]
-            [ Flora.flower True (rootOf batch |> Maybe.map (\root -> Garden.flowerOf root.orgId) |> Maybe.withDefault Flora.Daisy) 
+            [ Flora.flower True (rootOf batch |> Maybe.map (\root -> Garden.flowerOf root.orgId) |> Maybe.withDefault Flora.Daisy)
             ]
         , if batch.folded then
             p [ Attr.class "flower-words" ] [ text "This thought is folded shut. Its words are kept in the archive, but not shown here." ]
@@ -319,7 +331,8 @@ actions : DriedBatch -> Html Msg
 actions batch =
     div [ Attr.class "rest-choices" ]
         [ Button.view Button.Primary [ Events.onClick (PlantBatch batch.driedAt) ] [ text "Plant it again" ]
-        , Button.view Button.Ghost [ Events.onClick (FoldBatch batch.driedAt) ]
+        , Button.view Button.Ghost
+            [ Events.onClick (FoldBatch batch.driedAt) ]
             [ text
                 (if batch.folded then
                     "Unfold"

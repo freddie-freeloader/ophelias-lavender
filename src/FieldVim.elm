@@ -50,7 +50,7 @@ insertCommand key =
             Just Backspace
 
         "ArrowLeft" ->
-            Just (Shift (-1))
+            Just (Shift -1)
 
         "ArrowRight" ->
             Just (Shift 1)

@@ -23,21 +23,51 @@ suite =
                 \_ ->
                     let
                         model =
-                            modelWith 0 (List.map (\x -> if x.id == 1 then { x | keyword = Outline.Done } else x) sample)
+                            modelWith 0
+                                (List.map
+                                    (\x ->
+                                        if x.id == 1 then
+                                            { x | keyword = Outline.Done }
+
+                                        else
+                                            x
+                                    )
+                                    sample
+                                )
                     in
                     Selection.visible { model | filter = Open } |> titles |> Expect.equal [ "A", "A1", "A1a", "A2", "B" ]
             , test "the Open filter keeps DOING items, since they are still open work" <|
                 \_ ->
                     let
                         model =
-                            modelWith 0 (List.map (\x -> if x.id == 2 then { x | keyword = Outline.Doing } else x) sample)
+                            modelWith 0
+                                (List.map
+                                    (\x ->
+                                        if x.id == 2 then
+                                            { x | keyword = Outline.Doing }
+
+                                        else
+                                            x
+                                    )
+                                    sample
+                                )
                     in
                     Selection.visible { model | filter = Open } |> titles |> Expect.equal [ "A", "A1", "A1a", "A2", "B" ]
             , test "the Done filter keeps done items and the ancestors they need" <|
                 \_ ->
                     let
                         model =
-                            modelWith 0 (List.map (\x -> if x.id == 3 then { x | keyword = Outline.Done } else x) sample)
+                            modelWith 0
+                                (List.map
+                                    (\x ->
+                                        if x.id == 3 then
+                                            { x | keyword = Outline.Done }
+
+                                        else
+                                            x
+                                    )
+                                    sample
+                                )
                     in
                     Selection.visible { model | filter = Done } |> titles |> Expect.equal [ "A", "A1", "A1a" ]
             ]
@@ -68,7 +98,17 @@ suite =
                 \_ ->
                     let
                         model =
-                            modelWith 0 (List.map (\x -> if x.id == 1 then { x | keyword = Outline.Done } else x) sample)
+                            modelWith 0
+                                (List.map
+                                    (\x ->
+                                        if x.id == 1 then
+                                            { x | keyword = Outline.Done }
+
+                                        else
+                                            x
+                                    )
+                                    sample
+                                )
                     in
                     Selection.fullIndexOf (item 5 1 "B") model |> Expect.equal 4
             ]

@@ -1,4 +1,7 @@
-module Load exposing (addFile, appendedFrom, fromOrgText, fromStore, mergeDried, mergeInto, savedIsNewer, takeBack, useSaved)
+module Load exposing
+    ( fromStore, useSaved, savedIsNewer, fromOrgText, addFile
+    , appendedFrom, mergeDried, mergeInto, takeBack
+    )
 
 {-| Putting the outline back from the two sources the app reads: the saved
 database on page start, and an org file the user opened.
@@ -10,12 +13,12 @@ database on page start, and an org file the user opened.
 import Dict
 import Json.Decode as Decode
 import Model exposing (Appended, Mode(..), Model)
-import Outline
 import Org
-import Sync
+import Outline
 import Selection
 import Set
 import Store
+import Sync
 
 
 {-| A saved outline, read when the page starts or another file is chosen from the list.
@@ -84,7 +87,6 @@ fromOrgText text model =
             , filter = Model.All
             , status = "Opened " ++ String.fromInt (List.length parsed.items) ++ " item(s)"
         }
-
 
 
 {-| The saved outline of a file, with the given thoughts added at its end. They get new

@@ -1,4 +1,8 @@
-module Sync exposing (Link, Plan, applyResult, clientIdOf, fileItems, filePreamble, keywordOfProgress, linksOf, movedAway, plan, progressOf, touch, tombstonesOf)
+module Sync exposing
+    ( Link, Plan, touch, plan, applyResult, progressOf, keywordOfProgress
+    , fileItems, linksOf, filePreamble, tombstonesOf, movedAway
+    , clientIdOf
+    )
 
 {-| Two-way sync of the outline with a JMAP task server.
 
@@ -20,9 +24,9 @@ the local item is sent again as a new task.
 -}
 
 import Dict exposing (Dict)
-import Org
 import Jmap.Client as Client exposing (SetResult, Write(..))
 import Jmap.Task exposing (Task)
+import Org
 import Outline exposing (Item, Keyword(..))
 import Set exposing (Set)
 
@@ -383,72 +387,72 @@ syncItem remoteById listId item acc =
         { acc | items = item :: acc.items }
 
     else
-    let
-        link =
-            Dict.get item.id acc.links |> Maybe.withDefault unlinked
+        let
+            link =
+                Dict.get item.id acc.links |> Maybe.withDefault unlinked
 
-        fields =
-            { title = item.title, description = item.description, progress = progressOf item.keyword }
+            fields =
+                { title = item.title, description = item.description, progress = progressOf item.keyword }
 
-        clientId =
-            clientIdOf listId item.id
+            clientId =
+                clientIdOf listId item.id
 
-        createItem =
-            { acc
-                | items = item :: acc.items
-                , writes = Create clientId fields :: acc.writes
-                , creates = Dict.insert clientId item.id acc.creates
-            }
-    in
-    case link.remoteId of
-        Nothing ->
-            createItem
+            createItem =
+                { acc
+                    | items = item :: acc.items
+                    , writes = Create clientId fields :: acc.writes
+                    , creates = Dict.insert clientId item.id acc.creates
+                }
+        in
+        case link.remoteId of
+            Nothing ->
+                createItem
 
-        Just remoteId ->
-            case Dict.get remoteId remoteById of
-                Nothing ->
-                    if localChanged link then
-                        { createItem | links = Dict.insert item.id { link | remoteId = Nothing, remoteUpdated = "" } acc.links }
+            Just remoteId ->
+                case Dict.get remoteId remoteById of
+                    Nothing ->
+                        if localChanged link then
+                            { createItem | links = Dict.insert item.id { link | remoteId = Nothing, remoteUpdated = "" } acc.links }
 
-                    else
-                        { acc | dropped = acc.dropped + 1, links = Dict.remove item.id acc.links }
+                        else
+                            { acc | dropped = acc.dropped + 1, links = Dict.remove item.id acc.links }
 
-                Just task ->
-                    let
-                        -- The thought came from another file, whose list still holds its task.
-                        elsewhere =
-                            task.listId /= "" && task.listId /= listId
+                    Just task ->
+                        let
+                            -- The thought came from another file, whose list still holds its task.
+                            elsewhere =
+                                task.listId /= "" && task.listId /= listId
 
-                        moving =
-                            if elsewhere then
-                                Move remoteId Nothing :: acc.writes
+                            moving =
+                                if elsewhere then
+                                    Move remoteId Nothing :: acc.writes
 
-                            else
-                                acc.writes
-                    in
-                    if localChanged link && (not (remoteChanged link task) || link.modified > task.updated) then
-                        { acc
-                            | items = item :: acc.items
-                            , writes =
-                                (if elsewhere then
-                                    Move remoteId (Just fields)
+                                else
+                                    acc.writes
+                        in
+                        if localChanged link && (not (remoteChanged link task) || link.modified > task.updated) then
+                            { acc
+                                | items = item :: acc.items
+                                , writes =
+                                    (if elsewhere then
+                                        Move remoteId (Just fields)
 
-                                 else
-                                    Update remoteId fields
-                                )
-                                    :: acc.writes
-                        }
+                                     else
+                                        Update remoteId fields
+                                    )
+                                        :: acc.writes
+                            }
 
-                    else if remoteChanged link task then
-                        { acc
-                            | items = pulledItem item task :: acc.items
-                            , writes = moving
-                            , pulled = acc.pulled + 1
-                            , links = Dict.insert item.id { modified = task.updated, remoteId = Just remoteId, remoteUpdated = task.updated } acc.links
-                        }
+                        else if remoteChanged link task then
+                            { acc
+                                | items = pulledItem item task :: acc.items
+                                , writes = moving
+                                , pulled = acc.pulled + 1
+                                , links = Dict.insert item.id { modified = task.updated, remoteId = Just remoteId, remoteUpdated = task.updated } acc.links
+                            }
 
-                    else
-                        { acc | items = item :: acc.items, writes = moving }
+                        else
+                            { acc | items = item :: acc.items, writes = moving }
 
 
 serverChangedAfter : Link -> Maybe Task -> Bool

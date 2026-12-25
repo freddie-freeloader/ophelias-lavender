@@ -1,4 +1,7 @@
-module View exposing (typing, view)
+module View exposing
+    ( view
+    , typing
+    )
 
 {-| Drawing the app: toolbar, the outline, the add and edit field, the debug panel, the status line.
 
@@ -6,37 +9,37 @@ module View exposing (typing, view)
 
 -}
 
-import WhereWasI
-import Timestamp
-import Time
-import GardenRoom
-import Keys
+import Book
+import Buffer
 import DebugView
+import Earlier
 import Editor
+import FilesRoom
+import Flora
 import Flowers.Button as Button
 import Flowers.Choice as Choice
 import Flowers.TopBar as TopBar
-import Buffer
+import FolderRoom
+import Garden
+import GardenRoom
 import Html exposing (Html, button, div, input, kbd, label, li, option, p, select, span, text, ul)
 import Html.Attributes as Attr
-import Html.Keyed as Keyed
 import Html.Events as Events
+import Html.Keyed as Keyed
 import Json.Decode as Decode
+import Keys
+import Links
 import Model exposing (Filter(..), Mode(..), Model, Msg(..), Part(..))
 import Outline exposing (Item, isDone)
-import Selection exposing (fullIndexOf, visible)
-import Set
-import Book
-import Earlier
-import Flora
-import FilesRoom
-import FolderRoom
 import Quiet
 import Rooms
-import Garden
-import Links
+import Selection exposing (fullIndexOf, visible)
+import Set
 import Starters
 import Store
+import Time
+import Timestamp
+import WhereWasI
 
 
 view : Model -> Html Msg
@@ -68,7 +71,8 @@ view model =
                 ]
 
           else if model.folderOpen then
-            Html.main_ [ Attr.class "todo-panel" ] [ FolderRoom.view
+            Html.main_ [ Attr.class "todo-panel" ]
+                [ FolderRoom.view
                     { act = FolderDo
                     , close = CloseFolder
                     , takeBack =
@@ -346,10 +350,23 @@ branchButtons model item =
             [ button
                 [ Attr.class "branch-button"
                 , Attr.type_ "button"
-                , Attr.attribute "aria-label" (if folded then "Open this branch" else "Fold this branch")
+                , Attr.attribute "aria-label"
+                    (if folded then
+                        "Open this branch"
+
+                     else
+                        "Fold this branch"
+                    )
                 , Events.onClick (FoldClicked item.id)
                 ]
-                [ text (if folded then "▸" else "▾") ]
+                [ text
+                    (if folded then
+                        "▸"
+
+                     else
+                        "▾"
+                    )
+                ]
             , button
                 [ Attr.class "branch-button"
                 , Attr.type_ "button"
@@ -382,7 +399,8 @@ resultsView results =
 hitRow : Store.Hit -> Html Msg
 hitRow hit =
     li []
-        [ Button.view Button.Plain [ Events.onClick (OpenHit hit.file hit.id) ]
+        [ Button.view Button.Plain
+            [ Events.onClick (OpenHit hit.file hit.id) ]
             [ span [ Attr.class "hit-file" ] [ text hit.file ]
             , text " "
             , span [ Attr.class "hit-title" ] [ text hit.title ]
@@ -467,7 +485,7 @@ picksView model =
 
         pick :: _ ->
             div [ Attr.class "pick-panel" ]
-                [ p [] [ text ("Which \u{201C}" ++ pick.name ++ "\u{201D} do you mean?") ]
+                [ p [] [ text ("Which “" ++ pick.name ++ "” do you mean?") ]
                 , div [ Attr.class "rest-choices" ]
                     (List.map
                         (\option ->

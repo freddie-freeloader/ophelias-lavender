@@ -1,4 +1,4 @@
-module Garden exposing (clusters, flowerOf, gardenView, flowerView, pairKey, placeView, suggest)
+module Garden exposing (placeView, clusters, flowerOf, gardenView, flowerView, pairKey, suggest)
 
 {-| The garden: the page's thoughts after Esc, as flowers. Each thought keeps the
 same flower, because the flower comes from its org id. Thoughts that link to each
@@ -381,7 +381,7 @@ backlinkView model hit =
 -}
 noteCard : Note -> Html Msg
 noteCard note =
-    card (flowerOf note.id) note.title ("Note \u{00B7} " ++ note.path) (ReadNote (Just note.id))
+    card (flowerOf note.id) note.title ("Note · " ++ note.path) (ReadNote (Just note.id))
 
 
 {-| "Connect to a note…", and the search it opens. Nothing without a folder's notes.
@@ -394,7 +394,7 @@ connectNoteView model item =
                 text ""
 
             else
-                Button.view Button.Ghost [ Events.onClick (NoteSearch (Just "")) ] [ text "Connect to a note\u{2026}" ]
+                Button.view Button.Ghost [ Events.onClick (NoteSearch (Just "")) ] [ text "Connect to a note…" ]
 
         Just query ->
             let
@@ -450,7 +450,7 @@ suggestionView model item =
                 [ p []
                     [ text "This sounds like "
                     , button [ Attr.class "suggest-title", Attr.type_ "button", Events.onClick (ChooseSuggestion other.id) ]
-                        [ text ("\u{201C}" ++ Links.display other.title ++ "\u{201D}") ]
+                        [ text ("“" ++ Links.display other.title ++ "”") ]
                     ]
                 , if other.orgId == "" then
                     text ""
@@ -484,7 +484,7 @@ metaLine model item =
     in
     [ place, tags ]
         |> List.filter ((/=) "")
-        |> String.join " \u{00B7} "
+        |> String.join " · "
 
 
 {-| Where to put one thought: a tap on a file, or a name for a new one.
@@ -575,7 +575,7 @@ noteView note =
             [ div [ Attr.class "flower-arch" ] [ Flora.flower False (flowerOf note.id) ]
             , div [ Attr.class "flower-detail" ]
                 [ h2 [ Attr.class "flower-big" ] [ text note.title ]
-                , p [ Attr.class "flower-meta" ] [ text ("Note \u{00B7} " ++ note.path ++ " \u{00B7} written in Emacs") ]
+                , p [ Attr.class "flower-meta" ] [ text ("Note · " ++ note.path ++ " · written in Emacs") ]
                 , p [ Attr.class "flower-words note-body" ]
                     [ text
                         (if note.body == "" then
@@ -593,7 +593,17 @@ noteView note =
 openedView : Model -> Item -> Html Msg
 openedView model item =
     if model.wandering && not (List.isEmpty (Wander.neighbours model item)) then
-        Wander.view (\other -> if other.orgId == "" then Flora.Sprout else flowerOf other.orgId) (flowerOf item.orgId) model item
+        Wander.view
+            (\other ->
+                if other.orgId == "" then
+                    Flora.Sprout
+
+                else
+                    flowerOf other.orgId
+            )
+            (flowerOf item.orgId)
+            model
+            item
 
     else
         thoughtView model item

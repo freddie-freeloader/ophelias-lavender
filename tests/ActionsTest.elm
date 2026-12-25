@@ -97,14 +97,30 @@ suite =
                 \_ ->
                     let
                         items =
-                            List.map (\x -> if x.id == 1 || x.id == 2 || x.id == 3 || x.id == 4 then { x | keyword = Outline.Done } else x) sample
+                            List.map
+                                (\x ->
+                                    if x.id == 1 || x.id == 2 || x.id == 3 || x.id == 4 then
+                                        { x | keyword = Outline.Done }
+
+                                    else
+                                        x
+                                )
+                                sample
                     in
                     Actions.clearDone items |> titles |> Expect.equal [ "B" ]
             , test "keeps a finished parent whose child is still open" <|
                 \_ ->
                     let
                         items =
-                            List.map (\x -> if x.id == 1 then { x | keyword = Outline.Done } else x) sample
+                            List.map
+                                (\x ->
+                                    if x.id == 1 then
+                                        { x | keyword = Outline.Done }
+
+                                    else
+                                        x
+                                )
+                                sample
                     in
                     Actions.clearDone items |> titles |> Expect.equal [ "A", "A1", "A1a", "A2", "B" ]
             ]

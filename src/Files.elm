@@ -1,4 +1,4 @@
-module Files exposing (create, nameUnnamedPage, nameNewPage, normalizeName)
+module Files exposing (create, normalizeName, nameNewPage, nameUnnamedPage)
 
 {-| Starting a new, empty file. The name is kept with `.org` at the end, and
 a name that is already in the list is refused rather than replaced.
@@ -16,7 +16,7 @@ import Timestamp
 
 
 {-| The name of a new page started at `posix`: the local date, then
-`thoughts.org`. A second page that day gets ` 2`, a third ` 3`, and so on, so a
+`thoughts.org`. A second page that day gets `2`, a third `3`, and so on, so a
 name that is already in the list is never reused.
 -}
 nameNewPage : Time.Zone -> Time.Posix -> List String -> String

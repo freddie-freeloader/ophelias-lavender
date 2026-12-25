@@ -1,13 +1,6 @@
 module Actions exposing
-    ( clearDone
-    , cycleFilter
-    , deleteSelected
-    , pasteDeleted
-    , maxLevel
-    , minLevel
-    , shiftSelected
-    , tabIndent
-    , cycleSelected
+    ( cycleSelected, deleteSelected, pasteDeleted, shiftSelected
+    , clearDone, cycleFilter, tabIndent, minLevel, maxLevel
     , toggleNote
     )
 
@@ -220,6 +213,7 @@ maxLevel =
 Indenting goes one level deeper per press, until the deepest level; the press that
 reaches it flips the step, so the next Tab goes back out. Outdenting works the same
 way towards the shallowest level.
+
 -}
 tabIndent : Model -> Model
 tabIndent model =

@@ -1,19 +1,4 @@
-module Jmap.Client exposing
-    ( Fields
-    , SetResult
-    , Session
-    , Stamped
-    , Write(..)
-    , connect
-    , describeError
-    , getTasks
-    , getTasksByIds
-    , inTaskList
-    , listIdOf
-    , safeId
-    , setTasks
-    , stubUrl
-    )
+module Jmap.Client exposing (stubUrl, Session, connect, inTaskList, listIdOf, safeId, getTasks, getTasksByIds, Write(..), Fields, setTasks, SetResult, Stamped, describeError)
 
 {-| Talking to a JMAP server about tasks: the session (which names the account
 and the API URL), `Task/get` to read the tasks, and `Task/set` to create,

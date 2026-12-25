@@ -1,4 +1,8 @@
-module Store exposing (PagePreview, Preview, previewsDecoder, Shelf, shelfDecoder, DebugInfo, DriedBatch, Hit, Results, Stored, StoredFile, TableRow, debugDecoder, driedItems, encodeItems, encodeSave, encodeStored, noLinks, filesDecoder, hitsDecoder, itemsDecoder, linksDecoder, nextIdAfter, storedDecoder)
+module Store exposing
+    ( encodeStored, noLinks, PagePreview, Preview, previewsDecoder, Shelf, shelfDecoder, encodeItems, encodeSave, itemsDecoder, storedDecoder, filesDecoder, nextIdAfter, debugDecoder
+    , DebugInfo, Stored, TableRow, StoredFile
+    , DriedBatch, Hit, Results, driedItems, hitsDecoder, linksDecoder
+    )
 
 {-| Turning the outline into JSON for the DuckDB store, and back.
 
@@ -10,11 +14,11 @@ persisted in OPFS. Elm only needs the JSON shape.
 
 -}
 
+import Dict exposing (Dict)
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
-import Dict exposing (Dict)
-import Set exposing (Set)
 import Outline exposing (Item, Keyword, keywordFromName, keywordName)
+import Set exposing (Set)
 import Sync exposing (Link)
 
 

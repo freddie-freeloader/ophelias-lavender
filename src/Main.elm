@@ -27,46 +27,46 @@ the outline is saved whenever its items change.
 
 -}
 
-import Keys
 import Actions
+import Archive
 import Arrive
 import Backup
 import Browser
 import Browser.Events
-import Dict
-import Commands
 import Buffer
+import Commands
+import Dict
+import Dry
 import Editor
+import File
+import Files
+import FolderRoom
+import GardenRoom
 import History
 import Http
 import Jmap.Client
 import Jmap.Task exposing (TaskGet)
-import Links
-import Archive
-import ReadBack
-import Rooms
-import Dry
-import File
 import Json.Decode as Decode
-import FolderRoom
-import Files
+import Keys
+import Links
 import Load
-import Notes
 import Model exposing (DebugPanel(..), Filter(..), Mode(..), Model, Msg(..), Part(..), Show(..), initialModel)
+import Notes
 import Org
 import Outline
 import Ports
+import ReadBack
+import Rooms
 import Selection exposing (moveCursor, visible)
-import GardenRoom
+import Set
 import SharedGarden
 import Store
-import Set
 import Sync
 import Task
 import Time
 import Timestamp
-import Vim
 import View
+import Vim
 
 
 type alias Flags =
@@ -516,7 +516,16 @@ searchFor text model =
                     "No matches for " ++ text
 
                 else
-                    String.fromInt hits ++ " match" ++ (if hits == 1 then "" else "es") ++ " for " ++ text ++ ". n and N move between them"
+                    String.fromInt hits ++ " match"
+                        ++ (if hits == 1 then
+                                ""
+
+                            else
+                                "es"
+                           )
+                        ++ " for "
+                        ++ text
+                        ++ ". n and N move between them"
         }
 
 
@@ -539,7 +548,7 @@ askDelete model =
 
                         else
                             "its dried thoughts stay in the book; "
-                        )
+                       )
                     ++ "its tasks on the server are kept. y deletes, any other key keeps it."
           }
         , Cmd.none
@@ -764,7 +773,17 @@ finishMerge target value model =
                                 , mode = Normal
                                 , field = Buffer.empty
                                 , appended = Just (Load.appendedFrom stored model)
-                                , status = "Added " ++ String.fromInt count ++ (if count == 1 then " thought" else " thoughts") ++ " to " ++ target ++ ". u takes them back out"
+                                , status =
+                                    "Added " ++ String.fromInt count
+                                        ++ (if count == 1 then
+                                                " thought"
+
+                                            else
+                                                " thoughts"
+                                           )
+                                        ++ " to "
+                                        ++ target
+                                        ++ ". u takes them back out"
                             }
                 in
                 ( opened
@@ -1512,7 +1531,20 @@ step msg model =
             ( History.recordChange model (plant stamp model), Cmd.none )
 
         FoldBatch stamp ->
-            ( { model | dried = List.map (\batch -> if batch.driedAt == stamp then { batch | folded = not batch.folded } else batch) model.dried }, Cmd.none )
+            ( { model
+                | dried =
+                    List.map
+                        (\batch ->
+                            if batch.driedAt == stamp then
+                                { batch | folded = not batch.folded }
+
+                            else
+                                batch
+                        )
+                        model.dried
+              }
+            , Cmd.none
+            )
 
         ForgetAsk stamp ->
             ( { model | forgetting = Just stamp }, Cmd.none )
@@ -1534,7 +1566,16 @@ step msg model =
             let
                 linked =
                     { model
-                        | items = List.map (\item -> if item.id == itemId then Links.applyPick orgId name item else item) model.items
+                        | items =
+                            List.map
+                                (\item ->
+                                    if item.id == itemId then
+                                        Links.applyPick orgId name item
+
+                                    else
+                                        item
+                                )
+                                model.items
                         , picks = List.filter (\pick -> not (pick.itemId == itemId && pick.name == name)) model.picks
                         , status = "Linked " ++ name
                     }
@@ -1783,7 +1824,6 @@ step msg model =
             let
                 ticked =
                     { model | clock = Timestamp.fromPosix posix, nowMillis = Time.posixToMillis posix }
-
             in
             -- The thought being typed is kept on its page, a tick at a time, so a
             -- reload does not lose it. Typing is saved on the current page; leaving
@@ -2001,7 +2041,7 @@ normalSearchKey key model =
             ( Selection.stepToMatch 1 model, Cmd.none )
 
         ( Just _, "N" ) ->
-            ( Selection.stepToMatch (-1) model, Cmd.none )
+            ( Selection.stepToMatch -1 model, Cmd.none )
 
         ( Just _, "Escape" ) ->
             ( { model | search = Nothing, status = "Search cleared" }, Cmd.none )
@@ -2037,7 +2077,7 @@ runAction action model =
             moveCursor delta model
 
         Vim.Top ->
-            moveCursor (-(List.length (visible model))) model
+            moveCursor -(List.length (visible model)) model
 
         Vim.Bottom ->
             moveCursor (List.length (visible model)) model
@@ -2136,9 +2176,9 @@ commandKey key line model =
                         ( { left | status = "Nothing to save yet: type a thought first" }, Cmd.none )
 
                     else
-                    ( { left | status = "Saved " ++ model.fileName }
-                    , Ports.download { name = model.fileName, content = Org.toOrg (Sync.filePreamble model.links (model.items ++ Store.driedItems model.dried) model.preamble) (Sync.fileItems model.links model.items) }
-                    )
+                        ( { left | status = "Saved " ++ model.fileName }
+                        , Ports.download { name = model.fileName, content = Org.toOrg (Sync.filePreamble model.links (model.items ++ Store.driedItems model.dried) model.preamble) (Sync.fileItems model.links model.items) }
+                        )
 
                 Commands.ShowDebug ->
                     ( { left | debug = Loading, status = "Reading the store..." }, Ports.requestDebug () )
@@ -2148,9 +2188,9 @@ commandKey key line model =
                         ( { left | status = "This page is not saved yet: type a thought first, then sync" }, Cmd.none )
 
                     else
-                    ( { left | status = "Syncing tasks with the JMAP stub...", syncing = Just model.fileName }
-                    , Task.attempt SyncFetched (syncRequest Jmap.Client.stubUrl model.fileName (Dict.values model.links |> List.filterMap .remoteId))
-                    )
+                        ( { left | status = "Syncing tasks with the JMAP stub...", syncing = Just model.fileName }
+                        , Task.attempt SyncFetched (syncRequest Jmap.Client.stubUrl model.fileName (Dict.values model.links |> List.filterMap .remoteId))
+                        )
 
                 Commands.Append name ->
                     appendTo name left
@@ -2184,7 +2224,17 @@ commandKey key line model =
 
                 Commands.Garden setting ->
                     if setting == "list" || setting == "flowers" then
-                        ( { left | gardenFlowers = setting == "flowers", status = "The garden shows " ++ (if setting == "flowers" then "flowers" else "a plain list") }
+                        ( { left
+                            | gardenFlowers = setting == "flowers"
+                            , status =
+                                "The garden shows "
+                                    ++ (if setting == "flowers" then
+                                            "flowers"
+
+                                        else
+                                            "a plain list"
+                                       )
+                          }
                         , Ports.saveSetting { name = "garden", value = setting }
                         )
 

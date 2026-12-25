@@ -1,4 +1,4 @@
-module History exposing (clear, record, recordChange, redo, undo)
+module History exposing (record, recordChange, undo, redo, clear)
 
 {-| Undo and redo for the outline.
 

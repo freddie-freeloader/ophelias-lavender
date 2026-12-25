@@ -103,7 +103,15 @@ suite =
                 \_ ->
                     let
                         doneSome =
-                            List.map (\x -> if x.id == 3 then { x | keyword = Outline.Done } else x) sample
+                            List.map
+                                (\x ->
+                                    if x.id == 3 then
+                                        { x | keyword = Outline.Done }
+
+                                    else
+                                        x
+                                )
+                                sample
                     in
                     Outline.visibleBy Outline.isDone doneSome |> ids |> Expect.equal [ 1, 2, 3 ]
             , test "drops branches with no match" <|

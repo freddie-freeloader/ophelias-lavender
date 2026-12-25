@@ -48,7 +48,7 @@ bed model name =
         ( flowers, words ) =
             case thoughtsOf model name of
                 Nothing ->
-                    ( [], "\u{2026}" )
+                    ( [], "…" )
 
                 Just [] ->
                     ( [], "Nothing growing here now" )

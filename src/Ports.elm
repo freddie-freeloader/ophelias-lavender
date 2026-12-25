@@ -1,42 +1,7 @@
 port module Ports exposing
-    (bookLoaded, requestBook, pagesLoaded, requestPages,  debugLoaded
-    , download
-    , itemsLoaded
-    , filesLoaded
-    , draftLoaded
-    , deleteFile
-    , searchAll
-    , findTag
-    , backlinksOf
-    , backlinksFound
-    , linkedTo
-    , linkedFound
-    , saveSetting
-    , saveBackup
-    , gatherFiles
-    , filesGathered
-    , incomingWanted
-    , incomingDone
-    , gardenDo
-    , gardenState
-    , gardenGathered
-    , joinGarden
-    , syncGathered
-    , syncPlanned
-    , syncApply
-    , syncApplied
-    , folderDo
-    , folderState
-    , notesRead
-    , composeWanted
-    , composed
-    , searchResults
-    , fieldCursor
-    , loadDraft
-    , loadStored
-    , requestDebug
-    , saveDraft
-    , saveItems
+    ( saveBackup, gatherFiles, filesGathered, incomingWanted, incomingDone, gardenDo, gardenState, gardenGathered, joinGarden, syncGathered, syncPlanned, syncApply, syncApplied, folderDo, folderState, composeWanted, composed, bookLoaded, requestBook, pagesLoaded, requestPages, download, saveItems, loadStored, itemsLoaded, filesLoaded, requestDebug, debugLoaded
+    , saveDraft, loadDraft, draftLoaded, fieldCursor, linkedTo, linkedFound
+    , backlinksFound, backlinksOf, deleteFile, findTag, notesRead, saveSetting, searchAll, searchResults
     )
 
 {-| Everything the app sends to or receives from the page's JavaScript.

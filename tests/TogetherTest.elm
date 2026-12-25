@@ -20,7 +20,11 @@ page name thoughts =
         item index ( id, title ) =
             "{\"id\":" ++ String.fromInt (index + 1) ++ ",\"title\":\"" ++ title ++ "\",\"description\":\"\",\"keyword\":\"TODO\",\"level\":1,\"orgId\":\"" ++ id ++ "\"}"
     in
-    "{\"file\":\"" ++ name ++ "\",\"savedAt\":null,\"preamble\":\"\",\"folded\":[],\"links\":[],\"dried\":[],\"items\":[" ++ String.join "," (List.indexedMap item thoughts) ++ "]}"
+    "{\"file\":\""
+        ++ name
+        ++ "\",\"savedAt\":null,\"preamble\":\"\",\"folded\":[],\"links\":[],\"dried\":[],\"items\":["
+        ++ String.join "," (List.indexedMap item thoughts)
+        ++ "]}"
         |> Decode.decodeString Store.storedDecoder
         |> Result.withDefault (Stored "broken" Nothing [] Store.noLinks "" [] [])
 

@@ -8,9 +8,9 @@ page, so the app handles those itself.
 
 -}
 
-import Keys
 import Dry
 import Files
+import Keys
 import Model exposing (Model)
 
 

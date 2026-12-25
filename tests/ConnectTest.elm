@@ -5,8 +5,8 @@ import Expect
 import Fixtures exposing (item)
 import Links
 import Model exposing (Mode(..))
-import Rooms
 import Quiet
+import Rooms
 import Test exposing (Test, describe, test)
 
 

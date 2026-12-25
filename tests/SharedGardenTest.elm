@@ -9,7 +9,15 @@ import Test exposing (Test, describe, test)
 
 file : String -> String -> String -> Stored
 file name keyword title =
-    "{\"file\":\"" ++ name ++ "\",\"savedAt\":null,\"preamble\":\"\",\"folded\":[],\"links\":[],\"dried\":[],\"items\":[{\"id\":1,\"title\":\"" ++ title ++ "\",\"description\":\"\",\"keyword\":\"" ++ keyword ++ "\",\"level\":1,\"orgId\":\"ml-" ++ title ++ "\"}]}"
+    "{\"file\":\""
+        ++ name
+        ++ "\",\"savedAt\":null,\"preamble\":\"\",\"folded\":[],\"links\":[],\"dried\":[],\"items\":[{\"id\":1,\"title\":\""
+        ++ title
+        ++ "\",\"description\":\"\",\"keyword\":\""
+        ++ keyword
+        ++ "\",\"level\":1,\"orgId\":\"ml-"
+        ++ title
+        ++ "\"}]}"
         |> Decode.decodeString Store.storedDecoder
         |> Result.withDefault (Stored "broken" Nothing [] Store.noLinks "" [] [])
 

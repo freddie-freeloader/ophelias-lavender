@@ -4,8 +4,8 @@ import Buffer
 import Editor
 import Expect
 import Fixtures exposing (modelWith, typeText)
-import Model exposing (Mode(..), Model, Msg(..))
 import Main
+import Model exposing (Mode(..), Model, Msg(..))
 import Test exposing (Test, describe, test)
 
 

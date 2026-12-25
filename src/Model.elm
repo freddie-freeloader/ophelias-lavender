@@ -1,16 +1,4 @@
-module Model exposing
-    (Show(..),  DebugPanel(..)
-    , Filter(..)
-    , Opening
-    , Appended
-    , Snapshot
-    , Step(..)
-    , Mode(..)
-    , Model
-    , Msg(..)
-    , Part(..)
-    , initialModel
-    )
+module Model exposing (Show(..), Filter(..), Mode(..), Part(..), DebugPanel(..), Step(..), Snapshot, Appended, Opening, Model, Msg(..), initialModel)
 
 {-| The app's state and the messages that change it.
 
@@ -18,19 +6,19 @@ module Model exposing
 
 -}
 
-import FolderRoom
 import Buffer
 import Dict exposing (Dict)
 import File exposing (File)
+import FolderRoom
+import GardenRoom
 import Http
 import Jmap.Client exposing (Session, SetResult)
 import Jmap.Task exposing (TaskGet)
 import Json.Decode as Decode
-import Outline exposing (Item)
 import Links
 import Notes exposing (Note)
+import Outline exposing (Item)
 import Set exposing (Set)
-import GardenRoom
 import Store
 import Sync exposing (Link, Plan)
 import Time
@@ -48,6 +36,7 @@ type Filter
 or type a `:` command.
 
 `Editing` names the item being changed and which of its texts the field holds.
+
 -}
 type Mode
     = Normal

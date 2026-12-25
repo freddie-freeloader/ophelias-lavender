@@ -1,13 +1,6 @@
 module Editor exposing
-    ( addAbove
-    , addBelow
-    , addSubtask
-    , fieldKey
-    , typedText
-    , modeLabel
-    , startEdit
-    , startInsert
-    , submitField
+    ( addBelow, addAbove, addSubtask, startInsert, startEdit
+    , fieldKey, typedText, submitField, modeLabel
     )
 
 {-| Adding and editing tasks through the vim field.
@@ -244,6 +237,7 @@ captureNext model =
 
 Adding needs a title; an empty title adds nothing. Editing a title needs one too.
 An empty description is allowed, and clears it.
+
 -}
 submitField : Model -> Model
 submitField model =

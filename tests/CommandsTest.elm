@@ -1,9 +1,9 @@
 module CommandsTest exposing (suite)
 
-import Keys
 import Commands exposing (Command(..))
 import Expect
 import Fixtures exposing (item, modelWith, sample)
+import Keys
 import Outline exposing (Item)
 import Test exposing (Test, describe, test)
 

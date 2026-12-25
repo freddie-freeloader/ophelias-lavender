@@ -1,23 +1,7 @@
 module Outline exposing
-    ( Item
-    , Keyword(..)
-    , isDone
-    , isNote
-    , keywordName
-    , keywordFromName
-    , nextKeyword
-    , toggleNote
-    , insertAt
-    , deleteSubtree
-    , demote
-    , promote
-    , cycle
-    , progress
-    , subtree
-    , rebase
-    , subtreeEnd
-    , visibleBy
-    , giveIds
+    ( Item, Keyword(..), isDone, isNote, keywordName, keywordFromName, nextKeyword
+    , subtreeEnd, insertAt, deleteSubtree, demote, promote, cycle, progress, visibleBy, giveIds
+    , rebase, subtree, toggleNote
     )
 
 {-| An org-mode style outline, stored as a flat list.
@@ -54,6 +38,7 @@ not description (planning dates and property drawers, each ending in a newline),
 and `word` is the keyword as written when it is not TODO, DOING or DONE
 (empty otherwise). `orgId` is the thought's lasting id, written as `:ID:` in its
 property drawer; it is empty until `giveIds` gives one.
+
 -}
 type alias Item =
     { id : Int
@@ -274,7 +259,13 @@ cycle index items =
             -- Notes below the item keep their state: only tasks follow the parent.
             mapRange index
                 (subtreeEnd index items)
-                (\x -> if isNote x && x.id /= current.id then x else { x | keyword = keyword, word = "" })
+                (\x ->
+                    if isNote x && x.id /= current.id then
+                        x
+
+                    else
+                        { x | keyword = keyword, word = "" }
+                )
                 items
 
         [] ->

@@ -57,7 +57,7 @@ suite =
                     atFirst =
                         { fruit | cursor = 0, search = Just "apple" }
                 in
-                Selection.stepToMatch (-1) atFirst
+                Selection.stepToMatch -1 atFirst
                     |> .cursor
                     |> Expect.equal 2
         , test "with no search, the cursor stays" <|

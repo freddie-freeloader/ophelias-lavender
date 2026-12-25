@@ -8,8 +8,8 @@ module FolderRoom exposing (Found, Held, Preview, State, compose, stateDecoder, 
 -}
 
 import Day
-import Flowers.Button as Button
 import Flora
+import Flowers.Button as Button
 import Html exposing (Html, div, h2, h3, li, p, pre, span, text, ul)
 import Html.Attributes as Attr
 import Html.Events as Events
@@ -108,7 +108,18 @@ lookThrough files =
         found =
             List.filterMap look files
     in
-    { found = List.sortBy (\one -> ( if one.kind == "Note" then 0 else 1, String.toLower one.title )) found
+    { found =
+        List.sortBy
+            (\one ->
+                ( if one.kind == "Note" then
+                    0
+
+                  else
+                    1
+                , String.toLower one.title
+                )
+            )
+            found
     , unlinked = List.length found < List.length files
     }
 
@@ -214,7 +225,7 @@ previewView on name preview =
                 ]
     in
     div [ Attr.class "folder" ]
-        [ h2 [ Attr.class "rest-title" ] [ text "Here is what\u{2019}s in your folder" ]
+        [ h2 [ Attr.class "rest-title" ] [ text "Here is what’s in your folder" ]
         , p []
             [ text
                 (if List.isEmpty preview.found then
@@ -226,7 +237,7 @@ previewView on name preview =
             ]
         , ul [ Attr.class "folder-found" ] (List.map row preview.found)
         , if preview.unlinked then
-            p [ Attr.class "card-place" ] [ text "A file without an ID can\u{2019}t be linked yet. It is left alone." ]
+            p [ Attr.class "card-place" ] [ text "A file without an ID can’t be linked yet. It is left alone." ]
 
           else
             text ""

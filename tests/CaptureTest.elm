@@ -3,15 +3,15 @@ module CaptureTest exposing (suite)
 import Buffer
 import Editor
 import Expect
-import Json.Encode as Encode
 import Files
 import Fixtures exposing (modelWith, sample, typeText)
+import Json.Encode as Encode
 import Main
 import Model exposing (Mode(..), Model, Msg(..))
-import View
 import Test exposing (Test, describe, test)
 import Time
 import Timestamp
+import View
 
 
 {-| An empty page with no name yet, as the app starts: the capture page.
@@ -30,7 +30,6 @@ unnamed =
 lateUtc : Time.Posix
 lateUtc =
     Time.millisToPosix (946684800000 - 1800000)
-
 
 
 suite : Test

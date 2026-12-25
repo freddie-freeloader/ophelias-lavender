@@ -2,8 +2,8 @@ module LinksTest exposing (suite)
 
 import Expect
 import Fixtures exposing (item)
-import Outline
 import Links
+import Outline
 import Test exposing (Test, describe, test)
 
 

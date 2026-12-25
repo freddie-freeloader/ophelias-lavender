@@ -238,7 +238,6 @@ beside ( orgId, version ) items =
                 let
                     under =
                         Outline.subtree 0 items
-
                 in
                 under ++ ({ version | level = item.level } :: List.drop (List.length under) items)
 

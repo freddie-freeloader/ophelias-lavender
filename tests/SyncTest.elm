@@ -4,8 +4,8 @@ import Dict
 import Expect
 import Jmap.Client exposing (SetResult, Stamped, Write(..))
 import Jmap.Task exposing (Task)
-import Set
 import Outline exposing (Item, Keyword(..))
+import Set
 import Sync exposing (Link, plan)
 import Test exposing (Test, describe, test)
 
@@ -33,7 +33,7 @@ link modified updated remoteId =
     { modified = modified, remoteId = remoteId, remoteUpdated = updated }
 
 
-run : List Item -> List (Int, Link) -> List Task -> Sync.Plan
+run : List Item -> List ( Int, Link ) -> List Task -> Sync.Plan
 run items links tasks =
     plan { nextId = 1, listId = "list-a", kept = Set.empty } items (Dict.fromList links) tasks
 
@@ -144,7 +144,8 @@ suite =
                             }
 
                         links =
-                            Sync.applyResult (Dict.fromList [ ( "c7", 7 ) ]) result
+                            Sync.applyResult (Dict.fromList [ ( "c7", 7 ) ])
+                                result
                                 (Dict.fromList
                                     [ ( 7, link "2026-04-01T00:00:00.000Z" "" Nothing )
                                     , ( 1, link "2026-04-01T00:00:00.000Z" "2026-01-01T00:00:00.000Z" (Just "t1") )

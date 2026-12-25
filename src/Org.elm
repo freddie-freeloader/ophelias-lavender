@@ -1,4 +1,7 @@
-module Org exposing (Parsed, parse, preambleKeywordValues, propertyOf, setPreambleKeyword, setProperties, toOrg)
+module Org exposing
+    ( Parsed, parse, toOrg, propertyOf, setProperties
+    , preambleKeywordValues, setPreambleKeyword
+    )
 
 {-| Reading and writing org-mode text for the outline.
 
@@ -103,7 +106,12 @@ headline item =
     line
         ++ "\n"
         ++ keepWithId item.orgId item.keep
-        ++ (if String.isEmpty item.description then "" else item.description ++ "\n")
+        ++ (if String.isEmpty item.description then
+                ""
+
+            else
+                item.description ++ "\n"
+           )
 
 
 {-| The kept lines, with the item's org id in its property drawer. An id the
@@ -206,7 +214,15 @@ setProperty ( name, value ) lines =
         List.filter (\found -> not (isNamed name found)) lines
 
     else if List.any (isNamed name) lines then
-        List.map (\found -> if isNamed name found then line else found) lines
+        List.map
+            (\found ->
+                if isNamed name found then
+                    line
+
+                else
+                    found
+            )
+            lines
 
     else if List.any (\found -> String.toUpper (String.trim found) == ":PROPERTIES:") lines then
         insertAfterDrawer line lines

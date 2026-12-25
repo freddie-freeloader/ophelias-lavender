@@ -8,7 +8,21 @@ import Test exposing (Test, describe, test)
 
 item : Int -> Int -> Bool -> String -> Item
 item id level isDone title =
-    { id = id, title = title, description = "", keyword = if isDone then Outline.Done else Outline.Todo, level = level, tags = "", keep = "", word = "", orgId = "" }
+    { id = id
+    , title = title
+    , description = ""
+    , keyword =
+        if isDone then
+            Outline.Done
+
+        else
+            Outline.Todo
+    , level = level
+    , tags = ""
+    , keep = ""
+    , word = ""
+    , orgId = ""
+    }
 
 
 withDescription : String -> Item -> Item

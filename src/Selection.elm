@@ -1,16 +1,7 @@
 module Selection exposing
-    ( filterName
-    , fullIndexOf
-    , indexWhere
-    , matchesFilter
-    , matchesText
-    , hasChildren
-    , stepToMatch
-    , moveCursor
-    , nextFilter
-    , selectById
-    , selectedItem
-    , visible
+    ( visible, selectedItem, fullIndexOf, selectById, moveCursor
+    , matchesFilter, nextFilter, filterName, indexWhere
+    , hasChildren, matchesText, stepToMatch
     )
 
 {-| Which items are on screen, and where the cursor is among them.
@@ -91,7 +82,15 @@ hideBelow folded foldedLevel items =
 
 showItem : Set Int -> Item -> List Item -> List Item
 showItem folded item rest =
-    item :: hideBelow folded (if Set.member item.id folded then Just item.level else Nothing) rest
+    item
+        :: hideBelow folded
+            (if Set.member item.id folded then
+                Just item.level
+
+             else
+                Nothing
+            )
+            rest
 
 
 matchesFilter : Filter -> Item -> Bool
