@@ -102,7 +102,8 @@ Every device keeps a full copy; the Mac is where they meet. Mockups: boards 18 t
 
 ## Not checked yet 👀
 
-- On a real phone, including whether the keyboard opens without a tap (OML0051).
+- On a real phone: checked on 2026-12-25 (opening, keeping a thought, Files, offline, one garden with
+  the Mac). Moving a thought and deleting a page across two devices are still untried (OML0072).
 - In the light theme: the Book, an opened thought and earlier pages (the garden, Files and the folder
   screen look right).
 - A move between files followed by a real `:jmap` against the stub (OML0057); covered by tests only.
@@ -389,8 +390,7 @@ The folder to serve is `site/`, made by `release`. `./serve-tailnet.sh on` serve
 
 It opens on another device.
 
-**Left:** write a thought there and reload; check it comes back after a restart;
-make `:jmap` reach the stub from other devices, and keep the stub running.
+**Left:** check it comes back after a restart; make `:jmap` reach the stub from other devices, and keep the stub running.
 
 **Decided:** the tailnet, not Cloudflare. Only your own devices can open it, the sync stub can run
 beside it, and the DuckDB files (34 to 39 MB) need no special handling.
@@ -433,7 +433,8 @@ It runs on the Mac mini, and its address check holds through `tailscale serve`.
 The merge in `src/Together.elm` carries removals, dried batches and deleted pages, and an emptied
 device or garden removes nothing.
 
-**Left:** try drying, planting, moving and deleting pages on two real devices.
+**Left:** try moving and deleting pages on two real devices (drying and planting matched on a phone
+and the Mac).
 
 **Acceptance**
 - A thought dried or planted on one device is the same on the others.
