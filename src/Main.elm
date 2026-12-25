@@ -42,8 +42,6 @@ import Http
 import Jmap.Client
 import Jmap.Task exposing (TaskGet)
 import Links
-import Garden
-import Book
 import Archive
 import ReadBack
 import Rooms

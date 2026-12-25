@@ -271,7 +271,7 @@ Mockup: screen 7, "The pressed-flower book".
 - Decide whether due dates sync. The stub already stores `due`, but the app does not send it.
 
 **Files:** `src/Outline.elm`, `src/Org.elm`, `src/Timestamp.elm`, `src/View.elm`, `src/Store.elm`,
-`glue/src/store.ts`, `glue/src/orgize.ts`; if it syncs, `src/Sync.elm`, `src/Jmap/Client.elm`
+`glue/src/store.ts`; if it syncs, `src/Sync.elm`, `src/Jmap/Client.elm`
 
 ## OML0012: Decide whether `WAITING` is a real state
 

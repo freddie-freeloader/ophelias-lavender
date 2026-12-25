@@ -12,7 +12,6 @@ import Keys
 import Dry
 import Files
 import Model exposing (Model)
-import Selection
 
 
 type Command

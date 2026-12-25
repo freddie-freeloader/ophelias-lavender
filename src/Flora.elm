@@ -7,7 +7,6 @@ module Flora exposing (Kind(..), buddy, envelope, flower, icon, kinds, state)
 -}
 
 import Html exposing (Attribute, Html)
-import Html.Attributes as Attr
 import Outline exposing (Keyword(..))
 import VirtualDom
 

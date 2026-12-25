@@ -45,21 +45,6 @@
   text-decoration: line-through;
 }
 
-/* Each TODO keyword has its own colour: TODO warm, DOING in progress, DONE green. */
-.todo-mark {
-  font-family: ui-monospace, Menlo, monospace;
-  font-weight: 700;
-  color: var(--color-wax-deep);
-}
-
-.todo-item.is-doing .todo-mark {
-  color: var(--color-wait);
-}
-
-.todo-item.is-done .todo-mark {
-  color: var(--color-success);
-}
-
 .todo-input .field-wrap {
   flex: 1;
   min-width: 0;
@@ -143,12 +128,6 @@
 
 .file-input {
   display: none;
-}
-
-.todo-stars {
-  font-family: ui-monospace, Menlo, monospace;
-  color: var(--color-ink-soft);
-  min-width: 2.2rem;
 }
 
 .todo-progress {
@@ -260,12 +239,6 @@
   caret-color: var(--color-ink);
 }
 
-
-/* The file this outline belongs to: its name, which is also the save key. */
-.file-name {
-  font-family: ui-monospace, Menlo, monospace;
-  color: var(--color-ink-soft);
-}
 
 /* The dropdown that picks which saved file the outline shows. */
 .file-select {
@@ -420,8 +393,7 @@
   height: 108px;
 }
 
-.flower-button,
-.book-flower {
+.flower-button {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -437,8 +409,7 @@
   border-radius: 12px;
 }
 
-.flower-button:focus-visible,
-.book-flower:focus-visible {
+.flower-button:focus-visible {
   outline: 2px solid var(--color-ink-soft);
   outline-offset: 2px;
 }
@@ -704,23 +675,6 @@
   }
 }
 
-.book-month + .book-month {
-  margin-top: 20px;
-}
-
-.book-list {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.book-list li {
-  list-style: none;
-}
-
 .pick-panel {
   border: 1px dashed var(--color-ink-soft);
   border-radius: 12px;
@@ -740,8 +694,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .flower-button,
-  .book-flower {
+  .flower-button {
     transition: none;
   }
 }
@@ -1719,8 +1672,7 @@ body {
   pointer-events: none;
 }
 
-.flower-button,
-.book-flower {
+.flower-button {
   width: 12.5rem;
 }
 
@@ -1886,8 +1838,7 @@ body {
     top: 115px;
   }
 
-  .flower-button,
-  .book-flower {
+  .flower-button {
     width: 8.75rem;
   }
 

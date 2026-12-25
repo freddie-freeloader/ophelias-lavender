@@ -24,7 +24,7 @@ Other scripts:
 devenv shell -- build       # build dist/elm.js once
 devenv shell -- test        # run the Elm tests (elm-test)
 devenv shell -- format      # elm-format the sources
-devenv shell -- glue-build  # rebuild the store's TypeScript (and the unused orgize WASM)
+devenv shell -- glue-build  # rebuild the store's TypeScript
 devenv shell -- handbook    # docs/handbook.typ -> docs/handbook.pdf
 ```
 
@@ -382,6 +382,6 @@ task made then.
 - `src/Store.elm`, `src/Ports.elm`: the JSON for the browser store, and the ports.
 - `src/Sync.elm`, `src/Jmap/`: the sync rules and the JMAP client and reader.
 - `src/History.elm`: undo and redo.
-- `glue/`: the TypeScript for the DuckDB store. The orgize WASM is no longer read by the app.
+- `glue/`: the TypeScript for the DuckDB store.
 - `index.html`: the page script that connects Elm to the glue.
 - `tests/`: Elm tests.
