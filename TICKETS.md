@@ -114,8 +114,8 @@ Not tickets yet.
 
 - A thought moved to another page or file in Emacs is not followed there: the app keeps it, and the
   file is left as it is (OML0064).
-- Notes (OML0060) are tested with a private browser folder, not a real org-roam folder. A linked note
-  cannot be opened in the app, and a device without the folder does not show it.
+- Notes (OML0060) are tested with a private browser folder, not a real org-roam folder. A device without the folder does not show
+  a linked note.
 - `:append` sends a page's thoughts to the new file as new tasks; any already synced stay behind on the server (OML0029).
 - Arrow keys then `Esc` while typing can leave the cursor a little off (OML0031).
 - Tags are gathered with `:tag name` in Files only. They cannot be tapped, and dried thoughts are not included (OML0044).
@@ -146,6 +146,7 @@ The full acceptance notes are in this file's git history, up to commit `b66c969`
 | OML0079 | Gentle starters for an empty page |
 | OML0080 | Every new thought starts with no status |
 | OML0081 | A cosy side that stays put and folds into a dock |
+| OML0082 | Look through a folder before connecting, and read a linked note |
 | OML0067 | Save a backup and read it in at a new address |
 | OML0069 | A device joins the garden |
 | OML0070 | Devices stay together, and keep working while the Mac sleeps |
@@ -370,8 +371,7 @@ The repository has no git remote yet, and 22 Elm files in `src` and `tests` fail
 Mockup: board 14. Board 15 showed the choice that is now made.
 
 **Left:** saving works with a real folder. Check there that a file edited in Emacs is held back (tested
-with a private browser folder), and try the `.zip` button in Firefox or Safari. The preview of notes
-(board 16) was not built.
+with a private browser folder), and try the `.zip` button in Firefox or Safari.
 
 **Acceptance**
 - Nothing is read or written until a folder is chosen.

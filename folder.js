@@ -59,6 +59,8 @@ export function startFolder({ app, listFiles, loadItems }) {
   const waiting = new Map();
   let nextKey = 0;
   let held = [];
+  // A folder that was chosen and is being looked through, before it is connected.
+  let pending;
   let message = "";
   let later = false;
   let queue = Promise.resolve();
@@ -170,6 +172,7 @@ export function startFolder({ app, listFiles, loadItems }) {
       paused: !!handle && !(await allowed(handle)),
       held: handle ? held : [],
       message: handle ? [message, news].filter(Boolean).join(" ") : message,
+      ...(pending ? { name: pending.handle.name, preview: pending.files } : {}),
     });
   }
 
@@ -256,6 +259,19 @@ export function startFolder({ app, listFiles, loadItems }) {
       throw error;
     }
     const before = await get("handle");
+    if (before && (await before.isSameEntry(handle))) return connect(handle);
+    // Show what is there first. Nothing is written until it is connected.
+    const files = [];
+    for (const { path, file } of await notesIn(handle, "", [])) files.push({ path, text: await file.text() });
+    if (files.length === 0) return connect(handle);
+    pending = { handle, files };
+    message = "";
+    await report();
+  }
+
+  async function connect(handle) {
+    pending = undefined;
+    const before = await get("handle");
     if (!before || !(await before.isSameEntry(handle))) {
       await forgetWritten();
       news = "";
@@ -281,7 +297,12 @@ export function startFolder({ app, listFiles, loadItems }) {
   app.ports.folderDo.subscribe(async ({ action, path }) => {
     try {
       if (action === "choose") await choose();
-      else if (action === "zip") await enqueue(download);
+      else if (action === "connect") {
+        if (pending) await connect(pending.handle);
+      } else if (action === "notnow") {
+        pending = undefined;
+        await report();
+      } else if (action === "zip") await enqueue(download);
       else if (action === "allow") {
         await (await connection()).requestPermission({ mode: "readwrite" });
         await enqueue(saveAll);

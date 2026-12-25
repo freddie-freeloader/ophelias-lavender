@@ -580,20 +580,8 @@
   cursor: pointer;
 }
 
-.flower-card .flower,
-.note-card .flower {
+.flower-card .flower {
   height: 52px;
-}
-
-/* A note is read in Emacs, so it sits still. */
-.note-card {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  min-height: 72px;
-  padding: 6px 16px;
-  border-radius: 22px;
-  background: var(--color-sheet);
 }
 
 .note-find {
@@ -1945,6 +1933,48 @@ body {
 .files-head .choice {
   min-height: 44px;
   border-radius: 22px;
+}
+
+/* A note's own words, with their lines kept. */
+.note-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+/* What a chosen folder holds, before it is connected. */
+.folder ul.folder-found {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 20rem;
+  overflow-y: auto;
+  padding: 0;
+  text-align: left;
+}
+
+.folder-found-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.folder-found-row .flower {
+  height: 48px;
+}
+
+.folder-found-row .card-text {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.folder-where pre {
+  overflow-x: auto;
+  padding: 1rem;
+  border-radius: 16px;
+  background: var(--color-sheet);
+  text-align: left;
 }
 
 /* The org-roam folder's screen. */

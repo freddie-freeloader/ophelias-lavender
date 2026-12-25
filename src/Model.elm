@@ -171,6 +171,7 @@ type alias Model =
     , wandering : Bool
     , notes : List Note
     , noteQuery : Maybe String
+    , readingNote : Maybe String
     , wanderList : Bool
     , gardenFlowers : Bool
     , suggestOn : Bool
@@ -251,6 +252,7 @@ type Msg
     | PickStarter String
     | NoteSearch (Maybe String)
     | ConnectNote Int String
+    | ReadNote (Maybe String)
     | WanderAsList Bool
     | ChooseSuggestion Int
     | NotNowSuggestion String
@@ -342,6 +344,7 @@ initialModel =
     , wandering = False
     , notes = []
     , noteQuery = Nothing
+    , readingNote = Nothing
     , wanderList = False
     , gardenFlowers = True
     , suggestOn = True

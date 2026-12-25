@@ -1270,7 +1270,7 @@ step msg model =
             ( zoomOut model, Cmd.none )
 
         OpenFlower id ->
-            openFlower id model
+            openFlower id { model | readingNote = Nothing }
 
         ConnectThought itemId otherId ->
             case List.filter (\item -> item.id == otherId) model.items of
@@ -1288,6 +1288,7 @@ step msg model =
                                                 item
                                         )
                                         model.items
+                                , noteQuery = Nothing
                                 , status = "Connected"
                             }
                     in
@@ -1300,7 +1301,7 @@ step msg model =
             openFlower id model
 
         BackFlower ->
-            backFlower { model | picking = False, noteQuery = Nothing }
+            backFlower { model | picking = False, noteQuery = Nothing, readingNote = Nothing }
 
         BacklinksFound value ->
             case Decode.decodeValue Store.hitsDecoder value of
@@ -1339,6 +1340,9 @@ step msg model =
 
         NotesRead value ->
             ( { model | notes = Result.withDefault model.notes (Decode.decodeValue Notes.decoder value) }, Cmd.none )
+
+        ReadNote noteId ->
+            ( { model | readingNote = noteId, picking = False, noteQuery = Nothing }, Cmd.none )
 
         NoteSearch query ->
             ( { model | noteQuery = query, picking = False }, Cmd.none )
@@ -1610,6 +1614,13 @@ step msg model =
             if model.choosingStarter then
                 if key == "Escape" then
                     ( { model | choosingStarter = False }, Cmd.none )
+
+                else
+                    ( model, Cmd.none )
+
+            else if model.readingNote /= Nothing then
+                if key == "Escape" then
+                    ( { model | readingNote = Nothing }, Cmd.none )
 
                 else
                     ( model, Cmd.none )

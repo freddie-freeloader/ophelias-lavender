@@ -25,7 +25,7 @@ suite =
         [ test "a file with its own id is a note, with its links" <|
             \_ ->
                 Notes.parse "home.org" note
-                    |> Expect.equal (Just { id = "evenings", title = "Make the evenings softer", path = "home.org", links = [ "lamp", "tea" ] })
+                    |> Expect.equal (Just { id = "evenings", title = "Make the evenings softer", path = "home.org", links = [ "lamp", "tea" ], body = "See the lamp and (a link)." })
         , test "a note without a title goes by its file name" <|
             \_ ->
                 Notes.parse "roam/sensory.org" ":PROPERTIES:\n:ID: s\n:END:\n"
@@ -71,4 +71,9 @@ suite =
 
                     _ ->
                         Expect.fail "expected two thoughts and a note"
+        , test "a note is read without its drawers and #+ lines" <|
+            \_ ->
+                Notes.readable note
+                    |> String.startsWith "See "
+                    |> Expect.equal True
         ]

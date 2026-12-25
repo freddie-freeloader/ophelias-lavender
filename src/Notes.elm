@@ -1,4 +1,4 @@
-module Notes exposing (Note, decoder, linking, matching, parse, targets)
+module Notes exposing (Note, decoder, linking, matching, parse, readable, targets)
 
 {-| Notes written in Emacs, in the org-roam folder (OML0060).
 
@@ -6,7 +6,7 @@ A note is a file with an `:ID:` of its own, before its first headline. It can be
 linked to and it can link to thoughts. A file without one is left alone. The
 app only reads notes; it never writes to them.
 
-@docs Note, decoder, linking, matching, parse, targets
+@docs Note, decoder, linking, matching, parse, readable, targets
 
 -}
 
@@ -22,6 +22,7 @@ type alias Note =
     , title : String
     , path : String
     , links : List String
+    , body : String
     }
 
 
@@ -73,6 +74,7 @@ parse path text =
                     title
             , path = path
             , links = idLinks text
+            , body = readable text
             }
 
 
@@ -107,6 +109,62 @@ fileTitle path =
         |> List.head
         |> Maybe.withDefault path
         |> String.replace ".org" ""
+
+
+{-| A note's words as they are read: without property drawers and `#+` lines,
+and with each link shown by its words.
+-}
+readable : String -> String
+readable text =
+    let
+        keep line ( inDrawer, kept ) =
+            let
+                word =
+                    String.toUpper (String.trim line)
+            in
+            if inDrawer then
+                ( word /= ":END:", kept )
+
+            else if word == ":PROPERTIES:" then
+                ( True, kept )
+
+            else if String.startsWith "#+" word then
+                ( False, kept )
+
+            else
+                ( False, line :: kept )
+    in
+    List.foldl keep ( False, [] ) (String.lines text)
+        |> Tuple.second
+        |> List.reverse
+        |> String.join "\n"
+        |> nameBareLinks
+        |> Links.display
+        |> String.trim
+
+
+{-| A link with no words of its own would show as an id, so it says what it is.
+-}
+nameBareLinks : String -> String
+nameBareLinks text =
+    case String.split "[[id:" text of
+        first :: rest ->
+            first
+                ++ String.concat
+                    (List.map
+                        (\part ->
+                            case String.split "]" part of
+                                _ :: "" :: after ->
+                                    "(a link)" ++ String.join "]" after
+
+                                _ ->
+                                    "[[id:" ++ part
+                        )
+                        rest
+                    )
+
+        [] ->
+            text
 
 
 {-| The ids in every `[[id:…]]` link, with or without words of its own.

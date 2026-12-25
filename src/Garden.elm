@@ -381,13 +381,7 @@ backlinkView model hit =
 -}
 noteCard : Note -> Html Msg
 noteCard note =
-    li [ Attr.class "note-card" ]
-        [ Flora.flower False (flowerOf note.id)
-        , span [ Attr.class "card-text" ]
-            [ span [ Attr.class "card-words" ] [ text note.title ]
-            , span [ Attr.class "card-place" ] [ text ("Note \u{00B7} " ++ note.path) ]
-            ]
-        ]
+    card (flowerOf note.id) note.title ("Note \u{00B7} " ++ note.path) (ReadNote (Just note.id))
 
 
 {-| "Connect to a note…", and the search it opens. Nothing without a folder's notes.
@@ -404,11 +398,26 @@ connectNoteView model item =
 
         Just query ->
             let
+                linked =
+                    Links.targetIds (item.title ++ " " ++ item.description)
+
+                words =
+                    String.words (String.toLower query)
+
+                thought other =
+                    (other.id /= item.id)
+                        && (other.orgId /= "")
+                        && not (List.member other.orgId linked)
+                        && List.all (\word -> String.contains word (String.toLower (Links.display other.title))) words
+
                 found =
-                    Notes.matching query model.notes item
+                    List.map (\note -> card (flowerOf note.id) note.title note.path (ConnectNote item.id note.id))
+                        (Notes.matching query model.notes item)
+                        ++ List.map (\other -> card (flowerOf other.orgId) (Links.display other.title) "On this page" (ConnectThought item.id other.id))
+                            (List.filter thought model.items)
             in
             div [ Attr.class "note-find" ]
-                [ Html.label [ Attr.for "note-find" ] [ text "Find a note" ]
+                [ Html.label [ Attr.for "note-find" ] [ text "Find a note or thought" ]
                 , Html.input
                     [ Attr.id "note-find"
                     , Attr.type_ "text"
@@ -417,13 +426,9 @@ connectNoteView model item =
                     , Events.onInput (Just >> NoteSearch)
                     ]
                     []
-                , ul [ Attr.class "flower-list" ]
-                    (List.map
-                        (\note -> card (flowerOf note.id) note.title note.path (ConnectNote item.id note.id))
-                        (List.take 6 found)
-                    )
+                , ul [ Attr.class "flower-list" ] (List.take 6 found)
                 , if List.isEmpty found then
-                    p [ Attr.class "card-place", Attr.attribute "role" "status" ] [ text "No note by that name." ]
+                    p [ Attr.class "card-place", Attr.attribute "role" "status" ] [ text "Nothing by that name." ]
 
                   else if List.length found > 6 then
                     p [ Attr.class "card-place" ] [ text "Type a little more to see others." ]
@@ -551,6 +556,42 @@ versionView item other =
 -}
 flowerView : Model -> Item -> Html Msg
 flowerView model item =
+    case List.filter (\note -> model.readingNote == Just note.id) model.notes of
+        note :: _ ->
+            noteView note
+
+        [] ->
+            openedView model item
+
+
+{-| One note, to read. The app never writes to it.
+-}
+noteView : Notes.Note -> Html Msg
+noteView note =
+    div [ Attr.class "flower-open" ]
+        [ div [ Attr.class "flower-nav" ]
+            [ Button.view Button.Plain [ Events.onClick (ReadNote Nothing) ] [ Flora.icon "M14 6l-6 6 6 6", text "Back" ] ]
+        , div [ Attr.class "flower-stage" ]
+            [ div [ Attr.class "flower-arch" ] [ Flora.flower False (flowerOf note.id) ]
+            , div [ Attr.class "flower-detail" ]
+                [ h2 [ Attr.class "flower-big" ] [ text note.title ]
+                , p [ Attr.class "flower-meta" ] [ text ("Note \u{00B7} " ++ note.path ++ " \u{00B7} written in Emacs") ]
+                , p [ Attr.class "flower-words note-body" ]
+                    [ text
+                        (if note.body == "" then
+                            "This note has no words yet."
+
+                         else
+                            note.body
+                        )
+                    ]
+                ]
+            ]
+        ]
+
+
+openedView : Model -> Item -> Html Msg
+openedView model item =
     if model.wandering && not (List.isEmpty (Wander.neighbours model item)) then
         Wander.view (\other -> if other.orgId == "" then Flora.Sprout else flowerOf other.orgId) (flowerOf item.orgId) model item
 

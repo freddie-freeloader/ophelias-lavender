@@ -75,6 +75,7 @@ view model =
 
                         else
                             Just TakeBackIncoming
+                    , flower = Garden.flowerOf
                     }
                     model.folder
                 ]

@@ -1,19 +1,21 @@
-module FolderRoom exposing (Held, State, compose, stateDecoder, unknown, view)
+module FolderRoom exposing (Found, Held, Preview, State, compose, stateDecoder, unknown, view)
 
 {-| The org-roam folder's screen, and the text of each file that goes into it
 (OML0059). `folder.js` reads and writes the folder.
 
-@docs Held, State, compose, stateDecoder, unknown, view
+@docs Found, Held, Preview, State, compose, stateDecoder, unknown, view
 
 -}
 
 import Day
 import Flowers.Button as Button
-import Html exposing (Html, div, h2, li, p, text, ul)
+import Flora
+import Html exposing (Html, div, h2, h3, li, p, pre, span, text, ul)
 import Html.Attributes as Attr
 import Html.Events as Events
 import Json.Decode as Decode
 import Json.Encode as Encode
+import Notes
 import Org
 import Store
 
@@ -24,6 +26,22 @@ type alias State =
     , paused : Bool
     , held : List Held
     , message : String
+    , preview : Maybe Preview
+    }
+
+
+{-| What a chosen folder holds, shown before anything is written.
+-}
+type alias Preview =
+    { found : List Found
+    , unlinked : Bool
+    }
+
+
+type alias Found =
+    { path : String
+    , title : String
+    , kind : String
     }
 
 
@@ -39,12 +57,12 @@ type alias Held =
 
 unknown : State
 unknown =
-    { supported = False, name = "", paused = False, held = [], message = "" }
+    { supported = False, name = "", paused = False, held = [], message = "", preview = Nothing }
 
 
 stateDecoder : Decode.Decoder State
 stateDecoder =
-    Decode.map5 State
+    Decode.map6 State
         (Decode.field "supported" Decode.bool)
         (Decode.field "name" Decode.string)
         (Decode.field "paused" Decode.bool)
@@ -58,6 +76,41 @@ stateDecoder =
             )
         )
         (Decode.field "message" Decode.string)
+        (Decode.maybe (Decode.field "preview" (Decode.map lookThrough filesDecoder)))
+
+
+filesDecoder : Decode.Decoder (List ( String, String ))
+filesDecoder =
+    Decode.list
+        (Decode.map2 Tuple.pair
+            (Decode.field "path" Decode.string)
+            (Decode.field "text" Decode.string)
+        )
+
+
+{-| Notes by their title, then earlier days. Anything else cannot be linked.
+-}
+lookThrough : List ( String, String ) -> Preview
+lookThrough files =
+    let
+        look ( path, content ) =
+            case Notes.parse path content of
+                Just note ->
+                    Just { path = path, title = note.title, kind = "Note" }
+
+                Nothing ->
+                    if String.startsWith "daily/" path then
+                        Just { path = path, title = String.replace ".org" "" (String.dropLeft 6 path), kind = "Earlier page" }
+
+                    else
+                        Nothing
+
+        found =
+            List.filterMap look files
+    in
+    { found = List.sortBy (\one -> ( if one.kind == "Note" then 0 else 1, String.toLower one.title )) found
+    , unlinked = List.length found < List.length files
+    }
 
 
 type alias Wanted =
@@ -137,8 +190,55 @@ textOf wanted =
                 Day.toDay wanted.date wanted.existing written
 
 
-view : { act : String -> String -> msg, close : msg, takeBack : Maybe msg } -> State -> Html msg
+view : { act : String -> String -> msg, close : msg, takeBack : Maybe msg, flower : String -> Flora.Kind } -> State -> Html msg
 view on state =
+    case state.preview of
+        Just preview ->
+            previewView on state.name preview
+
+        Nothing ->
+            folderView on state
+
+
+previewView : { act : String -> String -> msg, close : msg, takeBack : Maybe msg, flower : String -> Flora.Kind } -> String -> Preview -> Html msg
+previewView on name preview =
+    let
+        row found =
+            li [ Attr.class "folder-found-row" ]
+                [ Flora.flower False (on.flower found.path)
+                , span [ Attr.class "card-text" ]
+                    [ span [ Attr.class "card-words" ] [ text found.title ]
+                    , span [ Attr.class "card-place" ] [ text found.path ]
+                    ]
+                , span [ Attr.class "card-place" ] [ text found.kind ]
+                ]
+    in
+    div [ Attr.class "folder" ]
+        [ h2 [ Attr.class "rest-title" ] [ text "Here is what\u{2019}s in your folder" ]
+        , p []
+            [ text
+                (if List.isEmpty preview.found then
+                    "“" ++ name ++ "” has no notes to link yet. Your pages will be saved beside what is there."
+
+                 else
+                    "Notes in “" ++ name ++ "” can be linked to your thoughts. They stay where they are."
+                )
+            ]
+        , ul [ Attr.class "folder-found" ] (List.map row preview.found)
+        , if preview.unlinked then
+            p [ Attr.class "card-place" ] [ text "A file without an ID can\u{2019}t be linked yet. It is left alone." ]
+
+          else
+            text ""
+        , div [ Attr.class "folder-actions" ]
+            [ Button.view Button.Primary [ Events.onClick (on.act "connect" "") ] [ text "Connect the folder" ]
+            , Button.view Button.Plain [ Events.onClick (on.act "notnow" "") ] [ text "Not now" ]
+            ]
+        ]
+
+
+folderView : { act : String -> String -> msg, close : msg, takeBack : Maybe msg, flower : String -> Flora.Kind } -> State -> Html msg
+folderView on state =
     let
         button kind action label =
             Button.view kind [ Events.onClick (on.act action "") ] [ text label ]
@@ -155,7 +255,7 @@ view on state =
                     "Connected to “" ++ state.name ++ "”. Your pages are saved there as you write, and edits made in Emacs are read when you come back."
 
                  else
-                    "Choose your org-roam folder. Your pages become plain .org notes in it."
+                    "Choose your org-roam folder. Your pages become plain .org notes in it, and notes you already have can be linked to your thoughts."
                 )
             ]
         , div [ Attr.class "folder-actions" ]
@@ -171,6 +271,14 @@ view on state =
              else
                 [ button Button.Ghost "save" "Sync now", button Button.Plain "disconnect" "Disconnect" ]
             )
+        , if connected then
+            text ""
+
+          else
+            div [ Attr.class "folder-where" ]
+                [ h3 [] [ text "What goes where" ]
+                , pre [] [ text "roam/\n├─ daily/\n│  └─ 2026-12-25.org   ← a day’s pages\n├─ shopping.org         ← a file\n└─ your own notes       ← left alone" ]
+                ]
         , p [ Attr.attribute "role" "status" ] [ text state.message ]
         , case on.takeBack of
             Just takeBack ->

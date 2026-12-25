@@ -268,6 +268,9 @@ you add yourself, and an id org-roam gave the file, are kept.
 
 In Files, **Emacs folder** connects your org-roam folder. From then on each day is
 saved to `daily/`, and each named file under its own name, shortly after it changes.
+The first time you choose a folder that has `.org` files in it, the app shows its
+notes and earlier days first. Nothing is written until **Connect the folder**;
+**Not now** leaves it as it was.
 
 - A file that was already there, or was removed outside the app, is left as it
   is, and the screen says which. You can then add your new pages to a day; the
@@ -294,8 +297,9 @@ saved to `daily/`, and each named file under its own name, shortly after it chan
 Any other `.org` file in the folder, in any subfolder, with an `:ID:` above its
 first headline is a note. An opened thought lists the notes it links to and the
 notes that link to it. **Connect to a note…** adds an `[[id:…][title]]` link to
-the thought. Notes are only read, never written, and a file without an `:ID:` is
-left alone. Notes show only on a device with the folder connected.
+the thought, or to another thought on the page. Choose a linked note to read it.
+Notes are only read, never written, and a file without an `:ID:` is left alone.
+Notes show only on a device with the folder connected.
 
 ## Sync with a JMAP Task server
 
