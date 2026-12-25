@@ -99,6 +99,12 @@ Every device keeps a full copy; the Mac is where they meet. Mockups: boards 18 t
 | OML0014 | Feature | Sync automatically after edits, with a debounce |
 | OML0016 | Feature | Conflict view when both sides changed a task |
 | OML0019 | Chore | CI: run `elm-test` and an `elm-format` check on push |
+| OML0084 | Feature | Follow a thought that Emacs moved to another page or file |
+| OML0085 | Chore | Try notes with a real org-roam folder |
+| OML0086 | Bug | `:append` leaves synced tasks behind on the server |
+| OML0087 | Bug | Arrow keys then `Esc` can leave the cursor a little off |
+| OML0088 | Feature | Tap a tag to see its thoughts, dried ones too |
+| OML0089 | Chore | Split `src/Main.elm` into smaller modules |
 
 ## Not checked yet 👀
 
@@ -107,18 +113,6 @@ Every device keeps a full copy; the Mac is where they meet. Mockups: boards 18 t
 - In the light theme: the Book, an opened thought and earlier pages (the garden, Files and the folder
   screen look right).
 - A move between files followed by a real `:jmap` against the stub (OML0057); covered by tests only.
-
-## Small gaps 🤏
-
-Not tickets yet.
-
-- A thought moved to another page or file in Emacs is not followed there: the app keeps it, and the
-  file is left as it is (OML0064).
-- Notes (OML0060) are tested with a private browser folder, not a real org-roam folder. A device without the folder does not show
-  a linked note.
-- `:append` sends a page's thoughts to the new file as new tasks; any already synced stay behind on the server (OML0029).
-- Arrow keys then `Esc` while typing can leave the cursor a little off (OML0031).
-- Tags are gathered with `:tag name` in Files only. They cannot be tapped, and dried thoughts are not included (OML0044).
 
 ## Done ✅
 
@@ -444,3 +438,55 @@ and the Mac).
 - A device that was away for a long time cannot remove anything by being old.
 
 **Files:** `src/Incoming.elm`, `jmap-stub/`
+
+## OML0084: Follow a thought that Emacs moved
+
+**Type:** Feature · **Status:** Open · **Depends on:** OML0064 (done)
+
+A thought moved to another page or file in Emacs is not followed: the app keeps it, and the file is left as it is.
+
+**Acceptance**
+- The thought is where Emacs put it, once, with its links.
+
+## OML0085: Try notes with a real org-roam folder
+
+**Type:** Chore · **Status:** Open · **Depends on:** OML0082 (done)
+
+Notes are tested with a pretend folder. A device without the folder does not show a linked note.
+
+**Acceptance**
+- Preview, connect, link and read are tried on a copy of a real folder.
+
+## OML0086: `:append` and synced tasks
+
+**Type:** Bug · **Status:** Open · **Depends on:** OML0029 (done)
+
+A page's thoughts go to the new file as new tasks; any already synced stay behind on the server.
+
+**Acceptance**
+- A synced thought keeps its server task when appended.
+
+## OML0087: Cursor after arrows and `Esc`
+
+**Type:** Bug · **Status:** Open · **Depends on:** OML0031 (done)
+
+**Acceptance**
+- After moving with arrow keys, `Esc` leaves the cursor where it was moved to.
+
+## OML0088: Tap a tag
+
+**Type:** Feature · **Status:** Open · **Depends on:** OML0044 (done)
+
+Tags are gathered with `:tag name` in Files only.
+
+**Acceptance**
+- Tapping a tag lists its thoughts, dried ones included.
+
+## OML0089: Split `Main.elm`
+
+**Type:** Chore · **Status:** Open
+
+It holds about 2,400 lines.
+
+**Acceptance**
+- No change in behaviour, and the tests pass.

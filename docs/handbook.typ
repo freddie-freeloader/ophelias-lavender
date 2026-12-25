@@ -53,6 +53,8 @@
   #text(font: "Fraunces", size: 32pt)[Mental log]
   #v(-0.6em)
   #text(size: 11pt, fill: soft)[A little handbook: how to use it, and how it grows]
+  #v(-0.3em)
+  #text(size: 9pt, fill: soft)[Version 0.42]
 ]
 #v(1fr)
 #align(center, text(size: 9pt, fill: soft)[A quiet page for whatever is on your mind. Write it down, \ let it go, and find it growing when you come back.])
@@ -88,10 +90,18 @@
 
 The first thought names the page with today's date. A half-typed thought survives a reload.
 
+== When the page feels too empty
+- *Not sure where to start?* offers a few gentle starters. Nothing is written for you.
+- *Where was I?* shows your last thought and recent tags. Pick it up, or start fresh.
+
+Both appear only when you ask.
+
 == Tend it, if you like
 - *Put it somewhere* moves thoughts into a file you name.
 - *Dry* a thought to press it into the book. `u` brings it back.
 - `[[tea shelf]]` links to a thought of that name. `#home` tags one.
+
+A new thought is just a note. It becomes a TODO only if you make it one.
 
 Nothing here is a chore. Leaving a page as it is works fine.
 
@@ -119,6 +129,9 @@ Pages already on the device are added beside the others. Nothing is written over
 #phones(("sending.jpg", "Sending"), ("away.jpg", "On this device"))
 
 = Files, keys and commands
+
+The side of Files stays put while you write. Its arrow folds it into a little dock, and it stays as you left it (wide screens).
+
 
 #table(columns: (auto, 1fr),
   [`j` `k`], [down, up],
@@ -151,6 +164,8 @@ The full list is in `:help` and in the README.
 In Files: *Save a backup* downloads everything. *Read a backup* adds it in, and never writes over anything. Reading twice adds nothing.
 
 == Emacs and org-roam
+A new folder is shown to you first: nothing is written until *Connect the folder*. Your own notes can then be linked to thoughts and read, but are never changed.
+
 *Emacs folder* saves each day to `daily/YYYY-MM-DD.org` (Chromium browsers; others can download a `.zip`). Edits from Emacs are read back when you come back to the app, after a change, or on *Sync now*, matched by `:ID:`, with the Emacs version kept as `.org.bak`.
 
 == If something looks odd
@@ -245,7 +260,7 @@ devenv shell -- handbook       # this little book
 `release` replaces `site/`, which the running server reads, so it updates the live app. A change to the server also needs `garden-build` and `serve-tailnet.sh on`.
 
 == Still to grow
-- Trying drying, moving and deleting across real devices.
+- Trying moving and deleting across real devices.
 - Trying the offline copy on more phones and browsers.
 
 #v(1fr)

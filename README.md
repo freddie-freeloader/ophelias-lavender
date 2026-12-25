@@ -1,8 +1,19 @@
-# Mental log
+# Mental log 🌷
 
-An org-mode style outline that you drive with vim keys. It runs in the
-browser: the outline is written in Elm, the saved files live in DuckDB-WASM
-(in the browser's OPFS), and tasks can sync with a JMAP Task server.
+*Version 0.42 · [what's new](CHANGELOG.md)*
+
+A quiet page for whatever is on your mind. Write it down, let it go, and find it
+growing as a little garden when you come back. It is made for sensitive minds:
+nothing pops up while you write, and there are no streaks, reminders or red dates.
+
+- **Catch:** the app opens on an empty page.
+- **Garden:** your thoughts become flowers you can link, wander and dry.
+- **Files:** an org-mode style outliner with vim keys, for when you want to tend.
+- **Yours:** plain `.org` files that Emacs and org-roam can read.
+
+It runs in the browser: written in Elm, saved in DuckDB-WASM (in the browser's
+OPFS), with an optional shared garden on your own Mac and task sync with a JMAP
+Task server.
 
 ## Running it
 
@@ -75,43 +86,6 @@ The browser keeps pages for each address. In Files, **Save a backup** at the old
 one downloads everything, and **Read a backup** at the new one reads it in.
 Nothing there is written over, and reading it twice adds nothing. A half-typed
 thought and the folder connection are not in it.
-
-## Keys
-
-These are the keys of the Files room, in normal mode:
-
-| Key | Action |
-| --- | --- |
-| `j` / `k`, arrows | move down / up |
-| `G` / `g` | last / first task |
-| `o` / `O` | new task below / above, at the same level |
-| `s` | new subtask under the selected task |
-| `>` / `<` | indent / outdent the task and its subtree |
-| `Tab` | cycles indent levels (1 to 5, then back) while the outline has focus (or nothing does). Elsewhere, and for Shift-Tab, it moves keyboard focus: the side list and filters, then the outline. |
-| `e` / `E` | edit the title / the description |
-| `Enter` | cycle the state: TODO → DOING → DONE → TODO. A parent sets its whole subtree (notes under it keep theirs). |
-| `n` | turn a task into a note, or a note into a TODO. Only that item changes. |
-| `u` | undo the last change; after an append, takes the thoughts back out and brings the page back |
-| `Ctrl-r` | redo |
-| `x` or `dd` | delete the task and its subtree (it goes on a paste stack) |
-| `p` / `P` | paste the most recently deleted subtree below / above the selected task |
-| `f` | cycle the filter: all, open, done |
-| `/` | search this file: type text and Enter. Matching tasks are highlighted and the cursor goes to the first. `n` / `N` move to the next / previous match; Esc clears the search. |
-| `z` | fold or open the selected branch. A folded branch shows only its title; what is folded is remembered for each file. |
-| `Z` | zoom into the selected branch, which fills the page. Esc, or the "Whole file" button, goes back. Saving still saves the whole file. |
-| `:` | command line (Esc cancels) |
-| `?` | key help |
-
-Editing a title or description uses its own vim modes: `h`/`l` move,
-`i`/`a` insert, `I`/`A` insert at the line's start or end, `o`/`O` open a line
-(in descriptions, which are multi-line), `dd` cuts, `diw`/`daw`/`ciw` act on a
-word. `Enter` adds or saves, `Esc` cancels (or leaves insert mode first).
-In insert mode the browser types into the field itself, so a phone keyboard,
-paste, dictation and accented characters all work; outside insert mode the field
-is read-only and the vim keys above act on it. The field is labelled for screen
- readers.
-
-The command line (`:`) is a real field too, so a phone keyboard can type a command. Esc cancels it, Enter runs it.
 
 ## The rooms
 
@@ -188,6 +162,43 @@ starts as a note; `Enter` or `n` makes it a TODO. Notes show under All only, do 
 `.org` file without a keyword (and read back as notes). A task turned into a
 note stays on the server as it was, and comes back to sync if it becomes a TODO
 again. `:clear` keeps notes.
+
+## Keys
+
+These are the keys of the Files room, in normal mode:
+
+| Key | Action |
+| --- | --- |
+| `j` / `k`, arrows | move down / up |
+| `G` / `g` | last / first task |
+| `o` / `O` | new task below / above, at the same level |
+| `s` | new subtask under the selected task |
+| `>` / `<` | indent / outdent the task and its subtree |
+| `Tab` | cycles indent levels (1 to 5, then back) while the outline has focus (or nothing does). Elsewhere, and for Shift-Tab, it moves keyboard focus: the side list and filters, then the outline. |
+| `e` / `E` | edit the title / the description |
+| `Enter` | cycle the state: TODO → DOING → DONE → TODO. A parent sets its whole subtree (notes under it keep theirs). |
+| `n` | turn a task into a note, or a note into a TODO. Only that item changes. |
+| `u` | undo the last change; after an append, takes the thoughts back out and brings the page back |
+| `Ctrl-r` | redo |
+| `x` or `dd` | delete the task and its subtree (it goes on a paste stack) |
+| `p` / `P` | paste the most recently deleted subtree below / above the selected task |
+| `f` | cycle the filter: all, open, done |
+| `/` | search this file: type text and Enter. Matching tasks are highlighted and the cursor goes to the first. `n` / `N` move to the next / previous match; Esc clears the search. |
+| `z` | fold or open the selected branch. A folded branch shows only its title; what is folded is remembered for each file. |
+| `Z` | zoom into the selected branch, which fills the page. Esc, or the "Whole file" button, goes back. Saving still saves the whole file. |
+| `:` | command line (Esc cancels) |
+| `?` | key help |
+
+Editing a title or description uses its own vim modes: `h`/`l` move,
+`i`/`a` insert, `I`/`A` insert at the line's start or end, `o`/`O` open a line
+(in descriptions, which are multi-line), `dd` cuts, `diw`/`daw`/`ciw` act on a
+word. `Enter` adds or saves, `Esc` cancels (or leaves insert mode first).
+In insert mode the browser types into the field itself, so a phone keyboard,
+paste, dictation and accented characters all work; outside insert mode the field
+is read-only and the vim keys above act on it. The field is labelled for screen
+ readers.
+
+The command line (`:`) is a real field too, so a phone keyboard can type a command. Esc cancels it, Enter runs it.
 
 ## Commands
 
@@ -365,6 +376,13 @@ task made then.
 
 - `src/Main.elm`: wires keys, messages, saving and sync together.
 - `src/Model.elm`: the model and messages.
+- `src/View.elm`, `src/Rooms.elm`: which room is shown, and moving between them.
+- `src/Garden.elm`, `src/Flora.elm`, `src/Quiet.elm`: the garden, the drawn flowers and soft words.
+- `src/Earlier.elm`, `src/Book.elm`, `src/Dry.elm`: earlier pages, the book and drying.
+- `src/Links.elm`, `src/Wander.elm`: links between thoughts, and walking them.
+- `src/FilesRoom.elm`, `src/DebugView.elm`: the side of Files, and the stored rows.
+- `src/Timestamp.elm`: dates and times.
+- `src/Archive.elm`: the download of dried thoughts.
 - `src/Outline.elm`, `src/Selection.elm`, `src/Actions.elm`: the outline and its edits.
 - `src/Vim.elm`, `src/Editor.elm`, `src/FieldVim.elm`, `src/Buffer.elm`: keys and text fields.
 - `src/Commands.elm`, `src/Files.elm`: the `:` commands and file creation.
