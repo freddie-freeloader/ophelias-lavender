@@ -203,7 +203,12 @@ safeForPassword : String -> Bool
 safeForPassword address =
     case Url.fromString address of
         Just url ->
-            url.protocol == Url.Https || url.host == "127.0.0.1" || url.host == "localhost"
+            url.protocol
+                == Url.Https
+                || (url.host == "127.0.0.1")
+                || (url.host == "localhost")
+                -- Browsers keep every name under .localhost on this machine.
+                || String.endsWith ".localhost" url.host
 
         Nothing ->
             False

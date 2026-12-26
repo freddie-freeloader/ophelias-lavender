@@ -5,6 +5,7 @@
 - A **Task server** screen (`:server`) sets the server's address and sign-in.
 - `:jmap` can sign in to a task server, and syncs long lists in pieces.
 - Switching to another task server removes no thoughts.
+- Works with kernoid 0.10, also one on this machine under a `.localhost` name.
 
 ## 0.42.5 · 2026-12-26
 

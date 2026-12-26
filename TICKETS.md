@@ -83,14 +83,6 @@ Every device keeps a full copy; the Mac is where they meet. Mockups: boards 18 t
 | OML0068 | Feature | The Mac holds the shared garden |
 | OML0072 | Feature | Dried thoughts, moves and deleted pages travel too |
 
-### Next: the kernoid bridge 🌉
-
-Org thoughts as JMAP tasks on [kernoid](https://kernoid.org) 0.10. Steadiness first; the order below is the order to work in.
-
-| Step | ID | Type | Title |
-| --- | --- | --- | --- |
-| 5 | OML0094 | Feature | Sync with a real kernoid server |
-
 ### To decide 🤔
 
 | ID | Type | Title |
@@ -152,6 +144,7 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 | OML0091 | Browser tests as a safety net for sync, the outline and offline |
 | OML0092 | Typing right after `Enter` arrives in the new field |
 | OML0093 | The stub and the app speak JMAP Tasks the way kernoid 0.10 does |
+| OML0094 | Sign in to a real kernoid server, and switch servers without losing thoughts |
 | OML0095 | A change soon after a sync is sent, whatever the server's clock says |
 | OML0067 | Save a backup and read it in at a new address |
 | OML0069 | A device joins the garden |
@@ -542,7 +535,7 @@ The app and the stub speak a simpler JMAP than kernoid 0.10 (`urn:ietf:params:jm
 
 ## OML0094: Sync with a real kernoid server
 
-**Type:** Feature · **Status:** In progress · **Depends on:** OML0093
+**Type:** Feature · **Status:** Done · **Depends on:** OML0093
 
 **Acceptance**
 - Changing the server removes no thoughts: today a linked task the server does not have reads as
@@ -554,8 +547,8 @@ The app and the stub speak a simpler JMAP than kernoid 0.10 (`urn:ietf:params:jm
 - The sync tests of OML0091 also pass against a local kernoid 0.10.
 - The README says how to set it up.
 
-Done so far, against the stub: the settings screen (mockup boards 37 and 38), signing in, no removal
-on another account or server, and long lists in pieces. Left: the run against a local kernoid.
+The settings screen follows mockup boards 37 and 38. The sync tests pass against a local kernoid
+0.10 (the three tests of the stub's made-up sign-in are skipped there), and the screen signs in to it.
 
 **Files:** `src/Jmap/`, `index.html`, `devenv.nix`, `README.md`
 

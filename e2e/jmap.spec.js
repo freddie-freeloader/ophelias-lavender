@@ -1,23 +1,53 @@
 // `:jmap` against a stub of its own (see playwright.config.js). The test plays the
 // other program that changes tasks on the server.
+//
+// To run the sync tests against a real server instead, with a test account whose
+// tasks may all be destroyed:
+//   E2E_JMAP_SERVER=http://... E2E_JMAP_USER=... E2E_JMAP_PASSWORD=... e2e jmap
 const { test, expect } = require('@playwright/test');
 const { command, addThought, filesWith, newFile, thoughts, saved } = require('./helpers');
 
-const server = 'http://127.0.0.1:8048';
+const server = process.env.E2E_JMAP_SERVER ?? 'http://127.0.0.1:8048';
+const user = process.env.E2E_JMAP_USER ?? '';
+const password = process.env.E2E_JMAP_PASSWORD ?? '';
+const real = Boolean(process.env.E2E_JMAP_SERVER);
+const headers = user ? { authorization: `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}` } : {};
 
-// Every test starts with an empty server: the stub keeps its tasks for the whole run.
+// Where the server takes method calls, and for which account.
+let found;
+async function session(request) {
+  if (!found) {
+    const body = await (await request.get(`${server}/.well-known/jmap`, { headers })).json();
+    found = { apiUrl: body.apiUrl, accountId: body.primaryAccounts['urn:ietf:params:jmap:tasks'] };
+  }
+  return found;
+}
+
+// What a device needs to reach the server.
+const reach = (page) =>
+  page.addInitScript(
+    ([url, name, secret]) => {
+      localStorage.setItem('mentalLog.jmap', url);
+      if (!name) return;
+      localStorage.setItem('mentalLog.jmapUser', name);
+      localStorage.setItem('mentalLog.jmapPassword', secret);
+    },
+    [server, user, password],
+  );
+
+// Every test starts with an empty server: it keeps its tasks for the whole run.
 test.beforeEach(async ({ page, request }) => {
   const { list } = await call(request, 'Task/get', { ids: null });
   for (let i = 0; i < list.length; i += 2) {
     await call(request, 'Task/set', { destroy: list.slice(i, i + 2).map((task) => task.id) });
   }
-  await page.addInitScript((url) => localStorage.setItem('mentalLog.jmap', url), server);
+  await reach(page);
 });
 
 async function call(request, method, args) {
-  const answer = await request.post(`${server}/jmap`, {
-    data: { using: [], methodCalls: [[method, { accountId: 'A13824', ...args }, 'c1']] },
-  });
+  const { apiUrl, accountId } = await session(request);
+  const using = ['urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:tasks'];
+  const answer = await request.post(apiUrl, { headers, data: { using, methodCalls: [[method, { accountId, ...args }, 'c1']] } });
   return (await answer.json()).methodResponses[0][1];
 }
 const tasksNamed = async (request, title) =>
@@ -48,6 +78,7 @@ test('a thought becomes a task, and is not sent twice', async ({ page, request }
 });
 
 test('a task whose answer was lost is not made twice', async ({ page, request }) => {
+  const { apiUrl } = await session(request);
   await newFile(page, 'lost');
   await addThought(page, 'Post the parcel');
   await page.keyboard.press('Enter');
@@ -57,10 +88,10 @@ test('a task whose answer was lost is not made twice', async ({ page, request })
     await route.fetch();
     await route.abort();
   };
-  await page.route(`${server}/jmap`, lost);
+  await page.route(apiUrl, lost);
   await command(page, 'jmap');
   await expect(page.getByText('JMAP: no answer from the server')).toBeVisible();
-  await page.unroute(`${server}/jmap`, lost);
+  await page.unroute(apiUrl, lost);
   const [made] = await tasksNamed(request, 'Post the parcel');
 
   // The list has the task, but nothing here says it is this thought's.
@@ -157,7 +188,7 @@ test('a saved file opened on another device knows its tasks', async ({ page, req
   expect(text).toContain(':JMAP_ID:');
 
   const other = await (await browser.newContext()).newPage();
-  await other.addInitScript((url) => localStorage.setItem('mentalLog.jmap', url), server);
+  await reach(other);
   await newFile(other, 'elsewhere');
   await other.locator('input[accept=".org"]').setInputFiles({ name: 'travel.org', mimeType: 'text/plain', buffer: Buffer.from(text) });
   await expect(thoughts(other)).toHaveText(['Water the olive']);
@@ -229,7 +260,7 @@ test('more tasks than one request holds all travel', async ({ page, request }) =
 
 test('a server of another account removes no thought', async ({ page }) => {
   await synced(page, 'moving', 'Keep me');
-  const text = (await saved(page)).replace('#+JMAP_ACCOUNT: A13824', '#+JMAP_ACCOUNT: elsewhere');
+  const text = (await saved(page)).replace(/#\+JMAP_ACCOUNT: \S+/, '#+JMAP_ACCOUNT: elsewhere');
   await page.locator('input[accept=".org"]').setInputFiles({ name: 'moving.org', mimeType: 'text/plain', buffer: Buffer.from(text) });
   await expect(page.getByText(/Opened 1 item/)).toBeVisible();
   await command(page, 'jmap');
@@ -242,6 +273,7 @@ for (const [password, said] of [
   ['wrong', 'JMAP: the server did not accept the mail address and password'],
 ]) {
   test(`signing in: ${said}`, async ({ page }) => {
+    test.skip(real, 'made-up sign-in of the stub');
     await page.addInitScript((secret) => {
       localStorage.setItem('mentalLog.jmap', 'http://127.0.0.1:8051');
       localStorage.setItem('mentalLog.jmapUser', 'tester@example.test');
@@ -258,6 +290,7 @@ for (const [password, said] of [
 }
 
 test('the task server is set up on its own screen', async ({ page }) => {
+  test.skip(real, 'made-up sign-in of the stub');
   await newFile(page, 'screen');
   await addThought(page, 'Ring the dentist');
   await page.keyboard.press('Enter');

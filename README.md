@@ -331,8 +331,20 @@ Notes show only on a device with the folder connected.
 
 They stay in this browser: they are not written to org files, backups or the
 shared garden. A password is only sent over https or to this machine, and it is
-forgotten when the address changes. This has been tried with the stub, not yet
-with a real kernoid.
+forgotten when the address changes.
+
+With [kernoid](https://kernoid.org) 0.10, the address is the one you open it at,
+for example `https://login.example.org`. The mail address is your account's, and
+the app password comes from your account page there (or, for who runs the server,
+`kernoid account app-password add`). `http` works only for `127.0.0.1`,
+`localhost` and names ending in `.localhost`.
+
+To run the sync tests against a kernoid of your own, use a test account: they
+destroy all its tasks.
+
+```sh
+E2E_JMAP_SERVER=http://login.kernoid.localhost:8080 E2E_JMAP_USER=alice@firma.example E2E_JMAP_PASSWORD=… e2e jmap
+```
 
 - Each task has a link to its server task, with the local time of its last
   change and the server's time of its last change.
