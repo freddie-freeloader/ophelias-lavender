@@ -43,6 +43,13 @@
     #align(center, text(size: 8pt, fill: soft, words))
   ]))
 
+// Whole screens, for what sits at a phone's foot.
+#let screens(..shots) = grid(columns: (1fr, 1fr), column-gutter: 12pt,
+  ..shots.pos().map(((file, words)) => align(center)[
+    #block(clip: true, radius: 12pt, stroke: 0.5pt + line-c, image("img/" + file, height: 100mm, alt: words))
+    #text(size: 8pt, fill: soft, words)
+  ]))
+
 // Cover
 #v(1fr)
 #align(center)[
@@ -105,6 +112,31 @@ A new thought is just a note. It becomes a TODO only if you make it one.
 
 Nothing here is a chore. Leaving a page as it is works fine.
 
+= By touch
+
+In Files, on a touch screen or a narrow window, *tap a thought*. A bar appears under your thumb. Tap the thought again to put it away.
+
+#table(columns: (auto, 1fr),
+  [*Out* · *In*], [Move the thought, with all that is under it, out or in.],
+  [*State*], [Just a thought, To do, Doing or Done. A state also goes to the tasks under it.],
+  [*Write*], [Change its words.],
+  [*More*], [Add a step under it, write more about it, or delete it.],
+)
+
+== While you write
+The bar sits above the keyboard, with the same first three places: *Out*, *In*, *State*, then *Next* for a new thought and *Done*.
+
+== Changed your mind?
+After a move, a new state or a delete, *Undo* appears above the bar.
+
+#pagebreak()
+== The menu
+On a narrow screen, *tap the file's name*. The pencil beside it goes back to writing.
+
+#screens(("thumb.jpg", "A tapped thought"), ("menu.jpg", "The menu"))
+
+It holds *your files*, *your garden elsewhere* (shared garden, task server, Emacs folder, each with a word on how it is) and what *keeps it safe* (open an `.org` file, backups). *Done for now* is there too. Close it with *Close*, a tap outside, or `Esc`.
+
 = On all your devices
 
 Your Mac keeps one shared garden. Each device keeps its own full copy.
@@ -130,7 +162,7 @@ Pages already on the device are added beside the others. Nothing is written over
 
 = Files, keys and commands
 
-The side of Files stays put while you write. Its arrow folds it into a little dock, and it stays as you left it (wide screens).
+On a wide screen the side of Files stays put while you write. Its arrow folds it into a little dock, and it stays as you left it. On a narrow one it is the menu behind the file's name.
 
 
 #table(columns: (auto, 1fr),
@@ -161,7 +193,7 @@ The full list is in `:help` and in the README.
 = Keeping it safe
 
 == A backup
-In Files: *Save a backup* downloads everything. *Read a backup* adds it in, and never writes over anything. Reading twice adds nothing.
+In Files: *Save a backup* downloads everything. *Read a backup* (in the menu: *Save backup*, *Read backup*) adds it in, and never writes over anything. Reading twice adds nothing.
 
 == Emacs and org-roam
 A new folder is shown to you first: nothing is written until *Connect the folder*. Your own notes can then be linked to thoughts and read, but are never changed.
