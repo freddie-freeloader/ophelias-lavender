@@ -89,7 +89,6 @@ Org thoughts as JMAP tasks on [kernoid](https://kernoid.org) 0.10. Steadiness fi
 
 | Step | ID | Type | Title |
 | --- | --- | --- | --- |
-| 3 | OML0089 | Chore | Split `src/Main.elm` into smaller modules |
 | 4 | OML0093 | Chore | The stub behaves like kernoid |
 | 5 | OML0094 | Feature | Sync with a real kernoid server |
 
@@ -149,6 +148,7 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 | OML0084 | Follow a thought that Emacs moved to another page or file |
 | OML0086 | `:append` keeps a thought's server task |
 | OML0087 | Arrow keys then `Esc` leave the cursor where it was moved |
+| OML0089 | `Main.elm` is split, and talking to a JMAP server has its own module |
 | OML0090 | **Join your garden** on the writing page opens the garden screen |
 | OML0091 | Browser tests as a safety net for sync, the outline and offline |
 | OML0092 | Typing right after `Enter` arrives in the new field |
@@ -490,7 +490,7 @@ Tags are gathered with `:tag name` in Files only.
 
 ## OML0089: Split `Main.elm`
 
-**Type:** Chore · **Status:** Open · **Depends on:** OML0091
+**Type:** Chore · **Status:** Done · **Depends on:** OML0091
 
 It holds about 2,500 lines. The sync part moves out first, so that OML0093 and OML0094 have one place to change.
 

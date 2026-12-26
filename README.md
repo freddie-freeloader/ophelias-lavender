@@ -379,7 +379,10 @@ task made then.
 
 ## Project layout
 
-- `src/Main.elm`: wires keys, messages, saving and sync together.
+- `src/Main.elm`: wires keys, messages and saving together.
+- `src/Syncing.elm`: talking to the JMAP server.
+- `src/FileActions.elm`, `src/Refile.elm`: what is done to whole files, and moving a thought to another.
+- `src/Trail.elm`, `src/FieldCursor.elm`: going from flower to flower, and the field's caret.
 - `src/Model.elm`: the model and messages.
 - `src/View.elm`, `src/Rooms.elm`: which room is shown, and moving between them.
 - `src/Garden.elm`, `src/Flora.elm`, `src/Quiet.elm`: the garden, the drawn flowers and soft words.

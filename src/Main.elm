@@ -30,23 +30,20 @@ the outline is saved whenever its items change.
 import Actions
 import Archive
 import Arrive
-import Backup
 import Browser
 import Browser.Events
 import Buffer
 import Commands
 import Complete
-import Dict
 import Dry
 import Editor
+import FieldCursor
 import File
+import FileActions
 import Files
 import FolderRoom
 import GardenRoom
 import History
-import Http
-import Jmap.Client
-import Jmap.Task exposing (TaskGet)
 import Json.Decode as Decode
 import Keys
 import Links
@@ -57,15 +54,18 @@ import Org
 import Outline
 import Ports
 import ReadBack
+import Refile
 import Rooms
 import Selection exposing (moveCursor, visible)
 import Set
 import SharedGarden
 import Store
 import Sync
+import Syncing
 import Task
 import Time
 import Timestamp
+import Trail
 import View
 import Vim
 
@@ -142,30 +142,6 @@ restPage model =
         { model | resting = True, picking = False, status = "" }
 
 
-{-| `:append name`: ask for the file's saved outline. `finishMerge` adds the page to it once it arrives.
--}
-appendTo : String -> Model -> ( Model, Cmd Msg )
-appendTo raw model =
-    let
-        target =
-            Files.normalizeName raw
-    in
-    if target == "" then
-        ( { model | status = "Name the file to add to, like :append groceries" }, Cmd.none )
-
-    else if model.fileName == "" || List.isEmpty model.items then
-        ( { model | status = "Nothing to add yet: type a thought first" }, Cmd.none )
-
-    else if target == model.fileName then
-        ( { model | status = "This page is that file already" }, Cmd.none )
-
-    else if not (List.member target model.files) then
-        ( { model | status = "No file called " ++ target ++ "; pick it from the list" }, Cmd.none )
-
-    else
-        ( { model | pendingMerge = Just target, status = "Adding to " ++ target ++ "..." }, Ports.loadStored target )
-
-
 {-| The cursor goes to the thought an opened search result points at, once its file has loaded.
 -}
 selectPending : Model -> Model
@@ -195,85 +171,6 @@ findAcross raw model =
         )
 
 
-{-| Open a flower: the one before it goes on the trail, so Back returns to it.
--}
-openFlower : Int -> Model -> ( Model, Cmd Msg )
-openFlower id model =
-    case itemById id model of
-        Nothing ->
-            ( model, Cmd.none )
-
-        Just item ->
-            ( { model
-                | flower = Just id
-                , flowerTrail = trailFrom model
-                , backlinks = []
-                , linkedAway = []
-                , picking = False
-                , noteQuery = Nothing
-
-                -- A flower opened from the garden starts off the paths.
-                , wandering = model.wandering && model.flower /= Nothing
-              }
-            , requestLinks item
-            )
-
-
-{-| The trail once the open flower has been left: each step is its file and its id.
--}
-trailFrom : Model -> List ( String, Int )
-trailFrom model =
-    case model.flower of
-        Just open ->
-            ( model.fileName, open ) :: model.flowerTrail
-
-        Nothing ->
-            []
-
-
-backFlower : Model -> ( Model, Cmd Msg )
-backFlower model =
-    case model.flowerTrail of
-        ( file, previous ) :: rest ->
-            if file == model.fileName then
-                openFlowerAt previous { model | flowerTrail = rest }
-
-            else
-                ( { model | pendingShow = Just (ShowOnTrail previous rest) }, Ports.loadStored file )
-
-        [] ->
-            ( { model | flower = Nothing, backlinks = [], linkedAway = [] }, Cmd.none )
-
-
-openFlowerAt : Int -> Model -> ( Model, Cmd Msg )
-openFlowerAt id model =
-    case itemById id model of
-        Nothing ->
-            ( { model | flower = Nothing, backlinks = [], linkedAway = [] }, Cmd.none )
-
-        Just item ->
-            ( { model | flower = Just id, backlinks = [], linkedAway = [] }, requestLinks item )
-
-
-{-| Ask what mentions this thought, and where the thoughts it links to are.
--}
-requestLinks : Outline.Item -> Cmd Msg
-requestLinks item =
-    Cmd.batch
-        [ if item.orgId == "" then
-            Cmd.none
-
-          else
-            Ports.backlinksOf item.orgId
-        , case Links.targetIds (item.title ++ " " ++ item.description) of
-            [] ->
-                Cmd.none
-
-            targets ->
-                Ports.linkedTo targets
-        ]
-
-
 {-| The Book's plant: the dried thoughts come back to the end of the page, at the top level.
 -}
 plant : Int -> Model -> Model
@@ -299,175 +196,6 @@ plant stamp model =
                     , resting = False
                     , status = "Planted it again at the end of the page"
                 }
-
-
-{-| `:refile name`: move the selected thought, with everything under it, to another
-saved file. Its server task and links move with it. The file is loaded first.
--}
-refileTo : String -> Model -> ( Model, Cmd Msg )
-refileTo raw model =
-    let
-        wanted =
-            String.trim raw
-
-        matching =
-            List.filter (\name -> String.contains (String.toLower wanted) (String.toLower name)) model.files
-
-        target =
-            if List.member (Files.normalizeName wanted) model.files then
-                Files.normalizeName wanted
-
-            else
-                case matching of
-                    [ only ] ->
-                        only
-
-                    _ ->
-                        ""
-    in
-    if wanted == "" then
-        ( { model | status = "Refile to which file? Type its name, like :refile home. Files: " ++ String.join ", " model.files }, Cmd.none )
-
-    else if target == "" then
-        ( { model | status = "No single file matches " ++ wanted ++ ". Files: " ++ String.join ", " model.files }, Cmd.none )
-
-    else if target == model.fileName then
-        ( { model | status = "That is the file it is in already" }, Cmd.none )
-
-    else
-        case Selection.selectedItem model of
-            Nothing ->
-                ( { model | status = "Nothing to refile" }, Cmd.none )
-
-            Just item ->
-                ( { model | pendingRefile = Just ( target, item.id ), status = "Refiling " ++ Links.display item.title ++ " to " ++ target ++ "..." }
-                , Ports.loadStored target
-                )
-
-
-{-| The file a refile is moving into has loaded: the thought and everything under
-it are appended to it, with new ids there, and taken out of this page. `u` takes it back.
--}
-finishRefile : String -> Int -> Decode.Value -> Model -> ( Model, Cmd Msg )
-finishRefile target id value model =
-    let
-        cleared =
-            { model | pendingRefile = Nothing }
-    in
-    case Decode.decodeValue Store.storedDecoder value of
-        Err _ ->
-            ( { cleared | status = "Could not read " ++ target }, Cmd.none )
-
-        Ok stored ->
-            let
-                index =
-                    Dry.indexOf id model.items
-            in
-            if stored.file /= target then
-                ( model, Cmd.none )
-
-            else if index < 0 then
-                ( { cleared | status = "That thought is gone" }, Cmd.none )
-
-            else
-                let
-                    block =
-                        Outline.subtree index model.items
-
-                    oldIds =
-                        List.map .id block
-
-                    start =
-                        Store.nextIdAfter (stored.items ++ Store.driedItems stored.dried)
-
-                    newIds =
-                        List.range start (start + List.length block - 1)
-
-                    renumbered =
-                        List.map2 (\item newId -> { item | id = newId }) block newIds
-
-                    leaving =
-                        List.filterMap (\oldId -> Dict.get oldId model.links) oldIds
-
-                    movedLinks =
-                        List.map2 Tuple.pair oldIds newIds
-                            |> List.filterMap
-                                (\( oldId, newId ) ->
-                                    Dict.get oldId model.links |> Maybe.map (\link -> ( newId, link ))
-                                )
-                            |> Dict.fromList
-
-                    targetItems =
-                        stored.items ++ Outline.rebase 1 renumbered
-
-                    -- A thought coming back is no longer remembered as gone.
-                    targetLinks =
-                        Dict.union movedLinks
-                            (Dict.filter (\key link -> key >= 0 || not (List.any (\gone -> gone.remoteId == link.remoteId) leaving)) stored.links)
-
-                    record =
-                        { target = target
-                        , targetItems = stored.items
-                        , targetLinks = stored.links
-                        , targetPreamble = stored.preamble
-                        , targetFolded = stored.folded
-                        , targetDried = stored.dried
-                        , pageName = model.fileName
-                        , pageItems = model.items
-                        , pageLinks = model.links
-                        , pagePreamble = model.preamble
-                        , pageCapturing = model.capturing
-                        , pageDried = model.dried
-                        }
-
-                    blockIds =
-                        Set.fromList oldIds
-
-                    moved =
-                        Selection.moveCursor 0
-                            { model
-                                | pendingRefile = Nothing
-                                , items = Outline.deleteSubtree index model.items
-                                , links = Sync.movedAway leaving (Dict.filter (\key _ -> not (Set.member key blockIds)) model.links)
-                                , appended = Just record
-                                , status = "Moved to " ++ target ++ ". u takes it back"
-                            }
-
-                    updated =
-                        History.clear
-                            (if model.resting then
-                                -- The open thought has left this page, so show the garden.
-                                { moved
-                                    | flower = Nothing
-                                    , flowerTrail = []
-                                    , backlinks = []
-                                    , linkedAway = []
-                                    , picking = False
-                                    , pickedFile = ""
-                                    , files =
-                                        if List.member target moved.files then
-                                            moved.files
-
-                                        else
-                                            List.sort (target :: moved.files)
-                                }
-
-                             else
-                                moved
-                            )
-                in
-                ( updated
-                , Cmd.batch
-                    [ Ports.saveItems (Store.encodeSave target stored.preamble (Set.fromList stored.folded) stored.dried targetItems targetLinks)
-                    , Ports.saveItems (Store.encodeSave updated.fileName updated.preamble updated.folded updated.dried updated.items updated.links)
-                    ]
-                )
-
-
-itemById : Int -> Model -> Maybe Outline.Item
-itemById id model =
-    List.filter (\item -> item.id == id) model.items
-        |> List.head
 
 
 {-| `z`, or the fold mark on a branch: close the branch, or open it again.
@@ -538,311 +266,6 @@ searchFor text model =
         }
 
 
-{-| `:delete`: ask first. The next key answers: `y` deletes, any other key keeps the file.
--}
-askDelete : Model -> ( Model, Cmd Msg )
-askDelete model =
-    if model.fileName == "" then
-        ( { model | status = "Nothing to delete: this page is not saved yet" }, Cmd.none )
-
-    else
-        ( { model
-            | confirmDelete = True
-            , status =
-                "Delete "
-                    ++ model.fileName
-                    ++ "? Its thoughts leave this browser; "
-                    ++ (if List.isEmpty model.dried then
-                            ""
-
-                        else
-                            "its dried thoughts stay in the book; "
-                       )
-                    ++ "its tasks on the server are kept. y deletes, any other key keeps it."
-          }
-        , Cmd.none
-        )
-
-
-answerDelete : String -> Model -> ( Model, Cmd Msg )
-answerDelete key model =
-    if key == "y" then
-        deleteCurrent model
-
-    else
-        ( { model | confirmDelete = False, status = "Kept " ++ model.fileName }, Cmd.none )
-
-
-{-| Remove the open file from this browser, then open the next file in the list. With no
-file left, the page is empty and the next thought starts a new one. The page is emptied
-first, so a later save cannot write the removed file back.
--}
-deleteCurrent : Model -> ( Model, Cmd Msg )
-deleteCurrent model =
-    let
-        gone =
-            model.fileName
-
-        others =
-            List.filter (\file -> file /= gone && file /= "") model.files
-
-        -- Dried thoughts stay in the book, under a name no file has, so that a new
-        -- file with the old name cannot write over them.
-        ( remaining, keepDried ) =
-            if List.isEmpty model.dried then
-                ( others, Cmd.none )
-
-            else
-                let
-                    name =
-                        keptName gone others
-
-                    driedIds =
-                        Set.fromList (List.map .id (Store.driedItems model.dried))
-                in
-                ( List.sort (name :: others)
-                , Ports.saveItems (Store.encodeSave name "" Set.empty model.dried [] (Dict.filter (\id _ -> Set.member id driedIds) model.links))
-                )
-
-        emptied =
-            History.clear
-                { model
-                    | fileName = ""
-                    , items = []
-                    , links = Dict.empty
-                    , preamble = ""
-                    , dried = []
-                    , folded = Set.empty
-                    , cursor = 0
-                    , nextId = 1
-                    , capturing = True
-                    , mode = Normal
-                    , confirmDelete = False
-                    , appended = Nothing
-                    , pendingOpen = Nothing
-                    , files = remaining
-                }
-    in
-    case others of
-        [] ->
-            ( { emptied | status = "Deleted " ++ gone ++ ". No files are left; type a thought to start one" }
-            , Cmd.batch [ keepDried, Ports.deleteFile gone ]
-            )
-
-        next :: _ ->
-            ( { emptied | status = "Deleted " ++ gone ++ "; opening " ++ next }
-            , Cmd.batch [ keepDried, Ports.deleteFile gone, Ports.loadStored next ]
-            )
-
-
-{-| The name that holds a deleted file's dried thoughts: `home (deleted).org`,
-with a number when that is taken.
--}
-keptName : String -> List String -> String
-keptName gone taken =
-    let
-        stem =
-            if String.endsWith ".org" gone then
-                String.dropRight 4 gone
-
-            else
-                gone
-
-        try number =
-            let
-                name =
-                    stem
-                        ++ (if number == 1 then
-                                " (deleted).org"
-
-                            else
-                                " (deleted " ++ String.fromInt number ++ ").org"
-                           )
-            in
-            if List.member name taken then
-                try (number + 1)
-
-            else
-                name
-    in
-    try 1
-
-
-{-| `:rename name`: the saved file gets a new name, and keeps its thoughts, links and order.
-The new name is saved by the usual change-of-name save; the old saved copy is removed.
--}
-renameFileTo : String -> Model -> ( Model, Cmd Msg )
-renameFileTo raw model =
-    let
-        name =
-            Files.normalizeName raw
-    in
-    if name == "" then
-        ( { model | status = "Name the file, like :rename ideas" }, Cmd.none )
-
-    else if model.fileName == "" then
-        ( { model | status = "Nothing to rename yet: type a thought first" }, Cmd.none )
-
-    else if List.member name model.files then
-        ( { model | status = name ++ " already exists; pick it from the list" }, Cmd.none )
-
-    else
-        renameFile name model
-
-
-{-| Move the file to `name` (already checked): the list, the page name and the saved copy.
--}
-renameFile : String -> Model -> ( Model, Cmd Msg )
-renameFile name model =
-    let
-        oldName =
-            model.fileName
-    in
-    ( { model
-        | fileName = name
-        , files = Load.addFile name (List.filter (\file -> file /= oldName) model.files)
-        , status = "Renamed " ++ oldName ++ " to " ++ name
-      }
-    , Ports.deleteFile oldName
-    )
-
-
-{-| `:keep name`: the page becomes a saved file of its own, with all its thoughts. The dated
-page leaves the file list, and its saved copy is removed. A name already in the list is
-refused, with a hint to use `:append`. The change of name saves the new file.
--}
-keepAs : String -> Model -> ( Model, Cmd Msg )
-keepAs raw model =
-    let
-        name =
-            Files.normalizeName raw
-
-        oldName =
-            model.fileName
-    in
-    if name == "" then
-        ( { model | status = "Name the file to keep this page as, like :keep ideas" }, Cmd.none )
-
-    else if oldName == "" || List.isEmpty model.items then
-        ( { model | status = "Nothing to keep yet: type a thought first" }, Cmd.none )
-
-    else if List.member name model.files then
-        ( { model | status = name ++ " already exists; use :append " ++ name ++ " to add to it" }, Cmd.none )
-
-    else
-        let
-            ( kept, cmd ) =
-                renameFile name model
-        in
-        ( { kept | capturing = False, status = "Kept the page as " ++ name }, cmd )
-
-
-{-| Add this page's thoughts to the end of a saved file, and open that file with them.
-The page's own saved copy is removed, and the add is kept so that `u` can take it back
-(see `undoOrTakeBack`). The file's saved outline arrives on `ItemsLoaded`.
--}
-finishMerge : String -> Decode.Value -> Model -> ( Model, Cmd Msg )
-finishMerge target value model =
-    case Decode.decodeValue Store.storedDecoder value of
-        Ok stored ->
-            if stored.file /= target then
-                ( model, Cmd.none )
-
-            else
-                let
-                    count =
-                        List.length model.items
-
-                    oldName =
-                        model.fileName
-
-                    merged =
-                        Load.mergeInto model.items stored
-
-                    dried =
-                        Load.mergeDried model.dried merged stored
-
-                    links =
-                        Load.appendedLinks merged dried stored model
-
-                    opened =
-                        History.clear
-                            { model
-                                | pendingMerge = Nothing
-                                , resting = False
-                                , picking = False
-                                , pickedFile = ""
-                                , fileName = target
-                                , items = merged
-                                , links = links
-                                , preamble = stored.preamble
-                                , folded = Set.fromList stored.folded
-                                , dried = dried
-                                , zoomed = Nothing
-                                , cursor = 0
-                                , files = List.filter (\name -> name /= oldName) model.files
-                                , capturing = False
-                                , mode = Normal
-                                , field = Buffer.empty
-                                , appended = Just (Load.appendedFrom stored model)
-                                , status =
-                                    "Added "
-                                        ++ String.fromInt count
-                                        ++ (if count == 1 then
-                                                " thought"
-
-                                            else
-                                                " thoughts"
-                                           )
-                                        ++ " to "
-                                        ++ target
-                                        ++ ". u takes them back out"
-                            }
-                in
-                ( opened
-                , Cmd.batch
-                    [ Ports.saveItems (Store.encodeSave target stored.preamble (Set.fromList stored.folded) dried merged links)
-                    , Ports.deleteFile oldName
-                    ]
-                )
-
-        Err _ ->
-            ( { model | pendingMerge = Nothing, status = "Could not read " ++ target }, Cmd.none )
-
-
-{-| Save what a backup holds and this browser does not, beside what is here.
--}
-readBackup : Decode.Value -> Model -> ( Model, Cmd Msg )
-readBackup value model =
-    case ( model.backup, Decode.decodeValue (Decode.list Store.storedDecoder) value ) of
-        ( Just text, Ok here ) ->
-            case Backup.plan model.files here text of
-                Ok found ->
-                    ( { model
-                        | backup = Nothing
-                        , files = List.foldl (.file >> Load.addFile) model.files found
-                        , status =
-                            if List.isEmpty found then
-                                "Everything in that backup is here already"
-
-                            else
-                                "Brought in " ++ String.fromInt (List.length found) ++ " from the backup"
-                      }
-                    , Cmd.batch (List.map saveStored found)
-                    )
-
-                Err why ->
-                    ( { model | backup = Nothing, status = why }, Cmd.none )
-
-        _ ->
-            ( { model | backup = Nothing, status = "Could not read the backup" }, Cmd.none )
-
-
-saveStored : Store.Stored -> Cmd Msg
-saveStored stored =
-    Ports.saveItems (Store.encodeSave stored.file stored.preamble (Set.fromList stored.folded) stored.dried stored.items stored.links)
-
-
 {-| `u`: undo the latest edit. When there is none left, take back the latest append to a file.
 -}
 undoOrTakeBack : Model -> ( Model, Cmd Msg )
@@ -876,7 +299,7 @@ keepAppend before after =
 -}
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
-    if blockedBySync msg model then
+    if Syncing.blocks msg model then
         ( { model | status = "Syncing... edits wait until it is done" }, Cmd.none )
 
     else if msg == KeyPressed "Enter" || msg == KeyPressed "Escape" || msg == KeyPressed "ArrowUp" || msg == KeyPressed "ArrowDown" then
@@ -971,7 +394,7 @@ applyMsg msg model =
             Rooms.keepCatching stamped
     in
     ( keepAppend model settledIn
-    , Cmd.batch [ cmd, fieldCursorFor msg model settledIn ]
+    , Cmd.batch [ cmd, FieldCursor.fieldCursorFor msg model settledIn ]
     )
 
 
@@ -1021,105 +444,11 @@ leavesThought msg =
             False
 
 
-{-| After typing, the browser's field already holds the text and caret, so nothing is sent
-back: a late caret would jump the cursor during fast typing.
--}
-fieldCursorFor : Msg -> Model -> Model -> Cmd Msg
-fieldCursorFor msg before after =
-    case msg of
-        FieldTyped _ _ ->
-            Cmd.none
-
-        -- The browser's caret is already there.
-        CaretMoved _ ->
-            Cmd.none
-
-        _ ->
-            fieldCursorCmd before after
-
-
-{-| Keep the browser's field in step: its caret follows the model, and it takes focus
-when a field is opened for typing. Only sent when the field's state changed.
--}
-isCommand : Model -> Bool
-isCommand model =
-    case model.mode of
-        Command _ ->
-            True
-
-        _ ->
-            False
-
-
-fieldCursorCmd : Model -> Model -> Cmd Msg
-fieldCursorCmd before after =
-    let
-        shown m =
-            case m.mode of
-                Insert ->
-                    True
-
-                Editing _ _ ->
-                    True
-
-                Command _ ->
-                    True
-
-                _ ->
-                    False
-
-        caretOf m =
-            case m.mode of
-                Command line ->
-                    String.length line
-
-                _ ->
-                    Buffer.caret m.field
-
-        -- A new session is a new field element: after Enter adds a thought, or when a mode opens one.
-        opened =
-            before.mode /= after.mode || not before.fieldInsert || before.nextId /= after.nextId
-
-        changed =
-            (before.mode /= after.mode)
-                || (before.fieldInsert /= after.fieldInsert)
-                || (caretOf before /= caretOf after)
-                || (Buffer.toString before.field /= Buffer.toString after.field)
-    in
-    if shown after && changed then
-        Ports.fieldCursor { caret = caretOf after, focus = opened && (after.fieldInsert || isCommand after) }
-
-    else
-        Cmd.none
-
-
 {-| Leaving the garden screen. On the writing page, `Rooms.keepCatching` then opens the field.
 -}
 closeGarden : Model -> Model
 closeGarden model =
     { model | gardenOpen = False }
-
-
-{-| While a sync runs, the file's outline must not change under it, so edits and
-file loads wait. Switching files is allowed; the sync then notices and stops.
--}
-blockedBySync : Msg -> Model -> Bool
-blockedBySync msg model =
-    case ( model.syncing, msg ) of
-        ( Just _, KeyPressed _ ) ->
-            True
-
-        ( Just _, ClickedNew ) ->
-            True
-
-        ( Just _, FileChosen _ ) ->
-            True
-
-        ( Just _, FieldTyped _ _ ) ->
-            True
-
-        _ ->
-            False
 
 
 updateNow : Msg -> Model -> ( Model, Cmd Msg )
@@ -1327,10 +656,10 @@ step msg model =
         ItemsLoaded value ->
             case ( model.pendingRefile, model.pendingMerge ) of
                 ( Just ( target, id ), _ ) ->
-                    finishRefile target id value model
+                    Refile.finishRefile target id value model
 
                 ( Nothing, Just target ) ->
-                    finishMerge target value model
+                    FileActions.finishMerge target value model
 
                 ( Nothing, Nothing ) ->
                     let
@@ -1345,7 +674,7 @@ step msg model =
                             in
                             case shown.flower of
                                 Just id ->
-                                    openFlowerAt id shown
+                                    Trail.openFlowerAt id shown
 
                                 Nothing ->
                                     ( shown, cmd )
@@ -1354,7 +683,7 @@ step msg model =
                             ( selectPending loaded, Cmd.batch [ cmd, Ports.loadDraft loaded.fileName ] )
 
         FoldClicked id ->
-            ( case itemById id model of
+            ( case Trail.itemById id model of
                 Just item ->
                     foldItem item model
 
@@ -1364,7 +693,7 @@ step msg model =
             )
 
         ZoomClicked id ->
-            ( case itemById id model of
+            ( case Trail.itemById id model of
                 Just item ->
                     zoomInto item model
 
@@ -1377,7 +706,7 @@ step msg model =
             ( zoomOut model, Cmd.none )
 
         OpenFlower id ->
-            openFlower id { model | readingNote = Nothing }
+            Trail.openFlower id { model | readingNote = Nothing }
 
         ConnectThought itemId otherId ->
             case List.filter (\item -> item.id == otherId) model.items of
@@ -1405,10 +734,10 @@ step msg model =
                     ( model, Cmd.none )
 
         ChooseSuggestion id ->
-            openFlower id model
+            Trail.openFlower id model
 
         BackFlower ->
-            backFlower { model | picking = False, noteQuery = Nothing, readingNote = Nothing }
+            Trail.backFlower { model | picking = False, noteQuery = Nothing, readingNote = Nothing }
 
         BacklinksFound value ->
             case Decode.decodeValue Store.hitsDecoder value of
@@ -1456,7 +785,7 @@ step msg model =
 
         PickUp file id ->
             if file == model.fileName then
-                openFlower id { model | whereWasI = False, resting = True }
+                Trail.openFlower id { model | whereWasI = False, resting = True }
 
             else
                 ( { model | whereWasI = False, pendingShow = Just (ShowFlower id) }, Ports.loadStored file )
@@ -1696,10 +1025,10 @@ step msg model =
                             ( opened, Cmd.none )
 
                         Nothing ->
-                            openFlower id model
+                            Trail.openFlower id model
 
                 else
-                    ( { model | pendingShow = Just (ShowOnTrail id (trailFrom model)) }, Ports.loadStored file )
+                    ( { model | pendingShow = Just (ShowOnTrail id (Trail.trailFrom model)) }, Ports.loadStored file )
 
             else if file == model.fileName then
                 ( Selection.selectById id { model | results = Nothing }, Cmd.none )
@@ -1753,7 +1082,7 @@ step msg model =
                 )
 
             else
-                keepAs name { model | picking = False, pickedFile = "" }
+                FileActions.keepAs name { model | picking = False, pickedFile = "" }
 
         KeyPressed key ->
             if model.choosingStarter || model.whereWasI then
@@ -1796,19 +1125,19 @@ step msg model =
             ( { model | backup = Just text, status = "Reading the backup..." }, Ports.gatherFiles () )
 
         FilesGathered value ->
-            readBackup value model
+            FileActions.readBackup value model
 
         IncomingWanted value ->
             case ReadBack.readBack value model of
                 Just ( next, saves, reply ) ->
-                    ( next, Cmd.batch (Ports.incomingDone reply :: List.map saveStored saves) )
+                    ( next, Cmd.batch (Ports.incomingDone reply :: List.map FileActions.saveStored saves) )
 
                 Nothing ->
                     ( model, Cmd.none )
 
         TakeBackIncoming ->
             ReadBack.takeBack model
-                |> Tuple.mapSecond (List.map saveStored >> Cmd.batch)
+                |> Tuple.mapSecond (List.map FileActions.saveStored >> Cmd.batch)
 
         OpenGarden ->
             ( { model | gardenOpen = True, mode = Normal }, Ports.gardenDo "look" )
@@ -1831,7 +1160,7 @@ step msg model =
         SyncApply value ->
             case Arrive.apply value model of
                 Just ( next, saves, deletes ) ->
-                    ( next, Cmd.batch (Ports.syncApplied True :: List.map saveStored saves ++ List.map Ports.deleteFile deletes) )
+                    ( next, Cmd.batch (Ports.syncApplied True :: List.map FileActions.saveStored saves ++ List.map Ports.deleteFile deletes) )
 
                 Nothing ->
                     ( model, Ports.syncApplied False )
@@ -1989,43 +1318,10 @@ step msg model =
             ( { model | zone = zone }, Cmd.none )
 
         SyncFetched result ->
-            case result of
-                Ok ( session, response ) ->
-                    if not (syncingHere model) then
-                        ( { model | syncing = Nothing, status = "Sync stopped: you switched files, so nothing was sent" }, Cmd.none )
-
-                    else
-                        let
-                            plan =
-                                Sync.plan { nextId = model.nextId, listId = Jmap.Client.listIdOf model.fileName, kept = Set.fromList (List.map .id (Store.driedItems model.dried)) } model.items model.links response.tasks
-                        in
-                        if List.isEmpty plan.writes then
-                            ( finishSync plan Nothing model, Cmd.none )
-
-                        else
-                            ( { model | status = "Sending " ++ String.fromInt (List.length plan.writes) ++ " change(s) to the JMAP stub..." }
-                            , Task.attempt (SyncWritten plan) (Jmap.Client.setTasks session plan.writes)
-                            )
-
-                Err error ->
-                    ( { model | syncing = Nothing, status = "JMAP: " ++ Jmap.Client.describeError error }, Cmd.none )
+            Syncing.fetched result model
 
         SyncWritten plan result ->
-            case result of
-                Ok written ->
-                    if syncingHere model then
-                        ( finishSync plan (Just written) model, Cmd.none )
-
-                    else
-                        ( { model
-                            | syncing = Nothing
-                            , status = "Changes were sent, but you switched files before they were recorded. Run :jmap in that file again."
-                          }
-                        , Cmd.none
-                        )
-
-                Err error ->
-                    ( { model | syncing = Nothing, status = "JMAP: " ++ Jmap.Client.describeError error ++ " (nothing changed here)" }, Cmd.none )
+            ( Syncing.written plan result model, Cmd.none )
 
 
 {-| Esc on the rest screen: an open thought in the book closes first, then the book,
@@ -2045,7 +1341,7 @@ leaveRest model =
                 leaveBook model
 
             ( _, False, Just _ ) ->
-                backFlower model
+                Trail.backFlower model
 
             ( _, False, Nothing ) ->
                 ( { model | resting = False, picking = False }, Cmd.none )
@@ -2102,7 +1398,7 @@ handleKey key model =
             ( model, Cmd.none )
 
     else if model.confirmDelete then
-        answerDelete key model
+        FileActions.answerDelete key model
 
     else
         handleTypedKey key model
@@ -2289,25 +1585,19 @@ commandKey key line model =
                     ( { left | debug = Loading, status = "Reading the store..." }, Ports.requestDebug () )
 
                 Commands.Jmap ->
-                    if model.fileName == "" then
-                        ( { left | status = "This page is not saved yet: type a thought first, then sync" }, Cmd.none )
-
-                    else
-                        ( { left | status = "Syncing tasks with the JMAP stub...", syncing = Just model.fileName }
-                        , Task.attempt SyncFetched (syncRequest model.jmapUrl model.fileName (Dict.values model.links |> List.filterMap .remoteId))
-                        )
+                    Syncing.start left
 
                 Commands.Append name ->
-                    appendTo name left
+                    FileActions.appendTo name left
 
                 Commands.Keep name ->
-                    keepAs name left
+                    FileActions.keepAs name left
 
                 Commands.Rename name ->
-                    renameFileTo name left
+                    FileActions.renameFileTo name left
 
                 Commands.Delete ->
-                    askDelete left
+                    FileActions.askDelete left
 
                 Commands.Search text ->
                     ( searchFor text left, Cmd.none )
@@ -2363,7 +1653,7 @@ commandKey key line model =
                         ( { left | results = Just { query = "#" ++ tag, hits = [] }, status = "Searching the tags..." }, Ports.findTag tag )
 
                 Commands.Refile name ->
-                    refileTo name left
+                    Refile.refileTo name left
 
                 command ->
                     ( Commands.run command left, Cmd.none )
@@ -2440,84 +1730,6 @@ draftDecoder =
     Decode.map2 (\file text -> { file = file, text = text })
         (Decode.field "file" Decode.string)
         (Decode.field "text" Decode.string)
-
-
-{-| Connect to the server, then read the file's task list, and the tasks it
-already links to (which may be in another list). The session goes with the
-tasks, so that the writes can be sent to the same account.
--}
-syncRequest : String -> String -> List String -> Task.Task Http.Error ( Jmap.Client.Session, TaskGet )
-syncRequest base file linkedIds =
-    Jmap.Client.connect base
-        |> Task.andThen
-            (\connected ->
-                let
-                    session =
-                        Jmap.Client.inTaskList (Jmap.Client.listIdOf file) connected
-
-                    linked =
-                        if List.isEmpty linkedIds then
-                            Task.succeed []
-
-                        else
-                            Jmap.Client.getTasksByIds session linkedIds |> Task.map .tasks
-                in
-                Task.map2
-                    (\listed known ->
-                        ( session
-                        , { listed
-                            | tasks = listed.tasks ++ List.filter (\task -> not (List.any (\seen -> seen.id == task.id) listed.tasks)) known
-                          }
-                        )
-                    )
-                    (Jmap.Client.getTasks session)
-                    linked
-            )
-
-
-{-| Whether the file being edited is the one the running sync started on.
--}
-syncingHere : Model -> Bool
-syncingHere model =
-    model.syncing == Just model.fileName
-
-
-{-| Apply a sync plan to the model, with the server's answer to its writes if
-there were any. The status line says what changed.
--}
-finishSync : Sync.Plan -> Maybe Jmap.Client.SetResult -> Model -> Model
-finishSync plan written model =
-    let
-        links =
-            case written of
-                Just result ->
-                    Sync.applyResult plan.creates result plan.links
-
-                Nothing ->
-                    plan.links
-
-        sent =
-            List.length plan.writes
-
-        refused =
-            Maybe.map .refused written |> Maybe.withDefault 0
-
-        note =
-            if refused == 0 then
-                ""
-
-            else
-                ", " ++ String.fromInt refused ++ " refused"
-    in
-    Selection.moveCursor 0
-        { model
-            | items = plan.items
-            , links = links
-            , nextId = plan.nextId
-            , syncing = Nothing
-            , status =
-                "Synced: " ++ String.fromInt sent ++ " sent, " ++ String.fromInt plan.pulled ++ " pulled, " ++ String.fromInt plan.dropped ++ " removed" ++ note
-        }
 
 
 {-| Keep the list of files up to date with the file being edited. The list
