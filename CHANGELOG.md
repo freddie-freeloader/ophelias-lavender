@@ -1,6 +1,6 @@
 # Changelog 🌷
 
-## Unreleased
+## 0.42.8 · 2026-12-26
 
 - On a phone, tap the file's name for your files and everything else; nothing
   sits under the list any more.
