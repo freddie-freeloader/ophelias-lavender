@@ -211,11 +211,13 @@ A new folder is shown to you first: nothing is written until *Connect the folder
 
 = Architecture
 
-#let node(title, note, c: sage) = block(width: 100%, fill: sheet, stroke: 0.8pt + c, radius: 10pt, inset: 8pt,
+// The drawing sits a little closer than the rest, so it stays on one page.
+#let node(title, note, c: sage) = block(width: 100%, fill: sheet, stroke: 0.8pt + c, radius: 10pt, inset: (x: 8pt, y: 5pt),
   align(center)[#text(weight: 600, title) \ #text(size: 8pt, fill: soft, note)])
 #let down(words) = align(center, text(size: 8pt, fill: line-c)[↕ #words])
 
 #card[
+  #set block(spacing: 0.7em)
   #align(center, text(size: 8pt, fill: soft)[IN THE BROWSER, ON EACH DEVICE])
   #node("Elm app", "src/ · the model, rooms, keys and the merge rules")
   #down("ports")
@@ -230,6 +232,7 @@ A new folder is shown to you first: nothing is written until *Connect the folder
 #down("HTTPS, inside your tailnet only")
 // The service worker (sw.js) keeps the app itself on the device.
 #card[
+  #set block(spacing: 0.7em)
   #align(center, text(size: 8pt, fill: soft)[ON THE MAC])
   #node("tailscale serve", "offers the server to your own devices", c: lilac)
   #down("127.0.0.1:8010")
@@ -240,6 +243,7 @@ A new folder is shown to you first: nothing is written until *Connect the folder
     node("garden.json", "plus daily copies", c: blush))
 ]
 
+#pagebreak()
 == Where to look
 #table(columns: (auto, 1fr),
   [`Main`, `Model`, `View`], [wiring, state, screens],
