@@ -30,6 +30,7 @@ type Command
     | Archive
     | Book
     | Garden String
+    | Server
     | Suggest String
     | Tag String
     | Refile String
@@ -101,6 +102,9 @@ parse line =
 
             else if String.startsWith "find " other then
                 Find (String.dropLeft 5 other |> String.trim)
+
+            else if other == "server" then
+                Server
 
             else if String.startsWith "garden " other then
                 Garden (String.dropLeft 7 other |> String.trim)
@@ -191,6 +195,10 @@ run command model =
 
         Refile _ ->
             -- Moves the selected thought to another file, so the app does it (see Main.refileTo).
+            model
+
+        Server ->
+            -- Opens the task server's screen, so the app does it.
             model
 
         Help ->

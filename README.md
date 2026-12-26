@@ -210,6 +210,7 @@ Type `:` then one of:
 | --- | --- |
 | `:w` | save the current file as a download (named after the current file) |
 | `:new name` | start a new, empty file. `.org` is added when missing; an existing name is refused. |
+| `:server` | the Task server screen: address, mail address and app password |
 | `:delete` | delete the open file from this browser, after asking. `y` deletes; any other key keeps it. Its tasks on the server are kept, not deleted. Its dried thoughts stay in the book, under `name (deleted)`. The next file in the list opens, or the page is empty when none is left. |
 | `:rename name` | give the saved file a new name, keeping its thoughts, links and order. A name that already exists is refused. |
 | `:keep name` | keep this page as `name.org`, with all its thoughts. The dated page leaves the file list. A name that already exists is refused, and `:append` is suggested. |
@@ -320,9 +321,18 @@ Notes show only on a device with the folder connected.
 
 ## Sync with a JMAP Task server
 
-`:jmap` syncs the current file's tasks with the server at
-http://127.0.0.1:8090. (To use another address, set `mentalLog.jmap` in the
-browser's local storage.)
+`:jmap` syncs the current file's tasks with your task server. Set it up on the
+**Task server** screen (the tile in Files, or `:server`):
+
+- **Address**: where the server is. Without one, http://127.0.0.1:8090 (the stub).
+- **Mail address** and **App password**, if the server asks for a sign-in.
+- **Save and sync** keeps them and syncs the current file.
+  **Forget on this device** removes all three.
+
+They stay in this browser: they are not written to org files, backups or the
+shared garden. A password is only sent over https or to this machine, and it is
+forgotten when the address changes. This has been tried with the stub, not yet
+with a real kernoid.
 
 - Each task has a link to its server task, with the local time of its last
   change and the server's time of its last change.
@@ -366,9 +376,10 @@ lists had ids of their own keep working, against the same stub.
 Known limits: sync runs only when you type `:jmap`. Edits made while a sync runs
 wait until it finishes, and switching files during a sync stops it before
 anything is sent to the new file. A renamed file gets a new list, its tasks move
-there, and the old list stays, empty. The links in a file belong to one server:
-against another, a task it does not have reads as removed there, and the thought
-is removed here.
+there, and the old list stays, empty. A file's links belong to one account
+on one server, written with the server's address in a `#+JMAP_ACCOUNT:` line; with
+another one they are forgotten, and the thoughts are sent as new, so none is
+removed here.
 
 ## The JMAP stub
 
@@ -377,7 +388,8 @@ JMAP Tasks the app uses the way [kernoid](https://kernoid.org) 0.10 does: the
 session (`/.well-known/jmap`), `TaskList/get` and `TaskList/set` (create only),
 and `Task/get`, `Task/query` (`inTaskList`, `uid`) and `Task/set`. A task is in
 exactly one list (`taskListIds`), no two tasks share a `uid`, and `updated` is
-set by the server. It asks for no password.
+set by the server. It asks for no password, unless `JMAP_STUB_AUTHORIZATION` holds the
+`Authorization` header it should want.
 
 The app and the stub must be of the same version: after an update, restart
 `devenv up`, and `release` the app.
@@ -385,11 +397,13 @@ The app and the stub must be of the same version: after an update, restart
 - It stores tasks in `jmap-stub/data/tasks.duckdb`, created with one empty list.
 - `JMAP_STUB_ADDRESS` changes the address (default `127.0.0.1:8090`).
 - `JMAP_STUB_DATABASE` changes the database file.
+- `JMAP_STUB_MAX_OBJECTS` lowers how much one call may get or set (500).
 
 ## Project layout
 
 - `src/Main.elm`: wires keys, messages and saving together.
 - `src/Syncing.elm`: talking to the JMAP server.
+- `src/ServerRoom.elm`, `src/ServerScreen.elm`: the task server's screen, and what happens on it.
 - `src/FileActions.elm`, `src/Refile.elm`: what is done to whole files, and moving a thought to another.
 - `src/Trail.elm`, `src/FieldCursor.elm`: going from flower to flower, and the field's caret.
 - `src/Model.elm`: the model and messages.

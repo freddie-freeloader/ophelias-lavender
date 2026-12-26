@@ -68,6 +68,7 @@ suite =
                         Load.mergeInto from.items saved
                 in
                 Load.appendedLinks merged (Load.mergeDried from.dried merged saved) saved from
+                    |> Tuple.second
                     |> Dict.toList
                     |> List.map (Tuple.mapSecond .remoteId)
                     |> Expect.equal [ ( -1, Just "deleted" ), ( 3, Just "kept" ) ]

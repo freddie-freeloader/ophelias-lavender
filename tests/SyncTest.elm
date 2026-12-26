@@ -148,6 +148,29 @@ suite =
                     (run [ item 1 "Changed" Todo ] [ ( 1, link "2026-02-01T00:00:00.000Z" "2026-01-01T00:00:00.000Z" (Just "t1") ) ] []).writes
                         |> Expect.equal [ Create (Sync.clientIdOf "list-a" 1) (Sync.clientIdOf "list-a" 1) { title = "Changed", description = "", progress = "needs-action" } ]
             ]
+        , describe "another server"
+            [ test "links are kept for the account they were made with, and for the stub before accounts" <|
+                \_ ->
+                    let
+                        links =
+                            Dict.fromList [ ( 1, link "a" "a" (Just "t1") ) ]
+                    in
+                    ( Sync.linksFor "K1" "#+JMAP_ACCOUNT: K1\n" links |> Dict.size
+                    , Sync.linksFor (Sync.accountName "http://here" "A13824") "" links |> Dict.size
+                    , Sync.linksFor "K2" "#+JMAP_ACCOUNT: K1\n" links |> Dict.size
+                    )
+                        |> Expect.equal ( 1, 1, 0 )
+            , test "a file with no links takes the account of the thoughts that move in" <|
+                \_ ->
+                    Sync.carried { from = "#+JMAP_ACCOUNT: K1\n", to = "" } (Dict.fromList [ ( 1, link "a" "a" (Just "t1") ) ]) Dict.empty
+                        |> Tuple.mapSecond Dict.size
+                        |> Expect.equal ( Sync.recordAccount "K1" "", 1 )
+            , test "links do not move into a file that syncs elsewhere" <|
+                \_ ->
+                    Sync.carried { from = "#+JMAP_ACCOUNT: K1\n", to = "#+JMAP_ACCOUNT: K2\n" } (Dict.fromList [ ( 1, link "a" "a" (Just "t1") ) ]) Dict.empty
+                        |> Tuple.second
+                        |> Expect.equal Dict.empty
+            ]
         , describe "client ids"
             [ test "a retry of a create sends the same client id, even after the item changed" <|
                 \_ ->

@@ -1,6 +1,7 @@
 module Sync exposing
     ( Link, Plan, touch, plan, applyResult, progressOf, keywordOfProgress
     , fileItems, linksOf, filePreamble, tombstonesOf, movedAway, appendLinks
+    , accountName, linksFor, recordAccount, carried
     , clientIdOf
     )
 
@@ -20,6 +21,7 @@ the local item is sent again as a new task.
 
 @docs Link, Plan, touch, plan, applyResult, progressOf, keywordOfProgress
 @docs fileItems, linksOf, filePreamble, tombstonesOf, movedAway, appendLinks
+@docs accountName, linksFor, recordAccount, carried
 
 -}
 
@@ -52,6 +54,9 @@ type alias Plan =
     , pulled : Int
     , dropped : Int
     , creates : Dict String Int
+
+    -- The server account the links are with. Empty until the caller says.
+    , account : String
     }
 
 
@@ -93,7 +98,7 @@ task, and tasks deleted on the page are still to be destroyed.
 appendLinks : List ( Int, Int ) -> Dict Int Link -> Dict Int Link -> Dict Int Link
 appendLinks ids page file =
     let
-        carried =
+        arriving =
             List.filterMap (\( old, new ) -> Dict.get old page |> Maybe.map (Tuple.pair new)) ids
 
         onPage =
@@ -105,7 +110,7 @@ appendLinks ids page file =
                 |> List.map Tuple.second
 
         coming =
-            List.filterMap (Tuple.second >> .remoteId) carried |> Set.fromList
+            List.filterMap (Tuple.second >> .remoteId) arriving |> Set.fromList
 
         -- A thought coming back is no longer remembered as gone.
         kept =
@@ -115,9 +120,74 @@ appendLinks ids page file =
             List.foldl min 0 (Dict.keys file)
     in
     List.indexedMap (\offset link -> ( lowest - offset - 1, link )) removed
-        |> (++) carried
+        |> (++) arriving
         |> Dict.fromList
         |> (\added -> Dict.union added kept)
+
+
+{-| The stub's account: links saved before accounts were written down are its.
+-}
+stubAccount : String
+stubAccount =
+    "A13824"
+
+
+accountKeyword : String
+accountKeyword =
+    "#+JMAP_ACCOUNT:"
+
+
+accountOf : String -> String
+accountOf preamble =
+    Org.preambleKeywordValues accountKeyword preamble |> List.head |> Maybe.withDefault ""
+
+
+{-| What a file records about where its tasks are. An account's id is only its
+own on one server, so the address is part of the name.
+-}
+accountName : String -> String -> String
+accountName address accountId =
+    accountId ++ "@" ++ address
+
+
+{-| The links that mean something to this account. Another server knows none of
+the tasks, and to read that as "removed there" would remove the thoughts here, so
+those links are forgotten and the thoughts are sent as new.
+-}
+linksFor : String -> String -> Dict Int Link -> Dict Int Link
+linksFor account preamble links =
+    let
+        recorded =
+            accountOf preamble
+    in
+    if recorded == account || (recorded == "" && String.startsWith (stubAccount ++ "@") account) then
+        links
+
+    else
+        Dict.empty
+
+
+{-| The preamble of a file whose links are with this account.
+-}
+recordAccount : String -> String -> String
+recordAccount account preamble =
+    Org.setPreambleKeyword accountKeyword [ account ] preamble
+
+
+{-| What goes along when thoughts move from a file with preamble `from` to one
+with `to` and `links`: the other file's preamble, and which of the moved links it
+can use. A file with no links takes the account of the thoughts that arrive.
+-}
+carried : { from : String, to : String } -> Dict Int Link -> Dict Int Link -> ( String, Dict Int Link )
+carried preambles moved links =
+    if accountOf preambles.from == accountOf preambles.to then
+        ( preambles.to, moved )
+
+    else if accountOf preambles.to == "" && Dict.isEmpty links then
+        ( recordAccount (accountOf preambles.from) preambles.to, moved )
+
+    else
+        ( preambles.to, Dict.empty )
 
 
 {-| The client id of a create: the same for every retry of it, and different
@@ -445,6 +515,7 @@ plan config items links remote =
     , pulled = local.pulled + List.length newItems
     , dropped = local.dropped
     , creates = local.creates
+    , account = ""
     }
 
 

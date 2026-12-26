@@ -158,6 +158,7 @@ side model =
             [ tile ClickedNewFile "M12 5v14M5 12h14" "New file"
             , fileTile "M4 7h6l2 2h8v10H4z" "Open .org" ".org" FileChosen
             , tile OpenGarden "M12 21v-9M12 12c0-4 3-6 7-6 0 4-3 6-7 6M12 15c0-3-3-5-7-5 0 3 3 5 7 5" "Shared garden"
+            , tile OpenServer "M5 5h14v5H5zM5 14h14v5H5zM8 7.5h.01M8 16.5h.01" "Task server"
             , tile OpenFolder "M5 5h14v14H5zM9 9h6M9 12h6M9 15h3" "Emacs folder"
             , tile SaveBackup "M12 4v11M7 11l5 5 5-5M5 20h14" "Save a backup"
             , fileTile "M12 16V5M7 9l5-5 5 5M5 20h14" "Read a backup" ".json" BackupChosen

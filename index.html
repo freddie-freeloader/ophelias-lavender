@@ -59,6 +59,15 @@
     }
     localStorage.setItem("mentalLog.opened", "yes");
     opening.remove();
+    // Basic authentication for the task server, made here as Elm has no base64.
+    function jmapAuth() {
+      const user = localStorage.getItem("mentalLog.jmapUser");
+      const password = localStorage.getItem("mentalLog.jmapPassword");
+      if (!user || !password) return "";
+      const bytes = new TextEncoder().encode(`${user}:${password}`);
+      return "Basic " + btoa(String.fromCharCode(...bytes));
+    }
+
     const app = Elm.Main.init({
       flags: {
         garden: localStorage.getItem("mentalLog.garden") ?? "flowers",
@@ -67,6 +76,8 @@
         side: localStorage.getItem("mentalLog.side") ?? "open",
         // Another JMAP server than the stub on this machine.
         jmap: localStorage.getItem("mentalLog.jmap") ?? "",
+        jmapUser: localStorage.getItem("mentalLog.jmapUser") ?? "",
+        jmapAuth: jmapAuth(),
       },
     });
 
@@ -107,6 +118,25 @@
     // The page opens ready to type: its field is drawn before the ports are listening.
     requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("field")?.focus()));
     // Garden and suggestion settings are kept in this browser, so they hold on the next visit.
+    const serverNow = () =>
+      app.ports.serverStored.send({
+        address: localStorage.getItem("mentalLog.jmap") ?? "",
+        user: localStorage.getItem("mentalLog.jmapUser") ?? "",
+        authorization: jmapAuth(),
+      });
+    app.ports.saveServer.subscribe(({ address, user, password }) => {
+      // A password belongs to its address: it never follows to another.
+      if (address !== (localStorage.getItem("mentalLog.jmap") ?? "")) localStorage.removeItem("mentalLog.jmapPassword");
+      localStorage.setItem("mentalLog.jmap", address);
+      localStorage.setItem("mentalLog.jmapUser", user);
+      if (password) localStorage.setItem("mentalLog.jmapPassword", password);
+      serverNow();
+    });
+    app.ports.forgetServer.subscribe(() => {
+      for (const name of ["jmap", "jmapUser", "jmapPassword"]) localStorage.removeItem(`mentalLog.${name}`);
+      serverNow();
+    });
+
     app.ports.saveSetting.subscribe(({ name, value }) => localStorage.setItem(`mentalLog.${name}`, value));
     // A backup is every saved outline in one file, to carry to another address.
     const everything = async () => {
@@ -390,8 +420,8 @@
           return;
         }
 
-        // Typing a new file's name: only Escape is also a key of the page.
-        if (active && active.id === "place-name" && event.key !== "Escape") {
+        // Typing a new file's name, or about the task server: only Escape is also a key of the page.
+        if (active && (active.id === "place-name" || active.closest("#server-form")) && event.key !== "Escape") {
           event.stopPropagation();
           return;
         }

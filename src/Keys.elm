@@ -52,6 +52,7 @@ commands =
     , ( ":archive", "download the dried thoughts" )
     , ( ":book", "the pressed flowers" )
     , ( ":garden list", "plain list instead of flowers" )
+    , ( ":server", "your task server" )
     , ( ":suggest on", "or off" )
     , ( ":tag name", "thoughts with a tag" )
     , ( ":refile name", "move this thought to a file" )

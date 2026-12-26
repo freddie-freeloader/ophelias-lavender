@@ -267,7 +267,7 @@ finishMerge target value model =
                     dried =
                         Load.mergeDried model.dried merged stored
 
-                    links =
+                    ( preamble, links ) =
                         Load.appendedLinks merged dried stored model
 
                     opened =
@@ -280,7 +280,7 @@ finishMerge target value model =
                                 , fileName = target
                                 , items = merged
                                 , links = links
-                                , preamble = stored.preamble
+                                , preamble = preamble
                                 , folded = Set.fromList stored.folded
                                 , dried = dried
                                 , zoomed = Nothing
@@ -306,7 +306,7 @@ finishMerge target value model =
                 in
                 ( opened
                 , Cmd.batch
-                    [ Ports.saveItems (Store.encodeSave target stored.preamble (Set.fromList stored.folded) dried merged links)
+                    [ Ports.saveItems (Store.encodeSave target preamble (Set.fromList stored.folded) dried merged links)
                     , Ports.deleteFile oldName
                     ]
                 )

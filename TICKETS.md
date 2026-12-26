@@ -542,7 +542,7 @@ The app and the stub speak a simpler JMAP than kernoid 0.10 (`urn:ietf:params:jm
 
 ## OML0094: Sync with a real kernoid server
 
-**Type:** Feature · **Status:** Open · **Depends on:** OML0093
+**Type:** Feature · **Status:** In progress · **Depends on:** OML0093
 
 **Acceptance**
 - Changing the server removes no thoughts: today a linked task the server does not have reads as
@@ -553,6 +553,9 @@ The app and the stub speak a simpler JMAP than kernoid 0.10 (`urn:ietf:params:jm
 - A wrong password or an unreachable server is said softly, and nothing changes here.
 - The sync tests of OML0091 also pass against a local kernoid 0.10.
 - The README says how to set it up.
+
+Done so far, against the stub: the settings screen (mockup boards 37 and 38), signing in, no removal
+on another account or server, and long lists in pieces. Left: the run against a local kernoid.
 
 **Files:** `src/Jmap/`, `index.html`, `devenv.nix`, `README.md`
 

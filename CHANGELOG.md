@@ -1,5 +1,11 @@
 # Changelog 🌷
 
+## Unreleased
+
+- A **Task server** screen (`:server`) sets the server's address and sign-in.
+- `:jmap` can sign in to a task server, and syncs long lists in pieces.
+- Switching to another task server removes no thoughts.
+
 ## 0.42.5 · 2026-12-26
 
 - `:jmap` now speaks to the task server the way kernoid 0.10 does. Restart the

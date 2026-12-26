@@ -1,7 +1,7 @@
 port module Ports exposing
     ( saveBackup, gatherFiles, filesGathered, incomingWanted, incomingDone, gardenDo, gardenState, gardenGathered, joinGarden, syncGathered, syncPlanned, syncApply, syncApplied, folderDo, folderState, composeWanted, composed, bookLoaded, requestBook, pagesLoaded, requestPages, download, saveItems, loadStored, itemsLoaded, filesLoaded, requestDebug, debugLoaded
     , saveDraft, loadDraft, draftLoaded, fieldCursor, linkedTo, linkedFound
-    , backlinksFound, backlinksOf, deleteFile, findTag, notesRead, saveSetting, searchAll, searchResults
+    , backlinksFound, backlinksOf, deleteFile, findTag, forgetServer, notesRead, saveServer, saveSetting, searchAll, searchResults, serverStored
     )
 
 {-| Everything the app sends to or receives from the page's JavaScript.
@@ -164,6 +164,22 @@ port linkedFound : (Decode.Value -> msg) -> Sub msg
 {-| Keep a setting in this browser, under a name, so it holds on the next visit.
 -}
 port saveSetting : { name : String, value : String } -> Cmd msg
+
+
+{-| Keep how to reach the task server in this browser. An empty password keeps
+the stored one, when the address is the same.
+-}
+port saveServer : { address : String, user : String, password : String } -> Cmd msg
+
+
+{-| Forget the task server and its password on this device.
+-}
+port forgetServer : () -> Cmd msg
+
+
+{-| What is stored now: the address, the mail address and the `Authorization` header.
+-}
+port serverStored : (Decode.Value -> msg) -> Sub msg
 
 
 {-| Search every saved file for a text. The hits come back on `searchResults`.

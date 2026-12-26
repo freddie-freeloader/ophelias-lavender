@@ -12,14 +12,14 @@ mod tasks;
 
 use axum::{
     extract::{Json, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     routing::{get, post},
     Router,
 };
 use serde_json::{json, Map, Value};
 use std::sync::{Arc, Mutex};
 use store::{Store, Task};
-use tower_http::cors::CorsLayer;
+use tower_http::cors::{AllowHeaders, CorsLayer};
 
 const ACCOUNT_ID: &str = "A13824";
 /// Where to listen. `JMAP_STUB_ADDRESS` overrides the default, for running a second copy.
@@ -32,13 +32,39 @@ fn database() -> String {
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/data/tasks.duckdb").to_string())
 }
 
+/// The `Authorization` header every request must carry, when one is set.
+/// `JMAP_STUB_AUTHORIZATION` is for trying how the app signs in.
+fn required_authorization() -> Option<String> {
+    std::env::var("JMAP_STUB_AUTHORIZATION").ok()
+}
+
+/// How many objects one call may get or set. `JMAP_STUB_MAX_OBJECTS` lowers it for tests.
+fn max_objects() -> usize {
+    std::env::var("JMAP_STUB_MAX_OBJECTS")
+        .ok()
+        .and_then(|max| max.parse().ok())
+        .unwrap_or(500)
+}
+
+fn signed_in(headers: &HeaderMap) -> bool {
+    required_authorization().map_or(true, |wanted| {
+        headers.get("authorization").is_some_and(|given| given.as_bytes() == wanted.as_bytes())
+    })
+}
+
 type Shared = Arc<Mutex<Store>>;
 
-async fn session() -> Json<Value> {
+async fn session(headers: HeaderMap) -> (StatusCode, Json<Value>) {
+    if !signed_in(&headers) {
+        return (StatusCode::UNAUTHORIZED, Json(Value::Null));
+    }
     let base = format!("http://{}", address());
-    Json(json!({
+    let session = json!({
         "capabilities": {
-            "urn:ietf:params:jmap:core": {},
+            "urn:ietf:params:jmap:core": {
+                "maxObjectsInGet": max_objects(),
+                "maxObjectsInSet": max_objects()
+            },
             "urn:ietf:params:jmap:tasks": {}
         },
         "accounts": {
@@ -56,7 +82,8 @@ async fn session() -> Json<Value> {
         "uploadUrl": format!("{base}/upload/{{accountId}}"),
         "eventSourceUrl": format!("{base}/events"),
         "state": "s1"
-    }))
+    });
+    (StatusCode::OK, Json(session))
 }
 
 /// A method-level error object, such as `unknownMethod`.
@@ -143,6 +170,9 @@ fn task_list_set(store: &mut Store, args: &Value) -> Result<Value, Value> {
 fn task_get(store: &Store, args: &Value) -> Result<Value, Value> {
     check_arguments(args, &["accountId", "ids", "properties"])?;
     let wanted = wanted_ids(args)?;
+    if wanted.as_ref().is_some_and(|ids| ids.len() > max_objects()) {
+        return Err(method_error("requestTooLarge", "too many ids at once"));
+    }
     let all = store.list().map_err(fail)?;
     let (list, not_found): (Vec<Task>, Vec<String>) = match &wanted {
         None => (all, Vec::new()),
@@ -282,6 +312,15 @@ fn task_set(store: &mut Store, args: &Value) -> Result<Value, Value> {
         }
     }
 
+    let asked = ["create", "update", "destroy"]
+        .iter()
+        .filter_map(|name| args.get(*name))
+        .map(|value| value.as_object().map_or_else(|| value.as_array().map_or(0, Vec::len), Map::len))
+        .sum::<usize>();
+    if asked > max_objects() {
+        return Err(method_error("requestTooLarge", "too many objects at once"));
+    }
+
     let mut created = Map::new();
     let mut not_created = Map::new();
     let mut updated = Map::new();
@@ -361,7 +400,10 @@ fn dispatch(store: &mut Store, call: &Value) -> Value {
 
 const CAPABILITIES: [&str; 2] = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:tasks"];
 
-async fn api(State(shared): State<Shared>, Json(request): Json<Value>) -> (StatusCode, Json<Value>) {
+async fn api(State(shared): State<Shared>, headers: HeaderMap, Json(request): Json<Value>) -> (StatusCode, Json<Value>) {
+    if !signed_in(&headers) {
+        return (StatusCode::UNAUTHORIZED, Json(Value::Null));
+    }
     let unknown = request
         .get("using")
         .and_then(Value::as_array)
@@ -395,7 +437,8 @@ async fn main() {
     let app = Router::new()
         .route("/.well-known/jmap", get(session))
         .route("/jmap", post(api))
-        .layer(CorsLayer::permissive())
+        // `*` does not allow `Authorization`, so the asked headers are named back.
+        .layer(CorsLayer::permissive().allow_headers(AllowHeaders::mirror_request()))
         .with_state(shared);
 
     let address = address();

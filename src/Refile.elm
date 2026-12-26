@@ -117,12 +117,15 @@ finishRefile target id value model =
                                 )
                             |> Dict.fromList
 
+                    ( targetPreamble, usable ) =
+                        Sync.carried { from = model.preamble, to = stored.preamble } movedLinks stored.links
+
                     targetItems =
                         stored.items ++ Outline.rebase 1 renumbered
 
                     -- A thought coming back is no longer remembered as gone.
                     targetLinks =
-                        Dict.union movedLinks
+                        Dict.union usable
                             (Dict.filter (\key link -> key >= 0 || not (List.any (\gone -> gone.remoteId == link.remoteId) leaving)) stored.links)
 
                     record =
@@ -178,7 +181,7 @@ finishRefile target id value model =
                 in
                 ( updated
                 , Cmd.batch
-                    [ Ports.saveItems (Store.encodeSave target stored.preamble (Set.fromList stored.folded) stored.dried targetItems targetLinks)
+                    [ Ports.saveItems (Store.encodeSave target targetPreamble (Set.fromList stored.folded) stored.dried targetItems targetLinks)
                     , Ports.saveItems (Store.encodeSave updated.fileName updated.preamble updated.folded updated.dried updated.items updated.links)
                     ]
                 )

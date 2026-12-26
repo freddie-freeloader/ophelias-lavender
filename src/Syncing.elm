@@ -12,6 +12,7 @@ import Jmap.Client
 import Jmap.Task exposing (TaskGet)
 import Model exposing (Model, Msg(..))
 import Selection
+import ServerRoom
 import Set
 import Store
 import Sync
@@ -26,8 +27,8 @@ start model =
         ( { model | status = "This page is not saved yet: type a thought first, then sync" }, Cmd.none )
 
     else
-        ( { model | status = "Syncing tasks with the JMAP stub...", syncing = Just model.fileName }
-        , Task.attempt SyncFetched (syncRequest model.jmapUrl model.fileName (Dict.values model.links |> List.filterMap .remoteId))
+        ( { model | status = "Syncing tasks with the server...", syncing = Just model.fileName }
+        , Task.attempt SyncFetched (syncRequest { base = model.jmapUrl, authorization = model.jmapAuth } model.fileName (Dict.values model.links |> List.filterMap .remoteId))
         )
 
 
@@ -42,19 +43,22 @@ fetched result model =
 
             else
                 let
+                    planned =
+                        Sync.plan { nextId = model.nextId, listId = session.listId, kept = Set.fromList (List.map .id (Store.driedItems model.dried)) } model.items (Sync.linksFor (Sync.accountName model.jmapUrl session.accountId) model.preamble model.links) response.tasks
+
                     plan =
-                        Sync.plan { nextId = model.nextId, listId = session.listId, kept = Set.fromList (List.map .id (Store.driedItems model.dried)) } model.items model.links response.tasks
+                        { planned | account = Sync.accountName model.jmapUrl session.accountId }
                 in
                 if List.isEmpty plan.writes then
                     ( finishSync plan Nothing model, Cmd.none )
 
                 else
-                    ( { model | status = "Sending " ++ String.fromInt (List.length plan.writes) ++ " change(s) to the JMAP stub..." }
+                    ( { model | status = "Sending " ++ String.fromInt (List.length plan.writes) ++ " change(s) to the server..." }
                     , Task.attempt (SyncWritten plan) (Jmap.Client.setTasks session plan.writes)
                     )
 
         Err error ->
-            ( { model | syncing = Nothing, status = "JMAP: " ++ Jmap.Client.describeError error }, Cmd.none )
+            ( answered (ServerRoom.NotThisTime (soft error)) { model | syncing = Nothing, status = "JMAP: " ++ Jmap.Client.describeError error }, Cmd.none )
 
 
 {-| The server has answered the writes: record what it stored.
@@ -73,7 +77,7 @@ written plan result model =
                 }
 
         Err error ->
-            { model | syncing = Nothing, status = "JMAP: " ++ Jmap.Client.describeError error ++ " (nothing changed here)" }
+            answered (ServerRoom.NotThisTime (soft error)) { model | syncing = Nothing, status = "JMAP: " ++ Jmap.Client.describeError error ++ " (nothing changed here)" }
 
 
 {-| While a sync runs, the file's outline must not change under it, so edits and
@@ -102,9 +106,9 @@ blocks msg model =
 the tasks the file already links to (which may be in another list). The session
 goes with the tasks, so that the writes can be sent to the same account and list.
 -}
-syncRequest : String -> String -> List String -> Task.Task Http.Error ( Jmap.Client.Session, TaskGet )
-syncRequest base file linkedIds =
-    Jmap.Client.connect base
+syncRequest : { base : String, authorization : String } -> String -> List String -> Task.Task Http.Error ( Jmap.Client.Session, TaskGet )
+syncRequest server file linkedIds =
+    Jmap.Client.connect server
         |> Task.andThen (Jmap.Client.openTaskList (Jmap.Client.listNameOf file))
         |> Task.andThen
             (\session ->
@@ -147,12 +151,35 @@ finishSync plan answer model =
             else
                 ", " ++ String.fromInt refused ++ " refused"
     in
-    Selection.moveCursor 0
+    (Selection.moveCursor 0 >> answered ServerRoom.Connected)
         { model
             | items = plan.items
             , links = links
+            , preamble = Sync.recordAccount plan.account model.preamble
             , nextId = plan.nextId
             , syncing = Nothing
             , status =
                 "Synced: " ++ String.fromInt sent ++ " sent, " ++ String.fromInt plan.pulled ++ " pulled, " ++ String.fromInt plan.dropped ++ " removed" ++ note
         }
+
+
+{-| The server's screen shows what came of it, when it was asked from there.
+-}
+answered : ServerRoom.Answer -> Model -> Model
+answered answer model =
+    if model.serverAnswer == ServerRoom.Asking then
+        { model | serverAnswer = answer }
+
+    else
+        model
+
+
+{-| An error as a sentence for the server's screen.
+-}
+soft : Http.Error -> String
+soft error =
+    let
+        said =
+            Jmap.Client.describeError error
+    in
+    String.toUpper (String.left 1 said) ++ String.dropLeft 1 said ++ ". Nothing changed here."

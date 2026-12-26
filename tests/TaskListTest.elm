@@ -11,6 +11,11 @@ suite =
         [ test "a file's list has the file's name" <|
             \_ ->
                 Client.listNameOf "tea shelf.org" |> Expect.equal "tea shelf"
+        , test "a password goes over https or to this machine, and nowhere else" <|
+            \_ ->
+                List.map Client.safeForPassword
+                    [ "https://mail.example.org", "http://127.0.0.1:8090", "http://localhost:8080", "http://mail.example.org", "http://127.0.0.1.example.org", "mail.example.org" ]
+                    |> Expect.equal [ True, True, True, False, False, False ]
         , describe "safeId"
             [ test "keeps letters and digits, and escapes the other characters by code point" <|
                 \_ ->

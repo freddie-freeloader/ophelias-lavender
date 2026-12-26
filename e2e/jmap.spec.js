@@ -8,7 +8,9 @@ const server = 'http://127.0.0.1:8048';
 // Every test starts with an empty server: the stub keeps its tasks for the whole run.
 test.beforeEach(async ({ page, request }) => {
   const { list } = await call(request, 'Task/get', { ids: null });
-  await call(request, 'Task/set', { destroy: list.map((task) => task.id) });
+  for (let i = 0; i < list.length; i += 2) {
+    await call(request, 'Task/set', { destroy: list.slice(i, i + 2).map((task) => task.id) });
+  }
   await page.addInitScript((url) => localStorage.setItem('mentalLog.jmap', url), server);
 });
 
@@ -211,4 +213,76 @@ test('a refiled thought keeps its task, which moves to the other list', async ({
   const after = await tasksNamed(request, 'Sweep the porch');
   expect(after.map((task) => task.id)).toEqual([before.id]);
   expect(after[0].taskListIds).not.toEqual(before.taskListIds);
+});
+
+test('more tasks than one request holds all travel', async ({ page, request }) => {
+  await newFile(page, 'many');
+  const titles = ['One', 'Two', 'Three', 'Four', 'Five'];
+  for (const title of titles) {
+    await addThought(page, title);
+    await page.keyboard.press('Enter');
+  }
+  await sync(page, '5 sent, 0 pulled, 0 removed');
+  await sync(page, '0 sent, 0 pulled, 0 removed');
+  for (const title of titles) expect(await tasksNamed(request, title)).toHaveLength(1);
+});
+
+test('a server of another account removes no thought', async ({ page }) => {
+  await synced(page, 'moving', 'Keep me');
+  const text = (await saved(page)).replace('#+JMAP_ACCOUNT: A13824', '#+JMAP_ACCOUNT: elsewhere');
+  await page.locator('input[accept=".org"]').setInputFiles({ name: 'moving.org', mimeType: 'text/plain', buffer: Buffer.from(text) });
+  await expect(page.getByText(/Opened 1 item/)).toBeVisible();
+  await command(page, 'jmap');
+  await expect(page.getByText(/^Synced:.* 0 removed/)).toBeVisible();
+  await expect(thoughts(page)).toHaveText(['Keep me']);
+});
+
+for (const [password, said] of [
+  ['only-for-tests-ü', 'Synced: 1 sent'],
+  ['wrong', 'JMAP: the server did not accept the mail address and password'],
+]) {
+  test(`signing in: ${said}`, async ({ page }) => {
+    await page.addInitScript((secret) => {
+      localStorage.setItem('mentalLog.jmap', 'http://127.0.0.1:8051');
+      localStorage.setItem('mentalLog.jmapUser', 'tester@example.test');
+      localStorage.setItem('mentalLog.jmapPassword', secret);
+    }, password);
+    await newFile(page, 'signed');
+    await addThought(page, 'Quiet secret');
+    await page.keyboard.press('Enter');
+    await command(page, 'jmap');
+    await expect(page.getByText(said)).toBeVisible();
+    await expect(thoughts(page)).toHaveText(['Quiet secret']);
+    expect(await saved(page)).not.toContain(password);
+  });
+}
+
+test('the task server is set up on its own screen', async ({ page }) => {
+  await newFile(page, 'screen');
+  await addThought(page, 'Ring the dentist');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Task server' }).click();
+  await page.getByLabel('Address', { exact: true }).fill('http://127.0.0.1:8051/');
+  await page.getByLabel('Mail address').fill('tester@example.test');
+  const password = page.getByLabel('App password');
+  // Typed like a person, so that no key is also a key of the page.
+  await password.pressSequentially('wrong x');
+  await password.press('Enter');
+  await expect(page.getByText('Not this time')).toBeVisible();
+  await password.fill('only-for-tests-ü');
+  await page.getByRole('button', { name: 'Save and sync' }).click();
+  await expect(page.getByRole('heading', { name: 'Connected' })).toBeVisible();
+  await expect(password).toHaveValue('');
+  await expect(password).toHaveAttribute('placeholder', 'Kept. Type to change it');
+
+  // Another address does not get the password.
+  await page.getByLabel('Address', { exact: true }).fill(server);
+  await page.getByRole('button', { name: 'Save and sync' }).click();
+  await expect(page.getByRole('heading', { name: 'Connected' })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('mentalLog.jmapPassword'))).toBeNull();
+
+  await page.getByRole('button', { name: 'Forget on this device' }).click();
+  await expect(page.getByLabel('Mail address')).toHaveValue('');
+  await page.getByRole('button', { name: 'Back to Files' }).click();
+  await expect(thoughts(page)).toHaveText(['Ring the dentist']);
 });

@@ -1,5 +1,5 @@
 module Jmap.Client exposing
-    ( stubUrl, Session, connect, safeId, getTasks, Write(..), Fields, setTasks, SetResult, Stamped, describeError
+    ( stubUrl, Session, connect, safeId, getTasks, Write(..), Fields, setTasks, SetResult, Stamped, describeError, safeForPassword
     , listNameOf, openTaskList
     )
 
@@ -8,7 +8,7 @@ module Jmap.Client exposing
 `Task/query` and `Task/get` to read the tasks, and `Task/set` to create, change
 and destroy them.
 
-@docs stubUrl, Session, connect, inTaskList, listIdOf, safeId, getTasks, getTasksByIds, Write, Fields, setTasks, SetResult, Stamped, describeError
+@docs stubUrl, Session, connect, inTaskList, listIdOf, safeId, getTasks, getTasksByIds, Write, Fields, setTasks, SetResult, Stamped, describeError, safeForPassword
 
 -}
 
@@ -18,6 +18,7 @@ import Jmap.Task exposing (TaskGet, taskGetResponse)
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
 import Task
+import Url
 
 
 {-| The address of `jmap-stub`, the small server in jmap-stub/.
@@ -38,6 +39,9 @@ type alias Session =
     { accountId : String
     , apiUrl : String
     , listId : String
+    , authorization : String
+    , maxGet : Int
+    , maxSet : Int
     }
 
 
@@ -151,18 +155,67 @@ type alias SetResult =
     }
 
 
-{-| Read the session from `<base>/.well-known/jmap`.
+{-| Read the session from `<base>/.well-known/jmap`. An `authorization` header,
+when there is one, is only sent over https or to this machine, and only to the
+server it was set for.
 -}
-connect : String -> Task.Task Http.Error Session
-connect base =
-    Http.task
-        { method = "GET"
-        , headers = []
-        , url = base ++ "/.well-known/jmap"
-        , body = Http.emptyBody
-        , resolver = jsonResolver sessionDecoder
-        , timeout = Nothing
-        }
+connect : { base : String, authorization : String } -> Task.Task Http.Error Session
+connect { base, authorization } =
+    if authorization /= "" && not (safeForPassword base) then
+        Task.fail (Http.BadUrl unsafe)
+
+    else
+        Http.task
+            { method = "GET"
+            , headers = headersFor authorization
+            , url = base ++ "/.well-known/jmap"
+            , body = Http.emptyBody
+            , resolver = jsonResolver sessionDecoder
+            , timeout = Nothing
+            }
+            |> Task.andThen
+                (\session ->
+                    if authorization /= "" && not (sameServer base session.apiUrl) then
+                        Task.fail (Http.BadUrl unsafe)
+
+                    else
+                        Task.succeed { session | authorization = authorization }
+                )
+
+
+unsafe : String
+unsafe =
+    "a password is only sent over https, or to this machine"
+
+
+headersFor : String -> List Http.Header
+headersFor authorization =
+    if authorization == "" then
+        []
+
+    else
+        [ Http.header "Authorization" authorization ]
+
+
+{-| Whether a password may be sent to this address: over https, or to this machine.
+-}
+safeForPassword : String -> Bool
+safeForPassword address =
+    case Url.fromString address of
+        Just url ->
+            url.protocol == Url.Https || url.host == "127.0.0.1" || url.host == "localhost"
+
+        Nothing ->
+            False
+
+
+sameServer : String -> String -> Bool
+sameServer one other =
+    let
+        origin =
+            Url.fromString >> Maybe.map (\url -> ( url.protocol, url.host, url.port_ ))
+    in
+    origin one /= Nothing && origin one == origin other
 
 
 {-| Read the tasks of the session's list, and those with these server ids,
@@ -187,9 +240,34 @@ queryIds session ( condition, value ) =
 
 getByIds : Session -> List String -> Task.Task Http.Error TaskGet
 getByIds session ids =
-    post session.apiUrl
-        (request [ ( "Task/get", withAccount session [ ( "ids", Encode.list Encode.string ids ) ] ) ])
-        taskGetResponse
+    let
+        get some =
+            post session
+                (request [ ( "Task/get", withAccount session [ ( "ids", Encode.list Encode.string some ) ] ) ])
+                taskGetResponse
+    in
+    case chunks session.maxGet ids of
+        [] ->
+            get []
+
+        first :: rest ->
+            List.foldl
+                (\some done ->
+                    Task.map2 (\all more -> { all | tasks = all.tasks ++ more.tasks, notFound = all.notFound ++ more.notFound }) done (get some)
+                )
+                (get first)
+                rest
+
+
+{-| A list in pieces no longer than `size`.
+-}
+chunks : Int -> List a -> List (List a)
+chunks size list =
+    if List.isEmpty list then
+        []
+
+    else
+        List.take (max 1 size) list :: chunks size (List.drop (max 1 size) list)
 
 
 {-| Apply the writes. The caller does not send an empty list.
@@ -202,30 +280,30 @@ answer lost: that task is changed instead.
 setTasks : Session -> List Write -> Task.Task Http.Error SetResult
 setTasks session writes =
     let
+        entries write =
+            List.filterMap write writes
+
         destroys =
-            List.filterMap destroyId writes
+            entries destroyId
+                |> chunks session.maxSet
+                |> List.map (\ids -> [ ( "destroy", Encode.list Encode.string ids ) ])
 
-        creates =
-            List.filterMap (createEntry session.listId) writes
+        changes =
+            List.map (Tuple.pair "create") (entries (createEntry session.listId))
+                ++ List.map (Tuple.pair "update") (entries updateEntry ++ entries (moveEntry session.listId))
 
-        updates =
-            List.filterMap updateEntry writes ++ List.filterMap (moveEntry session.listId) writes
+        of_ kind some =
+            ( kind, Encode.object (List.filter (Tuple.first >> (==) kind) some |> List.map Tuple.second) )
 
-        methods =
-            (if List.isEmpty destroys then
-                []
+        sets =
+            destroys
+                ++ List.map (\some -> [ of_ "create" some, of_ "update" some ]) (chunks session.maxSet changes)
 
-             else
-                [ ( "Task/set", [ ( "destroy", Encode.list Encode.string destroys ) ] ) ]
-            )
-                ++ (if List.isEmpty creates && List.isEmpty updates then
-                        []
-
-                    else
-                        [ ( "Task/set", [ ( "create", Encode.object creates ), ( "update", Encode.object updates ) ] ) ]
-                   )
+        -- One request for each, in order.
+        send arguments done =
+            Task.map2 (++) done (call session [ ( "Task/set", arguments ) ] (setAnswers 1))
     in
-    call session methods (setAnswers (List.length methods))
+    List.foldl send (Task.succeed []) sets
         |> Task.andThen
             (\answers ->
                 List.foldl (\clientId done -> Task.andThen (adopt session writes clientId) done)
@@ -371,17 +449,17 @@ request methods =
 
 call : Session -> List ( String, List ( String, Encode.Value ) ) -> Decoder a -> Task.Task Http.Error a
 call session methods decoder =
-    post session.apiUrl
+    post session
         (request (List.map (Tuple.mapSecond (withAccount session)) methods))
         decoder
 
 
-post : String -> Encode.Value -> Decoder a -> Task.Task Http.Error a
-post url body decoder =
+post : Session -> Encode.Value -> Decoder a -> Task.Task Http.Error a
+post session body decoder =
     Http.task
         { method = "POST"
-        , headers = []
-        , url = url
+        , headers = headersFor session.authorization
+        , url = session.apiUrl
         , body = Http.jsonBody body
         , resolver = jsonResolver decoder
         , timeout = Nothing
@@ -494,13 +572,20 @@ describeError : Http.Error -> String
 describeError error =
     case error of
         Http.BadUrl url ->
-            "bad address " ++ url
+            if url == unsafe then
+                unsafe
+
+            else
+                "bad address " ++ url
 
         Http.Timeout ->
             "timed out"
 
         Http.NetworkError ->
-            "no answer from the server (is jmap-stub running?)"
+            "no answer from the server (is it running?)"
+
+        Http.BadStatus 401 ->
+            "the server did not accept the mail address and password"
 
         Http.BadStatus code ->
             "the server answered " ++ String.fromInt code
@@ -511,10 +596,21 @@ describeError error =
 
 sessionDecoder : Decoder Session
 sessionDecoder =
-    Decode.map2
-        (\accountId apiUrl -> { accountId = accountId, apiUrl = apiUrl, listId = "" })
+    let
+        limit name =
+            Decode.oneOf
+                [ Decode.at [ "capabilities", "urn:ietf:params:jmap:core", name ] Decode.int
+                , Decode.succeed 500
+                ]
+    in
+    Decode.map4
+        (\accountId apiUrl maxGet maxSet ->
+            { accountId = accountId, apiUrl = apiUrl, listId = "", authorization = "", maxGet = maxGet, maxSet = maxSet }
+        )
         (Decode.at [ "primaryAccounts", tasksCapability ] Decode.string)
         (Decode.field "apiUrl" Decode.string)
+        (limit "maxObjectsInGet")
+        (limit "maxObjectsInSet")
 
 
 {-| Read a JSON body with the given decoder. elm/http 2.0 has no built-in JSON

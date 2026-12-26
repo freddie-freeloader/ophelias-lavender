@@ -119,21 +119,27 @@ mergeDried pageDried merged stored =
     stored.dried ++ List.reverse (Tuple.second (List.foldl renumber ( start, [] ) pageDried))
 
 
-{-| The file's sync links once the page is added: each added thought keeps its task.
+{-| The file's preamble and sync links once the page is added: each added thought
+keeps its task, when the file syncs with the same account.
 `merged` and `dried` are what `mergeInto` and `mergeDried` made.
 -}
-appendedLinks : List Outline.Item -> List Store.DriedBatch -> Store.Stored -> Model -> Dict.Dict Int Sync.Link
+appendedLinks : List Outline.Item -> List Store.DriedBatch -> Store.Stored -> Model -> ( String, Dict.Dict Int Sync.Link )
 appendedLinks merged dried stored model =
     let
         pair old new =
             List.map2 (\a b -> ( a.id, b.id )) old new
+
+        ( preamble, usable ) =
+            Sync.carried { from = model.preamble, to = stored.preamble } model.links stored.links
     in
-    Sync.appendLinks
+    ( preamble
+    , Sync.appendLinks
         (pair model.items (List.drop (List.length stored.items) merged)
             ++ pair (Store.driedItems model.dried) (Store.driedItems (List.drop (List.length stored.dried) dried))
         )
-        model.links
+        usable
         stored.links
+    )
 
 
 {-| What an append of the page to `stored` keeps, taken before the merge.

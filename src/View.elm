@@ -35,6 +35,7 @@ import Outline exposing (Item, isDone)
 import Quiet
 import Rooms
 import Selection exposing (fullIndexOf, visible)
+import ServerRoom
 import Set
 import Starters
 import Store
@@ -45,7 +46,7 @@ import WhereWasI
 
 view : Model -> Html Msg
 view model =
-    div [ Attr.classList [ ( "app", True ), ( "app-files", model.tending && not model.resting && not model.folderOpen && not model.gardenOpen ), ( "app-book", model.resting && model.book ) ] ]
+    div [ Attr.classList [ ( "app", True ), ( "app-files", model.tending && not model.resting && not model.folderOpen && not model.gardenOpen && not model.serverOpen ), ( "app-book", model.resting && model.book ) ] ]
         [ TopBar.view []
             [ div [ Attr.class "brand" ]
                 [ div [ Attr.class "brand-copy" ]
@@ -55,7 +56,26 @@ view model =
                 ]
             ]
         , gardenChip model
-        , if model.gardenOpen then
+        , if model.serverOpen then
+            Html.main_ [ Attr.class "todo-panel" ]
+                [ ServerRoom.view
+                    { address = ServerAddress
+                    , user = ServerUser
+                    , password = ServerPassword
+                    , save = SaveServer
+                    , forget = ForgetServer
+                    , close = CloseServer
+                    , back =
+                        if model.tending then
+                            "Back to Files"
+
+                        else
+                            "Back to writing"
+                    }
+                    { form = model.serverForm, passwordKept = model.jmapAuth /= "", answer = model.serverAnswer }
+                ]
+
+          else if model.gardenOpen then
             Html.main_ [ Attr.class "todo-panel" ]
                 [ GardenRoom.view
                     { join = GardenDo "join"

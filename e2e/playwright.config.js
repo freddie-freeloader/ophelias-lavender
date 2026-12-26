@@ -26,8 +26,20 @@ module.exports = defineConfig({
     },
     {
       command: '../jmap-stub/target/release/jmap-stub',
-      env: { JMAP_STUB_ADDRESS: jmap, JMAP_STUB_DATABASE: tasks },
+      // Small requests, so that every sync test sends and reads in pieces.
+      env: { JMAP_STUB_ADDRESS: jmap, JMAP_STUB_DATABASE: tasks, JMAP_STUB_MAX_OBJECTS: '2' },
       url: `http://${jmap}/.well-known/jmap`,
+      reuseExistingServer: false,
+    },
+    // One that asks for a sign-in, with made-up test values.
+    {
+      command: '../jmap-stub/target/release/jmap-stub',
+      env: {
+        JMAP_STUB_ADDRESS: '127.0.0.1:8051',
+        JMAP_STUB_DATABASE: join(mkdtempSync(join(tmpdir(), 'mental-log-e2e-signin-')), 'tasks.duckdb'),
+        JMAP_STUB_AUTHORIZATION: `Basic ${Buffer.from('tester@example.test:only-for-tests-ü').toString('base64')}`,
+      },
+      port: 8051,
       reuseExistingServer: false,
     },
   ],

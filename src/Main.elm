@@ -57,6 +57,7 @@ import ReadBack
 import Refile
 import Rooms
 import Selection exposing (moveCursor, visible)
+import ServerScreen
 import Set
 import SharedGarden
 import Store
@@ -76,6 +77,8 @@ type alias Flags =
     , notNow : String
     , side : String
     , jmap : String
+    , jmapUser : String
+    , jmapAuth : String
     }
 
 
@@ -95,6 +98,8 @@ main =
 
                             else
                                 flags.jmap
+                        , jmapAuth = flags.jmapAuth
+                        , serverForm = { address = "", user = flags.jmapUser, password = "" }
                         , notNow = Set.fromList (List.filter (not << String.isEmpty) (String.split "," flags.notNow))
                     }
                 , Cmd.batch [ Task.perform Tick Time.now, Task.perform GotZone Time.here ]
@@ -110,6 +115,7 @@ subscriptions _ =
     Sub.batch
         [ Browser.Events.onKeyDown (Decode.map KeyPressed keyDecoder)
         , Ports.itemsLoaded ItemsLoaded
+        , Ports.serverStored ServerStored
         , Ports.draftLoaded DraftLoaded
         , Ports.debugLoaded DebugLoaded
         , Ports.searchResults SearchResults
@@ -434,6 +440,9 @@ leavesThought msg =
         OpenFolder ->
             True
 
+        OpenServer ->
+            True
+
         SaveBackup ->
             True
 
@@ -509,7 +518,7 @@ needsSave msg before after =
 
         _ ->
             -- A page with no name yet has nothing to save.
-            after.fileName /= "" && (after.items /= before.items || after.links /= before.links || after.fileName /= before.fileName || after.folded /= before.folded || after.dried /= before.dried)
+            after.fileName /= "" && (after.items /= before.items || after.links /= before.links || after.preamble /= before.preamble || after.fileName /= before.fileName || after.folded /= before.folded || after.dried /= before.dried)
 
 
 {-| Esc at the end of writing or editing a thought settles its tags and links.
@@ -1099,6 +1108,13 @@ step msg model =
                 else
                     ( model, Cmd.none )
 
+            else if model.serverOpen then
+                if key == "Escape" then
+                    ( { model | serverOpen = False }, Cmd.none )
+
+                else
+                    ( model, Cmd.none )
+
             else if model.gardenOpen then
                 if key == "Escape" then
                     ( closeGarden model, Cmd.none )
@@ -1144,6 +1160,33 @@ step msg model =
 
         CloseGarden ->
             ( closeGarden model, Cmd.none )
+
+        OpenServer ->
+            ( ServerScreen.open model, Cmd.none )
+
+        CloseServer ->
+            ( { model | serverOpen = False }, Cmd.none )
+
+        ServerAddress typed ->
+            ( ServerScreen.typed (\form -> { form | address = typed }) model, Cmd.none )
+
+        ServerUser typed ->
+            ( ServerScreen.typed (\form -> { form | user = typed }) model, Cmd.none )
+
+        ServerPassword typed ->
+            ( ServerScreen.typed (\form -> { form | password = typed }) model, Cmd.none )
+
+        SaveServer ->
+            ServerScreen.save model
+
+        ForgetServer ->
+            ( model, Ports.forgetServer () )
+
+        ServerStored value ->
+            ServerScreen.stored value model
+
+        ServerTried result ->
+            ( ServerScreen.tried result model, Cmd.none )
 
         GardenDo action ->
             ( model, Ports.gardenDo action )
@@ -1586,6 +1629,9 @@ commandKey key line model =
 
                 Commands.Jmap ->
                     Syncing.start left
+
+                Commands.Server ->
+                    ( ServerScreen.open left, Cmd.none )
 
                 Commands.Append name ->
                     FileActions.appendTo name left

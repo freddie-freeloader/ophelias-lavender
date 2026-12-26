@@ -18,6 +18,7 @@ import Json.Decode as Decode
 import Links
 import Notes exposing (Note)
 import Outline exposing (Item)
+import ServerRoom
 import Set exposing (Set)
 import Store
 import Sync exposing (Link, Plan)
@@ -166,6 +167,9 @@ type alias Model =
     , nameAt : Int
     , namesClosed : Maybe Int
     , jmapUrl : String
+
+    -- The `Authorization` header for the task server, or empty. Never saved by the app.
+    , jmapAuth : String
     , readingNote : Maybe String
     , wanderList : Bool
     , gardenFlowers : Bool
@@ -189,6 +193,11 @@ type alias Model =
     , folder : FolderRoom.State
     , folderOpen : Bool
     , gardenOpen : Bool
+
+    -- The task server's screen: what is typed there, and what the server answered.
+    , serverOpen : Bool
+    , serverForm : ServerRoom.Form
+    , serverAnswer : ServerRoom.Answer
     , garden : GardenRoom.State
     , backup : Maybe String
     , readBack : List Store.Stored
@@ -212,6 +221,15 @@ type Msg
     | TakeBackIncoming
     | OpenGarden
     | CloseGarden
+    | OpenServer
+    | CloseServer
+    | ServerAddress String
+    | ServerUser String
+    | ServerPassword String
+    | SaveServer
+    | ForgetServer
+    | ServerStored Decode.Value
+    | ServerTried (Result Http.Error Session)
     | GardenDo String
     | GardenChanged Decode.Value
     | GardenGathered Decode.Value
@@ -348,6 +366,7 @@ initialModel =
     , nameAt = 0
     , namesClosed = Nothing
     , jmapUrl = Jmap.Client.stubUrl
+    , jmapAuth = ""
     , readingNote = Nothing
     , wanderList = False
     , gardenFlowers = True
@@ -371,6 +390,9 @@ initialModel =
     , folder = FolderRoom.unknown
     , folderOpen = False
     , gardenOpen = False
+    , serverOpen = False
+    , serverForm = { address = "", user = "", password = "" }
+    , serverAnswer = ServerRoom.Quiet
     , garden = GardenRoom.unknown
     , backup = Nothing
     , readBack = []
