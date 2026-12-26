@@ -1,5 +1,5 @@
 module Store exposing
-    ( encodeStored, noLinks, PagePreview, Preview, previewsDecoder, Shelf, shelfDecoder, encodeItems, encodeSave, itemsDecoder, storedDecoder, filesDecoder, nextIdAfter, debugDecoder
+    ( encodeStored, noLinks, PagePreview, Preview, previewsDecoder, Shelf, shelfDecoder, encodeItems, encodeSave, foldedIn, itemsDecoder, storedDecoder, filesDecoder, nextIdAfter, debugDecoder
     , DebugInfo, Stored, TableRow, StoredFile
     , DriedBatch, Hit, Results, driedItems, hitsDecoder, linksDecoder
     )
@@ -9,7 +9,7 @@ module Store exposing
 The browser side (glue/src/store.ts) keeps the rows in DuckDB-WASM, which is
 persisted in OPFS. Elm only needs the JSON shape.
 
-@docs encodeStored, noLinks, PagePreview, Preview, previewsDecoder, Shelf, shelfDecoder, encodeItems, encodeSave, itemsDecoder, storedDecoder, filesDecoder, nextIdAfter, debugDecoder
+@docs encodeStored, noLinks, PagePreview, Preview, previewsDecoder, Shelf, shelfDecoder, encodeItems, encodeSave, foldedIn, itemsDecoder, storedDecoder, filesDecoder, nextIdAfter, debugDecoder
 @docs DebugInfo, Stored, TableRow, StoredFile
 
 -}

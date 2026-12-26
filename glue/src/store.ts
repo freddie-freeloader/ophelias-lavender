@@ -322,6 +322,8 @@ export async function loadItems(file: string): Promise<StoredOutline> {
 function parseIds(text: string): number[] {
   return text
     .split(",")
+    // Number("") is 0, which is no item's id: an empty list must stay empty.
+    .filter((part) => part !== "")
     .map((part) => Number(part))
     .filter((id) => Number.isInteger(id));
 }

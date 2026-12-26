@@ -72,6 +72,17 @@ suite =
                     |> List.concatMap Tuple.second
                     |> List.sort
                     |> Expect.equal [ "fern", "lamp", "milk", "vet" ]
+        , test "a removed page stays removed when the other side only holds a folded id of no thought" <|
+            \_ ->
+                let
+                    attic =
+                        page "attic.org" [ ( "c", "postcards" ) ]
+
+                    opened =
+                        { attic | folded = [ 0 ] }
+                in
+                run (attic :: base_) base_ (opened :: base_)
+                    |> Expect.equal [ ( day, [ "fern", "milk" ] ) ]
         , test "a removal travels when the other side did not touch it" <|
             \_ ->
                 run base_ [ page day [ fern ] ] base_

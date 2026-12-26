@@ -1,5 +1,9 @@
 # Changelog 🌷
 
+## Unreleased
+
+- Shared garden: a page deleted on one device no longer comes back sometimes.
+
 ## 0.42.6 · 2026-12-26
 
 - A **Task server** screen (`:server`) sets the server's address and sign-in.

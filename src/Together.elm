@@ -29,8 +29,16 @@ plan :
     -> { garden : List Stored, save : List Stored, delete : List String }
 plan versions =
     let
+        -- A folded id of no thought says nothing, and must not look like a change.
         tidy =
-            List.map (\stored -> { stored | items = Day.withIds stored.file stored.items, savedAt = Nothing })
+            List.map
+                (\stored ->
+                    { stored
+                        | items = Day.withIds stored.file stored.items
+                        , folded = Store.foldedIn stored.items (Set.fromList stored.folded)
+                        , savedAt = Nothing
+                    }
+                )
 
         here =
             tidy versions.here
