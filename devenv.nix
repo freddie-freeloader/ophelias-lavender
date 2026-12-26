@@ -79,6 +79,7 @@
     build
     [ -f glue/dist/store.bundle.js ] || glue-build
     garden-build
+    (cd "$DEVENV_ROOT/jmap-stub" && cargo build --release --quiet --bin jmap-stub)
     cd "$DEVENV_ROOT/e2e"
     playwright test "$@"
   '';

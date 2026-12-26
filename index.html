@@ -65,6 +65,8 @@
         suggest: localStorage.getItem("mentalLog.suggest") ?? "on",
         notNow: localStorage.getItem("mentalLog.notNow") ?? "",
         side: localStorage.getItem("mentalLog.side") ?? "open",
+        // Another JMAP server than the stub on this machine.
+        jmap: localStorage.getItem("mentalLog.jmap") ?? "",
       },
     });
 

@@ -75,6 +75,7 @@ type alias Flags =
     , suggest : String
     , notNow : String
     , side : String
+    , jmap : String
     }
 
 
@@ -88,6 +89,12 @@ main =
                         | gardenFlowers = flags.garden /= "list"
                         , suggestOn = flags.suggest /= "off"
                         , sideFolded = flags.side == "folded"
+                        , jmapUrl =
+                            if flags.jmap == "" then
+                                initialModel.jmapUrl
+
+                            else
+                                flags.jmap
                         , notNow = Set.fromList (List.filter (not << String.isEmpty) (String.split "," flags.notNow))
                     }
                 , Cmd.batch [ Task.perform Tick Time.now, Task.perform GotZone Time.here ]
@@ -2272,7 +2279,7 @@ commandKey key line model =
 
                     else
                         ( { left | status = "Syncing tasks with the JMAP stub...", syncing = Just model.fileName }
-                        , Task.attempt SyncFetched (syncRequest Jmap.Client.stubUrl model.fileName (Dict.values model.links |> List.filterMap .remoteId))
+                        , Task.attempt SyncFetched (syncRequest model.jmapUrl model.fileName (Dict.values model.links |> List.filterMap .remoteId))
                         )
 
                 Commands.Append name ->

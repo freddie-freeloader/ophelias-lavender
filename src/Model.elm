@@ -165,6 +165,7 @@ type alias Model =
     -- The drop-down of names at `[[`: where the keys are, and the `[[` it was closed for.
     , nameAt : Int
     , namesClosed : Maybe Int
+    , jmapUrl : String
     , readingNote : Maybe String
     , wanderList : Bool
     , gardenFlowers : Bool
@@ -345,6 +346,7 @@ initialModel =
     , noteQuery = Nothing
     , nameAt = 0
     , namesClosed = Nothing
+    , jmapUrl = Jmap.Client.stubUrl
     , readingNote = Nothing
     , wanderList = False
     , gardenFlowers = True

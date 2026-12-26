@@ -1,5 +1,9 @@
 # Changelog 🌷
 
+## Unreleased
+
+- More browser tests, and the JMAP server address can be changed.
+
 ## 0.42.3 · 2026-12-25
 
 - Typing `[[` now offers the names of the page's thoughts to choose from.

@@ -321,7 +321,8 @@ Notes show only on a device with the folder connected.
 ## Sync with a JMAP Task server
 
 `:jmap` syncs the current file's tasks with the server at
-http://127.0.0.1:8090:
+http://127.0.0.1:8090. (To use another address, set `mentalLog.jmap` in the
+browser's local storage.)
 
 - Each task has a link to its server task, with the local time of its last
   change and the server's time of its last change.
@@ -408,7 +409,9 @@ task made then.
 - `glue/`: the TypeScript for the DuckDB store.
 - `index.html`: the page script that connects Elm to the glue.
 - `tests/`: Elm tests.
-- `e2e/`: whole-app smoke tests; they use a throwaway garden.
+- `e2e/`: whole-app tests in a browser. They use a throwaway garden, a stub of their own on port 8048,
+  and a throwaway release for the offline test. A test marked `test.fail` shows a bug that has a ticket
+  in `TICKETS.md`.
 
 ## License
 

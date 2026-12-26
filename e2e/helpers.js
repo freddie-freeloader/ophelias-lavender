@@ -31,4 +31,24 @@ async function filesWith(page, text) {
   return files;
 }
 
-module.exports = { command, addThought, filesWith };
+
+// Opens the app in Files, on a new file of this name.
+async function newFile(page, name) {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Look back' }).click();
+  await page.getByRole('button', { name: 'Files', exact: true }).click();
+  await command(page, `new ${name}`);
+}
+
+// The thoughts on screen, top to bottom.
+const thoughts = (page) => page.getByRole('list', { name: 'Thoughts and tasks' }).locator('.todo-text');
+
+// What `:w` downloads.
+async function saved(page) {
+  const [download] = await Promise.all([page.waitForEvent('download'), command(page, 'w')]);
+  const chunks = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk);
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+module.exports = { command, addThought, filesWith, newFile, thoughts, saved };

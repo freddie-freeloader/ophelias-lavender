@@ -89,10 +89,10 @@ Org thoughts as JMAP tasks on [kernoid](https://kernoid.org) 0.10. Steadiness fi
 
 | Step | ID | Type | Title |
 | --- | --- | --- | --- |
-| 1 | OML0091 | Chore | Browser tests as a safety net |
 | 2 | OML0086 | Bug | `:append` leaves synced tasks behind on the server |
 | 2 | OML0087 | Bug | Arrow keys then `Esc` can leave the cursor a little off |
 | 2 | OML0092 | Bug | Typing right after `Enter` can land in the wrong place |
+| 2 | OML0095 | Bug | A change made soon after a sync can stay unsent |
 | 3 | OML0089 | Chore | Split `src/Main.elm` into smaller modules |
 | 4 | OML0093 | Chore | The stub behaves like kernoid |
 | 5 | OML0094 | Feature | Sync with a real kernoid server |
@@ -121,7 +121,6 @@ Org thoughts as JMAP tasks on [kernoid](https://kernoid.org) 0.10. Steadiness fi
 - On a real phone: checked on 2026-12-25 (opening, keeping a thought, Files, offline, one garden with
   the Mac). Moving a thought and deleting a page across two devices are tested with two browsers, not yet on two real devices (OML0072).
 - The light theme: the colours exist, but the app has no way to choose it, so it is not offered.
-- A move between files followed by a real `:jmap` against the stub (OML0057); covered by tests only.
 
 ## Done ✅
 
@@ -153,6 +152,7 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 | OML0083 | Where was I?, a soft way back to the last thought |
 | OML0084 | Follow a thought that Emacs moved to another page or file |
 | OML0090 | **Join your garden** on the writing page opens the garden screen |
+| OML0091 | Browser tests as a safety net for sync, the outline and offline |
 | OML0067 | Save a backup and read it in at a new address |
 | OML0069 | A device joins the garden |
 | OML0070 | Devices stay together, and keep working while the Mac sleeps |
@@ -500,7 +500,7 @@ It holds about 2,500 lines. The sync part moves out first, so that OML0093 and O
 
 ## OML0091: Browser tests as a safety net
 
-**Type:** Chore · **Status:** Open
+**Type:** Chore · **Status:** Done
 
 No browser test runs `:jmap`. The server address is fixed in `src/Jmap/Client.elm`, so a test would need the port that `devenv up` uses.
 
@@ -551,3 +551,16 @@ The app and the stub speak a simpler JMAP than kernoid 0.10 (`urn:ietf:params:jm
 - The README says how to set it up.
 
 **Files:** `src/Jmap/`, `index.html`, `devenv.nix`, `README.md`
+
+## OML0095: A change soon after a sync can stay unsent
+
+**Type:** Bug · **Status:** Open
+
+`src/Sync.elm` decides what changed here by comparing this device's time with the server's. When the server's clock is ahead, a change or delete made within that difference is not sent, and a deleted task comes back. The app's clock also steps every 200 ms. Found by the browser tests (OML0091); more likely with a server on another machine (OML0094).
+
+**Acceptance**
+- A change made right after a sync is sent, whatever the server's clock says.
+- "The newer change wins" still holds when both sides changed a task.
+- The expected failure in `e2e/jmap.spec.js` passes.
+
+**Files:** `src/Sync.elm`, `src/Main.elm`

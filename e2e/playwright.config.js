@@ -8,6 +8,9 @@ const { join } = require('node:path');
 
 const garden = mkdtempSync(join(tmpdir(), 'mental-log-e2e-'));
 const port = 8047;
+// A stub of its own, so the tests never meet the one `devenv up` runs.
+const jmap = '127.0.0.1:8048';
+const tasks = join(mkdtempSync(join(tmpdir(), 'mental-log-e2e-jmap-')), 'tasks.duckdb');
 
 module.exports = defineConfig({
   testDir: '.',
@@ -15,9 +18,17 @@ module.exports = defineConfig({
   timeout: 60_000,
   expect: { timeout: 20_000 },
   use: { baseURL: `http://127.0.0.1:${port}` },
-  webServer: {
-    command: `../jmap-stub/target/release/garden .. "${garden}" ${port}`,
-    url: `http://127.0.0.1:${port}`,
-    reuseExistingServer: false,
-  },
+  webServer: [
+    {
+      command: `../jmap-stub/target/release/garden .. "${garden}" ${port}`,
+      url: `http://127.0.0.1:${port}`,
+      reuseExistingServer: false,
+    },
+    {
+      command: '../jmap-stub/target/release/jmap-stub',
+      env: { JMAP_STUB_ADDRESS: jmap, JMAP_STUB_DATABASE: tasks },
+      url: `http://${jmap}/.well-known/jmap`,
+      reuseExistingServer: false,
+    },
+  ],
 });
