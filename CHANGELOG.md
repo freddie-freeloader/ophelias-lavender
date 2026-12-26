@@ -1,6 +1,6 @@
 # Changelog 🌷
 
-## Unreleased
+## 0.42.6 · 2026-12-26
 
 - A **Task server** screen (`:server`) sets the server's address and sign-in.
 - `:jmap` can sign in to a task server, and syncs long lists in pieces.
