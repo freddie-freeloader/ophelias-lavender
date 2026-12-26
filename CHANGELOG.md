@@ -1,6 +1,6 @@
 # Changelog 🌷
 
-## Unreleased
+## 0.42.7 · 2026-12-26
 
 - Shared garden: a page deleted on one device no longer comes back sometimes.
 
