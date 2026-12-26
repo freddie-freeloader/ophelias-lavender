@@ -54,7 +54,7 @@
   #v(-0.6em)
   #text(size: 11pt, fill: soft)[A little handbook: how to use it, and how it grows]
   #v(-0.3em)
-  #text(size: 9pt, fill: soft)[Version 0.42.3]
+  #text(size: 9pt, fill: soft)[Version 0.42.4]
 ]
 #v(1fr)
 #align(center, text(size: 9pt, fill: soft)[A quiet page for whatever is on your mind. Write it down, \ let it go, and find it growing when you come back.])

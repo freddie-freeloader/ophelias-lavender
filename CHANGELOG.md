@@ -1,6 +1,6 @@
 # Changelog 🌷
 
-## Unreleased
+## 0.42.4 · 2026-12-26
 
 - `:jmap` sends a change made soon after a sync, also when the server's clock differs.
 - `:append` keeps a thought's server task.

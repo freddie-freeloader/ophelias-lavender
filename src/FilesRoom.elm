@@ -163,5 +163,5 @@ side model =
             , fileTile "M12 16V5M7 9l5-5 5 5M5 20h14" "Read a backup" ".json" BackupChosen
             , tile ClickedDone "M19 14a7 7 0 1 1-9-9 6 6 0 0 0 9 9z" "Done for now"
             ]
-        , Html.p [ Attr.class "side-version" ] [ text "Mental log v0.42.3" ]
+        , Html.p [ Attr.class "side-version" ] [ text "Mental log v0.42.4" ]
         ]
