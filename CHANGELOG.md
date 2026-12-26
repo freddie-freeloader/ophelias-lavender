@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `:jmap` sends a change made soon after a sync, also when the server's clock differs.
+- `:append` keeps a thought's server task.
+- `Esc` leaves the cursor where the arrow keys or a tap put it.
+- What is typed right after `Enter` arrives in the new thought.
 - More browser tests, and the JMAP server address can be changed.
 
 ## 0.42.3 · 2026-12-25

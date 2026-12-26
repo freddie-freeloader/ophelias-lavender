@@ -151,7 +151,6 @@ test('a server that does not answer changes nothing', async ({ page }) => {
 
 // OML0095. The server's clock being ahead is the same as this device's being behind.
 test('a change is sent even when the server clock is ahead', async ({ page, request }) => {
-  test.fail();
   await page.addInitScript(() => {
     const now = Date.now;
     Date.now = () => now() - 60_000;
@@ -163,7 +162,6 @@ test('a change is sent even when the server clock is ahead', async ({ page, requ
 
 // OML0086.
 test('an appended thought keeps its task', async ({ page, request }) => {
-  test.fail();
   await newFile(page, 'camping');
   await addThought(page, 'Air the tent');
   await synced(page, 'packing', 'Pack the lantern');

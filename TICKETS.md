@@ -89,10 +89,6 @@ Org thoughts as JMAP tasks on [kernoid](https://kernoid.org) 0.10. Steadiness fi
 
 | Step | ID | Type | Title |
 | --- | --- | --- | --- |
-| 2 | OML0086 | Bug | `:append` leaves synced tasks behind on the server |
-| 2 | OML0087 | Bug | Arrow keys then `Esc` can leave the cursor a little off |
-| 2 | OML0092 | Bug | Typing right after `Enter` can land in the wrong place |
-| 2 | OML0095 | Bug | A change made soon after a sync can stay unsent |
 | 3 | OML0089 | Chore | Split `src/Main.elm` into smaller modules |
 | 4 | OML0093 | Chore | The stub behaves like kernoid |
 | 5 | OML0094 | Feature | Sync with a real kernoid server |
@@ -151,8 +147,12 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 | OML0082 | Look through a folder before connecting, and read a linked note |
 | OML0083 | Where was I?, a soft way back to the last thought |
 | OML0084 | Follow a thought that Emacs moved to another page or file |
+| OML0086 | `:append` keeps a thought's server task |
+| OML0087 | Arrow keys then `Esc` leave the cursor where it was moved |
 | OML0090 | **Join your garden** on the writing page opens the garden screen |
 | OML0091 | Browser tests as a safety net for sync, the outline and offline |
+| OML0092 | Typing right after `Enter` arrives in the new field |
+| OML0095 | A change soon after a sync is sent, whatever the server's clock says |
 | OML0067 | Save a backup and read it in at a new address |
 | OML0069 | A device joins the garden |
 | OML0070 | Devices stay together, and keep working while the Mac sleeps |
@@ -465,7 +465,7 @@ Notes are tested with a pretend folder. A device without the folder does not sho
 
 ## OML0086: `:append` and synced tasks
 
-**Type:** Bug · **Status:** Open · **Depends on:** OML0029 (done)
+**Type:** Bug · **Status:** Done · **Depends on:** OML0029 (done)
 
 A page's thoughts go to the new file as new tasks; any already synced stay behind on the server.
 
@@ -474,7 +474,7 @@ A page's thoughts go to the new file as new tasks; any already synced stay behin
 
 ## OML0087: Cursor after arrows and `Esc`
 
-**Type:** Bug · **Status:** Open · **Depends on:** OML0031 (done)
+**Type:** Bug · **Status:** Done · **Depends on:** OML0031 (done)
 
 **Acceptance**
 - After moving with arrow keys, `Esc` leaves the cursor where it was moved to.
@@ -513,7 +513,7 @@ No browser test runs `:jmap`. The server address is fixed in `src/Jmap/Client.el
 
 ## OML0092: Typing right after `Enter`
 
-**Type:** Bug · **Status:** Open
+**Type:** Bug · **Status:** Done
 
 A new field places its caret a moment after it opens. Letters typed in that moment can land in the wrong place. The browser tests wait 300 ms to avoid it.
 
@@ -554,13 +554,16 @@ The app and the stub speak a simpler JMAP than kernoid 0.10 (`urn:ietf:params:jm
 
 ## OML0095: A change soon after a sync can stay unsent
 
-**Type:** Bug · **Status:** Open
+**Type:** Bug · **Status:** Done
 
 `src/Sync.elm` decides what changed here by comparing this device's time with the server's. When the server's clock is ahead, a change or delete made within that difference is not sent, and a deleted task comes back. The app's clock also steps every 200 ms. Found by the browser tests (OML0091); more likely with a server on another machine (OML0094).
 
 **Acceptance**
 - A change made right after a sync is sent, whatever the server's clock says.
 - "The newer change wins" still holds when both sides changed a task.
-- The expected failure in `e2e/jmap.spec.js` passes.
+- The test in `e2e/jmap.spec.js` passes.
+
+When both sides changed a task, the two clocks are still compared: a server clock that is
+far off can make the wrong side win.
 
 **Files:** `src/Sync.elm`, `src/Main.elm`

@@ -762,6 +762,9 @@ finishMerge target value model =
                     dried =
                         Load.mergeDried model.dried merged stored
 
+                    links =
+                        Load.appendedLinks merged dried stored model
+
                     opened =
                         History.clear
                             { model
@@ -771,7 +774,7 @@ finishMerge target value model =
                                 , pickedFile = ""
                                 , fileName = target
                                 , items = merged
-                                , links = stored.links
+                                , links = links
                                 , preamble = stored.preamble
                                 , folded = Set.fromList stored.folded
                                 , dried = dried
@@ -798,7 +801,7 @@ finishMerge target value model =
                 in
                 ( opened
                 , Cmd.batch
-                    [ Ports.saveItems (Store.encodeSave target stored.preamble (Set.fromList stored.folded) dried merged stored.links)
+                    [ Ports.saveItems (Store.encodeSave target stored.preamble (Set.fromList stored.folded) dried merged links)
                     , Ports.deleteFile oldName
                     ]
                 )
@@ -1025,6 +1028,10 @@ fieldCursorFor : Msg -> Model -> Model -> Cmd Msg
 fieldCursorFor msg before after =
     case msg of
         FieldTyped _ _ ->
+            Cmd.none
+
+        -- The browser's caret is already there.
+        CaretMoved _ ->
             Cmd.none
 
         _ ->
@@ -1304,6 +1311,14 @@ step msg model =
     case msg of
         KeepFocus ->
             ( model, Cmd.none )
+
+        -- Arrows, taps and other keys of the browser move its caret while typing.
+        CaretMoved at ->
+            if model.fieldInsert then
+                ( { model | field = Buffer.replaceText (Buffer.toString model.field) at model.field }, Cmd.none )
+
+            else
+                ( model, Cmd.none )
 
         -- Handled before this, while the names are open.
         PickName _ ->

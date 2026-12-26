@@ -1,6 +1,6 @@
 module Sync exposing
     ( Link, Plan, touch, plan, applyResult, progressOf, keywordOfProgress
-    , fileItems, linksOf, filePreamble, tombstonesOf, movedAway
+    , fileItems, linksOf, filePreamble, tombstonesOf, movedAway, appendLinks
     , clientIdOf
     )
 
@@ -19,7 +19,7 @@ server are removed here, unless they were changed here since, in which case
 the local item is sent again as a new task.
 
 @docs Link, Plan, touch, plan, applyResult, progressOf, keywordOfProgress
-@docs fileItems, linksOf, filePreamble, tombstonesOf, movedAway
+@docs fileItems, linksOf, filePreamble, tombstonesOf, movedAway, appendLinks
 
 -}
 
@@ -84,6 +84,40 @@ movedAway gone links =
             )
         |> Dict.fromList
         |> Dict.union links
+
+
+{-| The links of a file after a page is added to it. `ids` pairs each of the
+page's thoughts, dried ones too, with its new id in the file. Each keeps its server
+task, and tasks deleted on the page are still to be destroyed.
+-}
+appendLinks : List ( Int, Int ) -> Dict Int Link -> Dict Int Link -> Dict Int Link
+appendLinks ids page file =
+    let
+        carried =
+            List.filterMap (\( old, new ) -> Dict.get old page |> Maybe.map (Tuple.pair new)) ids
+
+        onPage =
+            Set.fromList (List.map Tuple.first ids)
+
+        removed =
+            Dict.toList page
+                |> List.filter (\( id, link ) -> not (Set.member id onPage || isMoved link))
+                |> List.map Tuple.second
+
+        coming =
+            List.filterMap (Tuple.second >> .remoteId) carried |> Set.fromList
+
+        -- A thought coming back is no longer remembered as gone.
+        kept =
+            Dict.filter (\id link -> id >= 0 || not (Set.member (Maybe.withDefault "" link.remoteId) coming)) file
+
+        lowest =
+            List.foldl min 0 (Dict.keys file)
+    in
+    List.indexedMap (\offset link -> ( lowest - offset - 1, link )) removed
+        |> (++) carried
+        |> Dict.fromList
+        |> (\added -> Dict.union added kept)
 
 
 {-| The client id of a create: the same for every retry of it, and different
@@ -225,6 +259,18 @@ Items that are new, or differ from before, get `modified = now`.
 touch : String -> List Item -> List Item -> Dict Int Link -> Dict Int Link
 touch now before after links =
     let
+        -- `modified` is this device's time and `remoteUpdated` the server's. A change
+        -- is marked as later than the last sync even when the server's clock is ahead.
+        changedNow link =
+            { link
+                | modified =
+                    if now > link.remoteUpdated || isMoved link then
+                        now
+
+                    else
+                        link.remoteUpdated ++ "+"
+            }
+
         previous =
             Dict.fromList (List.map (\item -> ( item.id, item )) before)
 
@@ -239,14 +285,14 @@ touch now before after links =
                 link =
                     Dict.get item.id acc |> Maybe.withDefault unlinked
             in
-            Dict.insert item.id { link | modified = now } acc
+            Dict.insert item.id (changedNow link) acc
 
         -- A linked item that was removed keeps its link, stamped with the time of
         -- removal, so that the sync can tell whether the server changed it since.
         markRemoved item acc =
             case Dict.get item.id acc of
                 Just link ->
-                    Dict.insert item.id { link | modified = now } acc
+                    Dict.insert item.id (changedNow link) acc
 
                 Nothing ->
                     acc
@@ -495,15 +541,15 @@ applyResult creates result links =
                 (\key stamped acc ->
                     case Dict.get key creates of
                         Just id ->
-                            -- A new item has no link yet; the server's reply makes one. Its change
-                            -- time stays empty: what was sent is what the server now has.
+                            -- A new item has no link yet; the server's reply makes one. What was
+                            -- sent is what the server now has, so it is not a change here.
                             Dict.update id
                                 (\found ->
                                     let
                                         link =
                                             Maybe.withDefault unlinked found
                                     in
-                                    Just { link | remoteId = Just stamped.id, remoteUpdated = stamped.updated }
+                                    Just { link | modified = stamped.updated, remoteId = Just stamped.id, remoteUpdated = stamped.updated }
                                 )
                                 acc
 
@@ -519,7 +565,7 @@ applyResult creates result links =
                     Dict.map
                         (\_ link ->
                             if link.remoteId == Just remoteId then
-                                { link | remoteUpdated = updated }
+                                { link | modified = updated, remoteUpdated = updated }
 
                             else
                                 link

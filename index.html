@@ -283,6 +283,16 @@
     });
     app.ports.deleteFile.subscribe((file) => deleteFile(file).then(() => (changes++, nowSending(), soon(), folder?.changed())).catch((error) => console.error("could not delete the file", error)));
 
+    // A new field is focused as soon as it is drawn, before the next key arrives.
+    new MutationObserver(() => {
+      const field = document.querySelector("#field[data-new]:not([data-seen])");
+      if (!field) return;
+      field.dataset.seen = "yes";
+      field.focus();
+    }).observe(document.body, { childList: true, subtree: true });
+    // Once something was typed in it, its caret is where it belongs.
+    document.addEventListener("input", (event) => (event.target.dataset.typed = "yes"), true);
+
     // Put the caret in the field where the model has it, and focus it when a field opens.
     // Twice after a frame, so the view has been drawn first.
     app.ports.fieldCursor.subscribe(({ caret, focus }) => {
@@ -291,6 +301,8 @@
           const field = document.getElementById("field");
           if (!field) return;
           if (focus) field.focus();
+          // The start of a new field: typing may have begun there already.
+          if (focus && caret === 0 && field.dataset.typed) return;
           field.setSelectionRange(caret, caret);
         }),
       );

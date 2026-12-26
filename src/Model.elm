@@ -202,6 +202,7 @@ type Msg
     = KeyPressed String
     | PickName String
     | KeepFocus
+    | CaretMoved Int
     | SetFilter Filter
     | SaveBackup
     | BackupChosen File

@@ -55,6 +55,36 @@ suite =
                             Sync.touch "2026-01-02T00:00:00.000Z" before after Dict.empty
                     in
                     Dict.keys links |> Expect.equal [ 2, 3 ]
+            , test "a change after a sync counts, even when the server's clock is ahead" <|
+                \_ ->
+                    let
+                        synced =
+                            link "2026-01-02T00:01:00.000Z" "2026-01-02T00:01:00.000Z" (Just "t1")
+
+                        links =
+                            Sync.touch "2026-01-02T00:00:00.000Z" [ item 1 "Old" Todo ] [ item 1 "New" Todo ] (Dict.fromList [ ( 1, synced ) ])
+                    in
+                    run [ item 1 "New" Todo ] (Dict.toList links) [ remote "t1" "Old" "needs-action" "2026-01-02T00:01:00.000Z" ]
+                        |> .writes
+                        |> List.length
+                        |> Expect.equal 1
+            , test "what was sent is not sent again when the server's clock is behind" <|
+                \_ ->
+                    let
+                        result : SetResult
+                        result =
+                            { created = Dict.empty
+                            , updated = Dict.fromList [ ( "t1", "2026-01-01T00:00:00.000Z" ) ]
+                            , destroyed = []
+                            , refused = 0
+                            }
+
+                        links =
+                            Sync.applyResult Dict.empty result (Dict.fromList [ ( 1, link "2026-01-02T00:00:00.000Z" "2025-12-31T00:00:00.000Z" (Just "t1") ) ])
+                    in
+                    run [ item 1 "Sent" Todo ] (Dict.toList links) [ remote "t1" "Sent" "needs-action" "2026-01-01T00:00:00.000Z" ]
+                        |> .writes
+                        |> Expect.equal []
             ]
         , describe "plan"
             [ test "an item never sent is created, under a client id" <|
@@ -154,8 +184,8 @@ suite =
                     in
                     Dict.toList links
                         |> Expect.equal
-                            [ ( 1, link "2026-04-01T00:00:00.000Z" "2026-05-02T00:00:00.000Z" (Just "t1") )
-                            , ( 7, link "2026-04-01T00:00:00.000Z" "2026-05-01T00:00:00.000Z" (Just "t42") )
+                            [ ( 1, link "2026-05-02T00:00:00.000Z" "2026-05-02T00:00:00.000Z" (Just "t1") )
+                            , ( 7, link "2026-05-01T00:00:00.000Z" "2026-05-01T00:00:00.000Z" (Just "t42") )
                             ]
             ]
         , describe "lost replies, deletes and files"

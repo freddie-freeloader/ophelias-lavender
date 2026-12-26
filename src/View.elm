@@ -647,7 +647,15 @@ fieldView model =
             , Attr.placeholder (placeholder model)
             , Attr.attribute "aria-label" (fieldLabel model)
             , Events.on "input" (Decode.map2 FieldTyped (Decode.at [ "target", "value" ] Decode.string) (Decode.at [ "target", "selectionStart" ] Decode.int))
+            , Events.custom "keydown" (fieldKeyDown model)
             ]
+                -- The page focuses a new field at once, so the next letter lands in it.
+                ++ (if model.mode == Insert then
+                        [ Attr.attribute "data-new" "" ]
+
+                    else
+                        []
+                   )
 
         typed given =
             case model.mode of
@@ -662,6 +670,37 @@ fieldView model =
     Keyed.node "span"
         [ Attr.class "field-wrap" ]
         (( fieldKeyOf model, typed attributes ) :: names model)
+
+
+{-| The two keys the field answers itself. Enter in a one-line field is handled
+here because an event that stops here is drawn at once: the next field is there
+before the next letter. Esc first tells where the browser has the caret, and then
+goes on to the page's keys.
+-}
+fieldKeyDown : Model -> Decode.Decoder { message : Msg, stopPropagation : Bool, preventDefault : Bool }
+fieldKeyDown model =
+    let
+        oneLine =
+            case model.mode of
+                Editing _ DescriptionPart ->
+                    False
+
+                _ ->
+                    True
+    in
+    Decode.map2 Tuple.pair (Decode.field "key" Decode.string) (Decode.field "ctrlKey" Decode.bool)
+        |> Decode.andThen
+            (\( key, ctrl ) ->
+                if key == "Enter" && oneLine && not ctrl then
+                    Decode.succeed { message = KeyPressed "Enter", stopPropagation = True, preventDefault = True }
+
+                else if key == "Escape" then
+                    Decode.map (\at -> { message = CaretMoved at, stopPropagation = False, preventDefault = False })
+                        (Decode.at [ "target", "selectionStart" ] Decode.int)
+
+                else
+                    Decode.fail "a key for the page"
+            )
 
 
 {-| The names offered below the field, if any.

@@ -55,6 +55,22 @@ suite =
                 Load.mergeInto [ done ] saved
                     |> List.map .keyword
                     |> Expect.equal [ Todo, Todo, Done ]
+        , test "an added thought keeps its server task, and a deleted one is still destroyed" <|
+            \_ ->
+                let
+                    task name =
+                        { modified = "", remoteId = Just name, remoteUpdated = "" }
+
+                    from =
+                        { page | links = Dict.fromList [ ( 5, task "kept" ), ( 6, task "deleted" ) ] }
+
+                    merged =
+                        Load.mergeInto from.items saved
+                in
+                Load.appendedLinks merged (Load.mergeDried from.dried merged saved) saved from
+                    |> Dict.toList
+                    |> List.map (Tuple.mapSecond .remoteId)
+                    |> Expect.equal [ ( -1, Just "deleted" ), ( 3, Just "kept" ) ]
         , appendSuite
         ]
 

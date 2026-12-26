@@ -213,7 +213,7 @@ Type `:` then one of:
 | `:delete` | delete the open file from this browser, after asking. `y` deletes; any other key keeps it. Its tasks on the server are kept, not deleted. Its dried thoughts stay in the book, under `name (deleted)`. The next file in the list opens, or the page is empty when none is left. |
 | `:rename name` | give the saved file a new name, keeping its thoughts, links and order. A name that already exists is refused. |
 | `:keep name` | keep this page as `name.org`, with all its thoughts. The dated page leaves the file list. A name that already exists is refused, and `:append` is suggested. |
-| `:append name` | add this page's thoughts to the end of a saved file, in order, and open that file. The thoughts get new ids and lose their sync links, so they are sent to that file's list as new tasks. The page leaves the file list. `u` takes them back out and brings the page back, as long as nothing else has changed the file. An unknown name changes nothing. |
+| `:append name` | add this page's thoughts to the end of a saved file, in order, and open that file. The thoughts get new ids and keep their server tasks, which move to that file's list at its next `:jmap`. The page leaves the file list. `u` takes them back out and brings the page back, as long as nothing else has changed the file. An unknown name changes nothing. |
 | `:find text` | search every saved file, and list each match with its file name. Choosing one opens its file with that task selected. |
 | `:jmap` | sync tasks with the JMAP stub (see below) |
 | `:clear` | dry finished branches into the book |

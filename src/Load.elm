@@ -1,6 +1,6 @@
 module Load exposing
     ( fromStore, useSaved, savedIsNewer, fromOrgText, addFile
-    , appendedFrom, mergeDried, mergeInto, takeBack
+    , appendedFrom, appendedLinks, mergeDried, mergeInto, takeBack
     )
 
 {-| Putting the outline back from the two sources the app reads: the saved
@@ -90,8 +90,7 @@ fromOrgText text model =
 
 
 {-| The saved outline of a file, with the given thoughts added at its end. They get new
-ids after the file's own, and lose their sync links: they belong to the file now, and
-will be sent to its list as new tasks.
+ids after the file's own. Their sync links are kept beside them, by `appendedLinks`.
 -}
 mergeInto : List Outline.Item -> Store.Stored -> List Outline.Item
 mergeInto moved stored =
@@ -118,6 +117,23 @@ mergeDried pageDried merged stored =
             Store.nextIdAfter (merged ++ Store.driedItems stored.dried)
     in
     stored.dried ++ List.reverse (Tuple.second (List.foldl renumber ( start, [] ) pageDried))
+
+
+{-| The file's sync links once the page is added: each added thought keeps its task.
+`merged` and `dried` are what `mergeInto` and `mergeDried` made.
+-}
+appendedLinks : List Outline.Item -> List Store.DriedBatch -> Store.Stored -> Model -> Dict.Dict Int Sync.Link
+appendedLinks merged dried stored model =
+    let
+        pair old new =
+            List.map2 (\a b -> ( a.id, b.id )) old new
+    in
+    Sync.appendLinks
+        (pair model.items (List.drop (List.length stored.items) merged)
+            ++ pair (Store.driedItems model.dried) (Store.driedItems (List.drop (List.length stored.dried) dried))
+        )
+        model.links
+        stored.links
 
 
 {-| What an append of the page to `stored` keeps, taken before the merge.

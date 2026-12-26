@@ -8,8 +8,6 @@ async function twoThoughts(page) {
     await field.fill(thought);
     await field.press('Enter');
     await expect(field).toHaveValue('');
-    // The new field places its caret a moment after it opens.
-    await page.waitForTimeout(300);
   }
   await field.pressSequentially('Sort the [[tea', { delay: 30 });
   await expect(page.getByRole('option')).toHaveText(['Tea shelf', 'Teapot lid']);
