@@ -1,8 +1,9 @@
 //! A small JMAP server for trying the app's task client, backed by DuckDB.
 //!
-//! It serves the session at `/.well-known/jmap`, and `Task/get` and `Task/set`
-//! at `/jmap`. The tasks live in `data/tasks.duckdb`, which is created with
-//! three example tasks on the first run only. Any other method is answered
+//! It serves the session at `/.well-known/jmap`, and at `/jmap` the methods
+//! `TaskList/get`, `TaskList/set` (create only), `Task/get`, `Task/query` and
+//! `Task/set`, the way kernoid 0.10 answers them. The tasks live in
+//! `data/tasks.duckdb`. Any other method is answered
 //! with `unknownMethod`. It listens on 127.0.0.1:8090 (or JMAP_STUB_ADDRESS), with CORS open so the
 //! app on another port can call it.
 
@@ -11,6 +12,7 @@ mod tasks;
 
 use axum::{
     extract::{Json, State},
+    http::StatusCode,
     routing::{get, post},
     Router,
 };
@@ -74,30 +76,74 @@ fn check_account(args: &Value) -> Result<(), Value> {
     }
 }
 
+/// Arguments a method does not take are refused, not ignored.
+fn check_arguments(args: &Value, allowed: &[&str]) -> Result<(), Value> {
+    check_account(args)?;
+    match args.as_object().into_iter().flatten().find(|(name, _)| !allowed.contains(&name.as_str())) {
+        Some((name, _)) => Err(method_error("invalidArguments", format!("unknown argument {name}"))),
+        None => Ok(()),
+    }
+}
+
 fn state_string(store: &Store) -> Result<String, Value> {
     Ok(format!("n{}", store.state().map_err(fail)?))
 }
 
-fn task_get(store: &Store, args: &Value) -> Result<Value, Value> {
-    check_account(args)?;
-    let wanted: Option<Vec<String>> = match args.get("ids") {
-        None | Some(Value::Null) => None,
-        Some(Value::Array(ids)) => Some(ids.iter().filter_map(|id| id.as_str().map(str::to_string)).collect()),
-        Some(_) => return Err(method_error("invalidArguments", "ids must be a list or null")),
-    };
+fn wanted_ids(args: &Value) -> Result<Option<Vec<String>>, Value> {
+    match args.get("ids") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Array(ids)) => Ok(Some(ids.iter().filter_map(|id| id.as_str().map(str::to_string)).collect())),
+        Some(_) => Err(method_error("invalidArguments", "ids must be a list or null")),
+    }
+}
 
-    // A filter by taskListId keeps only the tasks of that list. Without one, every task is returned.
-    let wanted_list: Option<String> = args
-        .get("filter")
-        .and_then(|filter| filter.get("taskListId"))
-        .and_then(Value::as_str)
-        .map(str::to_string);
-    let all: Vec<Task> = store
-        .list()
-        .map_err(fail)?
-        .into_iter()
-        .filter(|task| wanted_list.as_ref().map_or(true, |list| &task.list == list))
+fn task_list_get(store: &Store, args: &Value) -> Result<Value, Value> {
+    check_arguments(args, &["accountId", "ids", "properties"])?;
+    let wanted = wanted_ids(args)?;
+    let lists = store.lists().map_err(fail)?;
+    let not_found: Vec<&String> = wanted
+        .iter()
+        .flatten()
+        .filter(|id| !lists.iter().any(|(known, _)| &known == id))
         .collect();
+    let list: Vec<Value> = lists
+        .iter()
+        .filter(|(id, _)| wanted.as_ref().map_or(true, |ids| ids.contains(id)))
+        .map(|(id, name)| json!({ "id": id, "name": name }))
+        .collect();
+    Ok(json!({ "accountId": ACCOUNT_ID, "state": state_string(store)?, "list": list, "notFound": not_found }))
+}
+
+/// Only making a list is implemented: the app does nothing else with lists.
+fn task_list_set(store: &mut Store, args: &Value) -> Result<Value, Value> {
+    check_arguments(args, &["accountId", "create"])?;
+    let old_state = state_string(store)?;
+    let mut created = Map::new();
+    let mut not_created = Map::new();
+    for (client_id, object) in args.get("create").and_then(Value::as_object).into_iter().flatten() {
+        match object.get("name").and_then(Value::as_str).filter(|name| !name.trim().is_empty()) {
+            Some(name) => {
+                let id = store.create_list(name).map_err(fail)?;
+                created.insert(client_id.clone(), json!({ "id": id }));
+            }
+            None => {
+                not_created.insert(client_id.clone(), tasks::invalid_properties(vec!["name".to_string()]));
+            }
+        }
+    }
+    Ok(json!({
+        "accountId": ACCOUNT_ID,
+        "oldState": old_state,
+        "newState": state_string(store)?,
+        "created": created,
+        "notCreated": not_created
+    }))
+}
+
+fn task_get(store: &Store, args: &Value) -> Result<Value, Value> {
+    check_arguments(args, &["accountId", "ids", "properties"])?;
+    let wanted = wanted_ids(args)?;
+    let all = store.list().map_err(fail)?;
     let (list, not_found): (Vec<Task>, Vec<String>) = match &wanted {
         None => (all, Vec::new()),
         Some(ids) => {
@@ -119,9 +165,46 @@ fn task_get(store: &Store, args: &Value) -> Result<Value, Value> {
     }))
 }
 
-/// Create one task from a `create` entry. A title is required. A create whose client id
-/// was used before changes the task made then instead, so a retry never makes a second one.
-fn create_one(store: &mut Store, client_id: &str, object: &Value) -> Result<Task, Value> {
+/// The ids of the tasks of a list (`inTaskList`), or with a `uid`, oldest first.
+fn task_query(store: &Store, args: &Value) -> Result<Value, Value> {
+    check_arguments(args, &["accountId", "filter"])?;
+    let filter = args.get("filter").and_then(Value::as_object).cloned().unwrap_or_default();
+    let mut tasks = store.list().map_err(fail)?;
+    for (name, value) in &filter {
+        let value = value
+            .as_str()
+            .ok_or_else(|| method_error("invalidArguments", format!("{name} is a string")))?;
+        match name.as_str() {
+            "inTaskList" => tasks.retain(|task| task.list == value),
+            "uid" => tasks.retain(|task| task.uid == value),
+            _ => return Err(method_error("unsupportedFilter", format!("the stub does not filter by {name}"))),
+        }
+    }
+    Ok(json!({
+        "accountId": ACCOUNT_ID,
+        "queryState": state_string(store)?,
+        "canCalculateChanges": false,
+        "position": 0,
+        "ids": tasks.iter().map(|task| task.id.clone()).collect::<Vec<_>>()
+    }))
+}
+
+/// `taskListIds` names exactly one list that exists.
+fn one_list(store: &Store, lists: &Value) -> Result<String, Value> {
+    let refused = || tasks::invalid_properties(vec!["taskListIds".to_string()]);
+    let lists = lists.as_object().filter(|lists| lists.len() == 1).ok_or_else(refused)?;
+    let (id, on) = lists.iter().next().ok_or_else(refused)?;
+    let known = store.lists().map_err(fail)?.iter().any(|(known, _)| known == id);
+    if *on == json!(true) && known {
+        Ok(id.clone())
+    } else {
+        Err(refused())
+    }
+}
+
+/// Create one task from a `create` entry. A title is required. Without `taskListIds`
+/// it goes in the first list. A `uid` that another task has is refused.
+fn create_one(store: &mut Store, object: &Value) -> Result<Task, Value> {
     let patch = object
         .as_object()
         .ok_or_else(|| tasks::invalid_properties(Vec::new()))?;
@@ -130,19 +213,21 @@ fn create_one(store: &mut Store, client_id: &str, object: &Value) -> Result<Task
     }
     let mut fields = patch.clone();
     let mut draft = tasks::blank();
-    if let Some(list) = fields.remove("taskListId") {
-        draft.list = list
-            .as_str()
-            .ok_or_else(|| tasks::invalid_properties(vec!["taskListId".to_string()]))?
-            .to_string();
-    }
+    draft.list = match fields.remove("taskListIds") {
+        Some(lists) => one_list(store, &lists)?,
+        None => store.lists().map_err(fail)?.first().map(|(id, _)| id.clone()).unwrap_or_default(),
+    };
+    let uid = fields.remove("uid");
     tasks::apply_patch(&mut draft, &fields).map_err(tasks::invalid_properties)?;
-    if let Some(existing) = store.find_by_client_id(client_id).map_err(fail)? {
-        draft.id = existing.id.clone();
-        store.replace(&draft).map_err(fail)?;
-        return stored(store, &existing.id);
+    let refused = || tasks::invalid_properties(vec!["uid".to_string()]);
+    draft.uid = match uid {
+        Some(uid) => uid.as_str().filter(|uid| !uid.is_empty()).ok_or_else(refused)?.to_string(),
+        None => format!("stub-{}", state_string(store)?),
+    };
+    if store.list().map_err(fail)?.iter().any(|task| task.uid == draft.uid) {
+        return Err(refused());
     }
-    let id = store.create(&draft, client_id).map_err(fail)?.id;
+    let id = store.create(&draft).map_err(fail)?.id;
     stored(store, &id)
 }
 
@@ -154,26 +239,38 @@ fn stored(store: &Store, id: &str) -> Result<Task, Value> {
         .ok_or_else(|| method_error("serverFail", "the task was not stored"))
 }
 
-/// Change one task from an `update` entry.
-fn update_one(store: &mut Store, id: &str, patch: &Value) -> Result<Task, Value> {
+/// Change one task from an `update` entry. None when the change leaves it as it was.
+fn update_one(store: &mut Store, id: &str, patch: &Value) -> Result<Option<Task>, Value> {
     let patch = patch
         .as_object()
         .ok_or_else(|| tasks::invalid_properties(Vec::new()))?;
-    let mut task = store
+    let before = store
         .get(id)
         .map_err(fail)?
         .ok_or_else(|| method_error("notFound", "no such task"))?;
-    // An update may move the task to another list.
+    let mut task = before.clone();
     let mut fields = patch.clone();
-    if let Some(list) = fields.remove("taskListId") {
-        task.list = list
-            .as_str()
-            .ok_or_else(|| tasks::invalid_properties(vec!["taskListId".to_string()]))?
-            .to_string();
+    // An update may move the task to another list.
+    if let Some(lists) = fields.remove("taskListIds") {
+        task.list = one_list(store, &lists)?;
+    }
+    if let Some(uid) = fields.remove("uid") {
+        if uid != json!(task.uid) {
+            return Err(tasks::invalid_properties(vec!["uid".to_string()]));
+        }
     }
     tasks::apply_patch(&mut task, &fields).map_err(tasks::invalid_properties)?;
+    if task == before {
+        return Ok(None);
+    }
+    // A move alone is not a change of the task, so its time stays.
+    let moved_only = Task { list: before.list.clone(), ..task.clone() } == before;
+    if moved_only {
+        store.move_to(id, &task.list).map_err(fail)?;
+        return Ok(None);
+    }
     store.replace(&task).map_err(fail)?;
-    stored(store, id)
+    stored(store, id).map(Some)
 }
 
 fn task_set(store: &mut Store, args: &Value) -> Result<Value, Value> {
@@ -194,9 +291,10 @@ fn task_set(store: &mut Store, args: &Value) -> Result<Value, Value> {
 
     if let Some(creates) = args.get("create").and_then(Value::as_object) {
         for (client_id, object) in creates {
-            match create_one(store, client_id, object) {
+            match create_one(store, object) {
                 Ok(task) => {
-                    created.insert(client_id.clone(), json!({ "id": task.id, "updated": task.updated }));
+                    let made = json!({ "id": task.id, "uid": task.uid, "updated": task.updated });
+                    created.insert(client_id.clone(), made);
                 }
                 Err(error) => {
                     not_created.insert(client_id.clone(), error);
@@ -209,7 +307,8 @@ fn task_set(store: &mut Store, args: &Value) -> Result<Value, Value> {
         for (id, patch) in changes {
             match update_one(store, id, patch) {
                 Ok(task) => {
-                    updated.insert(id.clone(), json!({ "updated": task.updated }));
+                    let answer = task.map_or(Value::Null, |task| json!({ "updated": task.updated }));
+                    updated.insert(id.clone(), answer);
                 }
                 Err(error) => {
                     not_updated.insert(id.clone(), error);
@@ -247,7 +346,10 @@ fn dispatch(store: &mut Store, call: &Value) -> Value {
     let args = call.get(1).cloned().unwrap_or(Value::Null);
     let call_id = call.get(2).cloned().unwrap_or(Value::Null);
     let outcome = match name {
+        "TaskList/get" => task_list_get(store, &args),
+        "TaskList/set" => task_list_set(store, &args),
         "Task/get" => task_get(store, &args),
+        "Task/query" => task_query(store, &args),
         "Task/set" => task_set(store, &args),
         other => Err(method_error("unknownMethod", format!("the stub does not implement {other}"))),
     };
@@ -257,7 +359,19 @@ fn dispatch(store: &mut Store, call: &Value) -> Value {
     }
 }
 
-async fn api(State(shared): State<Shared>, Json(request): Json<Value>) -> Json<Value> {
+const CAPABILITIES: [&str; 2] = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:tasks"];
+
+async fn api(State(shared): State<Shared>, Json(request): Json<Value>) -> (StatusCode, Json<Value>) {
+    let unknown = request
+        .get("using")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|used| !CAPABILITIES.iter().any(|known| used.as_str() == Some(known)));
+    if let Some(capability) = unknown {
+        let problem = json!({ "type": "urn:ietf:params:jmap:error:unknownCapability", "detail": capability });
+        return (StatusCode::BAD_REQUEST, Json(problem));
+    }
     let calls = request
         .get("methodCalls")
         .and_then(Value::as_array)
@@ -265,7 +379,7 @@ async fn api(State(shared): State<Shared>, Json(request): Json<Value>) -> Json<V
         .unwrap_or_default();
     let mut store = shared.lock().expect("the store lock was poisoned");
     let responses: Vec<Value> = calls.iter().map(|call| dispatch(&mut store, call)).collect();
-    Json(json!({ "methodResponses": responses, "sessionState": "s1" }))
+    (StatusCode::OK, Json(json!({ "methodResponses": responses, "sessionState": "s1" })))
 }
 
 #[tokio::main]
@@ -304,34 +418,77 @@ mod tests {
         Store::open(&path).expect("open a scratch database")
     }
 
-    #[test]
-    fn a_repeated_create_with_the_same_id_makes_one_task() {
-        let mut store = scratch_store("repeat");
-        let first = create_one(&mut store, "create-1", &json!({"title": "Once", "taskListId": "list-x"})).unwrap();
-        let second = create_one(&mut store, "create-1", &json!({"title": "Edited", "taskListId": "list-x"})).unwrap();
-
-        assert_eq!(first.id, second.id);
-        assert_eq!(second.title, "Edited");
-        assert_eq!(store.list().unwrap().len(), 1);
+    fn new_list(store: &mut Store, name: &str) -> Value {
+        json!({ store.create_list(name).unwrap(): true })
     }
 
     #[test]
-    fn an_update_can_move_a_task_to_another_list() {
+    fn a_uid_that_is_taken_is_refused_and_found_by_query() {
+        let mut store = scratch_store("uid");
+        let first = create_one(&mut store, &json!({"title": "Once", "uid": "u1"})).unwrap();
+        let again = create_one(&mut store, &json!({"title": "Once more", "uid": "u1"}));
+
+        assert_eq!(again.unwrap_err(), tasks::invalid_properties(vec!["uid".to_string()]));
+        let found = task_query(&store, &json!({"accountId": ACCOUNT_ID, "filter": {"uid": "u1"}})).unwrap();
+        assert_eq!(found["ids"], json!([first.id]));
+    }
+
+    #[test]
+    fn a_move_keeps_the_time_and_a_query_follows_it() {
         let mut store = scratch_store("move");
-        let made = create_one(&mut store, "create-1", &json!({"title": "A", "taskListId": "list-x"})).unwrap();
-        let moved = update_one(&mut store, &made.id, &json!({"taskListId": "list-y"})).unwrap();
+        let (x, y) = (new_list(&mut store, "x"), new_list(&mut store, "y"));
+        let made = create_one(&mut store, &json!({"title": "A", "taskListIds": x})).unwrap();
 
-        assert_eq!(moved.list, "list-y");
-        assert_eq!(moved.title, "A");
+        assert_eq!(update_one(&mut store, &made.id, &json!({"taskListIds": y})).unwrap(), None);
+        let moved = store.get(&made.id).unwrap().unwrap();
+        assert_eq!(moved.updated, made.updated);
+        let in_y = y.as_object().unwrap().keys().next().unwrap();
+        assert_eq!(&moved.list, in_y);
     }
 
     #[test]
-    fn creates_with_different_ids_make_different_tasks() {
-        let mut store = scratch_store("different");
-        let a = create_one(&mut store, "create-1", &json!({"title": "A", "taskListId": "list-x"})).unwrap();
-        let b = create_one(&mut store, "create-2", &json!({"title": "B", "taskListId": "list-x"})).unwrap();
+    fn an_update_that_changes_nothing_answers_nothing() {
+        let mut store = scratch_store("same");
+        let made = create_one(&mut store, &json!({"title": "A"})).unwrap();
 
-        assert_ne!(a.id, b.id);
-        assert_eq!(store.list().unwrap().len(), 2);
+        assert_eq!(update_one(&mut store, &made.id, &json!({"title": "A"})).unwrap(), None);
+    }
+
+    #[test]
+    fn a_list_that_is_not_there_is_refused() {
+        let mut store = scratch_store("nolist");
+        let made = create_one(&mut store, &json!({"title": "A", "taskListIds": {"list-old": true}}));
+
+        assert_eq!(made.unwrap_err(), tasks::invalid_properties(vec!["taskListIds".to_string()]));
+    }
+
+    #[test]
+    fn a_task_from_an_older_stub_can_move_to_a_list() {
+        let path = std::env::temp_dir().join(format!("jmap-stub-{}-older.duckdb", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        duckdb::Connection::open(&path)
+            .unwrap()
+            .execute_batch(
+                "CREATE TABLE tasks (id VARCHAR PRIMARY KEY, title VARCHAR NOT NULL, description VARCHAR NOT NULL,
+                     progress VARCHAR NOT NULL, percent_complete INTEGER, due VARCHAR, seq BIGINT NOT NULL,
+                     updated VARCHAR, list VARCHAR, client_id VARCHAR);
+                 INSERT INTO tasks VALUES ('t5', 'Old', '', 'needs-action', NULL, NULL, 5, NULL, 'list-home', 'c');",
+            )
+            .unwrap();
+        let mut store = Store::open(&path).unwrap();
+        let list = new_list(&mut store, "home");
+
+        update_one(&mut store, "t5", &json!({ "taskListIds": list })).unwrap();
+        let moved = store.get("t5").unwrap().unwrap();
+        assert_eq!(moved.uid, "t5");
+        assert_ne!(moved.list, "list-home");
+    }
+
+    #[test]
+    fn unknown_arguments_and_filters_are_refused() {
+        let store = scratch_store("unknown");
+
+        assert!(task_get(&store, &json!({"accountId": ACCOUNT_ID, "filter": {}})).is_err());
+        assert!(task_query(&store, &json!({"accountId": ACCOUNT_ID, "filter": {"taskListId": "x"}})).is_err());
     }
 }

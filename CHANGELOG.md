@@ -1,5 +1,10 @@
 # Changelog 🌷
 
+## Unreleased
+
+- `:jmap` now speaks to the task server the way kernoid 0.10 does. Restart the
+  stub along with this version.
+
 ## 0.42.4 · 2026-12-26
 
 - `:jmap` sends a change made soon after a sync, also when the server's clock differs.

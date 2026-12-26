@@ -326,9 +326,10 @@ browser's local storage.)
 
 - Each task has a link to its server task, with the local time of its last
   change and the server's time of its last change.
-- Each file has its own task list on the server. A task created here is
-  created in that list, and only that list's tasks are added to the outline, so
-  tasks from other files stay in theirs.
+- Each file has its own task list on the server, named like the file without
+  `.org`; the first `:jmap` makes it. A task created here is created in that
+  list, and only that list's tasks are added to the outline, so tasks from other
+  files stay in theirs.
 - Local edits are sent as updates.
 - A thought put in another file (`:refile`, or **Put it somewhere**) keeps its
   server task. The old file remembers it (a `#+JMAP_MOVED:` line when saved), and
@@ -354,26 +355,34 @@ A synced file keeps its links in each linked headline's property drawer:
 the file and reopen it, and `:jmap` knows those tasks: none is created again.
 Links are written when you save the file (`:w`), so save after syncing.
 
-Known limits: sync runs only when you type `:jmap`. A create that is sent again, for example after a lost reply, does not
-make a second task: each create has a client id that stays the same, and the
-server answers a repeat with the task it made the first time.
+A create that is sent again, for example after a lost reply, does not make a
+second task: each task carries its thought's lasting id as its `uid`, the app
+links the thought to the task that has it, and the server refuses a second one.
 
-Tasks on the server that have no task list (saved before task lists) are not
-pulled into any file. A file still syncs the tasks it already links to, wherever
-they are listed, and a task from another file's list moves to this one. Edits made while a sync runs wait until it finishes, and
-switching files during a sync stops it before anything is sent to the new file.
+A file still syncs the tasks it already links to, wherever they are listed, and
+a task from another list moves to the file's own. So links saved before task
+lists had ids of their own keep working, against the same stub.
+
+Known limits: sync runs only when you type `:jmap`. Edits made while a sync runs
+wait until it finishes, and switching files during a sync stops it before
+anything is sent to the new file. A renamed file gets a new list, its tasks move
+there, and the old list stays, empty. The links in a file belong to one server:
+against another, a task it does not have reads as removed there, and the thought
+is removed here.
 
 ## The JMAP stub
 
-`jmap-stub/` is a small Rust server (axum, DuckDB) that speaks the parts of
-JMAP Tasks the app uses: the session (`/.well-known/jmap`), `Task/get`, and
-`Task/set` for creates, updates and destroys. Each task has an `updated`
-time, set by the server on every write, and a `taskListId`: a create must set
-it, and updates cannot change it. A `Task/get` with a `filter` on `taskListId`
-lists one file's tasks. A create whose client id was used before returns the
-task made then.
+`jmap-stub/` is a small Rust server (axum, DuckDB) that answers the parts of
+JMAP Tasks the app uses the way [kernoid](https://kernoid.org) 0.10 does: the
+session (`/.well-known/jmap`), `TaskList/get` and `TaskList/set` (create only),
+and `Task/get`, `Task/query` (`inTaskList`, `uid`) and `Task/set`. A task is in
+exactly one list (`taskListIds`), no two tasks share a `uid`, and `updated` is
+set by the server. It asks for no password.
 
-- It stores tasks in `jmap-stub/data/tasks.duckdb`, created empty.
+The app and the stub must be of the same version: after an update, restart
+`devenv up`, and `release` the app.
+
+- It stores tasks in `jmap-stub/data/tasks.duckdb`, created with one empty list.
 - `JMAP_STUB_ADDRESS` changes the address (default `127.0.0.1:8090`).
 - `JMAP_STUB_DATABASE` changes the database file.
 

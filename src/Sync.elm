@@ -375,8 +375,36 @@ plan config items links remote =
             , creates = Dict.empty
             }
 
+        -- A thought with no link whose own task is here: it was sent before and the
+        -- answer was lost. It is linked again, and the newer of the two wins.
+        ownTasks =
+            List.filter (\task -> not (Set.member task.id ownIds || Set.member task.id movedIds) && task.uid /= "") remote
+                |> List.map (\task -> ( task.uid, task.id ))
+                |> Dict.fromList
+
+        relinked =
+            List.foldl
+                (\item links_ ->
+                    let
+                        link =
+                            Dict.get item.id links_ |> Maybe.withDefault unlinked
+                    in
+                    case ( link.remoteId, Dict.get item.orgId ownTasks ) of
+                        ( Nothing, Just remoteId ) ->
+                            if Outline.isNote item then
+                                links_
+
+                            else
+                                Dict.insert item.id { link | remoteId = Just remoteId } links_
+
+                        _ ->
+                            links_
+                )
+                start.links
+                items
+
         local =
-            List.foldl (syncItem remoteById config.listId) start items
+            List.foldl (syncItem remoteById config.listId) { start | links = relinked } items
 
         linked =
             Dict.values local.links |> List.filterMap .remoteId |> Set.fromList
@@ -446,7 +474,16 @@ syncItem remoteById listId item acc =
             createItem =
                 { acc
                     | items = item :: acc.items
-                    , writes = Create clientId fields :: acc.writes
+                    , writes =
+                        Create clientId
+                            (if item.orgId == "" then
+                                clientId
+
+                             else
+                                item.orgId
+                            )
+                            fields
+                            :: acc.writes
                     , creates = Dict.insert clientId item.id acc.creates
                 }
         in
@@ -565,7 +602,12 @@ applyResult creates result links =
                     Dict.map
                         (\_ link ->
                             if link.remoteId == Just remoteId then
-                                { link | modified = updated, remoteUpdated = updated }
+                                if updated == "" then
+                                    -- The server had this already, and kept its time.
+                                    { link | modified = link.remoteUpdated }
+
+                                else
+                                    { link | modified = updated, remoteUpdated = updated }
 
                             else
                                 link

@@ -89,7 +89,6 @@ Org thoughts as JMAP tasks on [kernoid](https://kernoid.org) 0.10. Steadiness fi
 
 | Step | ID | Type | Title |
 | --- | --- | --- | --- |
-| 4 | OML0093 | Chore | The stub behaves like kernoid |
 | 5 | OML0094 | Feature | Sync with a real kernoid server |
 
 ### To decide 🤔
@@ -152,6 +151,7 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 | OML0090 | **Join your garden** on the writing page opens the garden screen |
 | OML0091 | Browser tests as a safety net for sync, the outline and offline |
 | OML0092 | Typing right after `Enter` arrives in the new field |
+| OML0093 | The stub and the app speak JMAP Tasks the way kernoid 0.10 does |
 | OML0095 | A change soon after a sync is sent, whatever the server's clock says |
 | OML0067 | Save a backup and read it in at a new address |
 | OML0069 | A device joins the garden |
@@ -525,7 +525,7 @@ A new field places its caret a moment after it opens. Letters typed in that mome
 
 ## OML0093: The stub behaves like kernoid
 
-**Type:** Chore · **Status:** Open · **Depends on:** OML0089
+**Type:** Chore · **Status:** Done · **Depends on:** OML0089
 
 The app and the stub speak a simpler JMAP than kernoid 0.10 (`urn:ietf:params:jmap:tasks`, KPR 0004).
 
@@ -533,7 +533,8 @@ The app and the stub speak a simpler JMAP than kernoid 0.10 (`urn:ietf:params:jm
 - Each file has a `TaskList`, found or made with `TaskList/get` and `TaskList/set`; the server gives its id.
 - A task names its list with `taskListIds`.
 - A file's tasks are found with `Task/query` (`inTaskList`), then read with `Task/get`.
-- A create sent again makes no second task: it carries a `uid`, and `alreadyExists` is understood.
+- A create sent again makes no second task: it carries a `uid`, and a refused `uid` is understood
+  (kernoid answers `invalidProperties` on `Task/set`; `alreadyExists` is only for copies).
 - The stub does the same and refuses what kernoid would refuse.
 - Links in files saved before still sync, or the README says what to do.
 
@@ -544,6 +545,9 @@ The app and the stub speak a simpler JMAP than kernoid 0.10 (`urn:ietf:params:jm
 **Type:** Feature · **Status:** Open · **Depends on:** OML0093
 
 **Acceptance**
+- Changing the server removes no thoughts: today a linked task the server does not have reads as
+  removed there.
+- Lists longer than the server's limits for one request (`maxObjectsInGet`) sync whole.
 - The server address, mail address and app password can be set on a device.
 - The password is sent only over HTTPS or to this machine, never in a URL, and is not written to org files, backups or the shared garden.
 - A wrong password or an unreachable server is said softly, and nothing changes here.

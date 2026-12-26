@@ -45,6 +45,29 @@ test('a thought becomes a task, and is not sent twice', async ({ page, request }
   expect(await tasksNamed(request, 'Rinse the teapot')).toHaveLength(1);
 });
 
+test('a task whose answer was lost is not made twice', async ({ page, request }) => {
+  await newFile(page, 'lost');
+  await addThought(page, 'Post the parcel');
+  await page.keyboard.press('Enter');
+  // The server stores the task, and its answer never arrives.
+  const lost = async (route) => {
+    if (!route.request().postData()?.includes('Task/set')) return route.continue();
+    await route.fetch();
+    await route.abort();
+  };
+  await page.route(`${server}/jmap`, lost);
+  await command(page, 'jmap');
+  await expect(page.getByText('JMAP: no answer from the server')).toBeVisible();
+  await page.unroute(`${server}/jmap`, lost);
+  const [made] = await tasksNamed(request, 'Post the parcel');
+
+  // The list has the task, but nothing here says it is this thought's.
+  await command(page, 'jmap');
+  await expect(page.getByText(/^Synced:/)).toBeVisible();
+  expect((await tasksNamed(request, 'Post the parcel')).map((task) => task.id)).toEqual([made.id]);
+  await expect(thoughts(page)).toHaveText(['Post the parcel']);
+});
+
 test('a note without a state stays on this device', async ({ page, request }) => {
   await newFile(page, 'notes');
   await addThought(page, 'Only a feeling');
@@ -87,7 +110,7 @@ test('what the server changes, adds and removes arrives here', async ({ page, re
   await expect(thoughts(page)).toHaveText(['Call the plumber on Monday']);
   expect(await saved(page)).toContain('* DONE Call the plumber on Monday');
 
-  await call(request, 'Task/set', { create: { theirs: { taskListId: task.taskListId, title: 'Added elsewhere' } } });
+  await call(request, 'Task/set', { create: { theirs: { taskListIds: task.taskListIds, title: 'Added elsewhere' } } });
   await sync(page, '0 sent, 1 pulled, 0 removed');
   await expect(thoughts(page)).toHaveText(['Call the plumber on Monday', 'Added elsewhere']);
 
@@ -187,5 +210,5 @@ test('a refiled thought keeps its task, which moves to the other list', async ({
   await sync(page, '1 sent, 0 pulled, 0 removed');
   const after = await tasksNamed(request, 'Sweep the porch');
   expect(after.map((task) => task.id)).toEqual([before.id]);
-  expect(after[0].taskListId).not.toBe(before.taskListId);
+  expect(after[0].taskListIds).not.toEqual(before.taskListIds);
 });

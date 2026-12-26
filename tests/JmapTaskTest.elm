@@ -62,6 +62,7 @@ suite =
                               , due = Just "2026-12-24T09:00:00"
                               , updated = ""
                               , listId = ""
+                              , uid = ""
                               }
                             , { id = "t2"
                               , title = "Renew passport"
@@ -71,6 +72,7 @@ suite =
                               , due = Nothing
                               , updated = ""
                               , listId = ""
+                              , uid = ""
                               }
                             ]
                         )

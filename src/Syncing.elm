@@ -43,7 +43,7 @@ fetched result model =
             else
                 let
                     plan =
-                        Sync.plan { nextId = model.nextId, listId = Jmap.Client.listIdOf model.fileName, kept = Set.fromList (List.map .id (Store.driedItems model.dried)) } model.items model.links response.tasks
+                        Sync.plan { nextId = model.nextId, listId = session.listId, kept = Set.fromList (List.map .id (Store.driedItems model.dried)) } model.items model.links response.tasks
                 in
                 if List.isEmpty plan.writes then
                     ( finishSync plan Nothing model, Cmd.none )
@@ -98,36 +98,18 @@ blocks msg model =
             False
 
 
-{-| Connect to the server, then read the file's task list, and the tasks it
-already links to (which may be in another list). The session goes with the
-tasks, so that the writes can be sent to the same account.
+{-| Connect to the server, open the file's task list, then read its tasks and
+the tasks the file already links to (which may be in another list). The session
+goes with the tasks, so that the writes can be sent to the same account and list.
 -}
 syncRequest : String -> String -> List String -> Task.Task Http.Error ( Jmap.Client.Session, TaskGet )
 syncRequest base file linkedIds =
     Jmap.Client.connect base
+        |> Task.andThen (Jmap.Client.openTaskList (Jmap.Client.listNameOf file))
         |> Task.andThen
-            (\connected ->
-                let
-                    session =
-                        Jmap.Client.inTaskList (Jmap.Client.listIdOf file) connected
-
-                    linked =
-                        if List.isEmpty linkedIds then
-                            Task.succeed []
-
-                        else
-                            Jmap.Client.getTasksByIds session linkedIds |> Task.map .tasks
-                in
-                Task.map2
-                    (\listed known ->
-                        ( session
-                        , { listed
-                            | tasks = listed.tasks ++ List.filter (\task -> not (List.any (\seen -> seen.id == task.id) listed.tasks)) known
-                          }
-                        )
-                    )
-                    (Jmap.Client.getTasks session)
-                    linked
+            (\session ->
+                Jmap.Client.getTasks session linkedIds
+                    |> Task.map (Tuple.pair session)
             )
 
 

@@ -14,6 +14,7 @@ pub fn blank() -> Task {
         percent_complete: None,
         due: None,
         list: String::new(),
+        uid: String::new(),
         updated: String::new(),
     }
 }
@@ -31,7 +32,10 @@ pub fn to_json(task: &Task) -> Value {
     if let Some(due) = &task.due {
         object.insert("due".into(), json!(due));
     }
-    object.insert("taskListId".into(), json!(task.list));
+    object.insert("uid".into(), json!(task.uid));
+    let mut lists = Map::new();
+    lists.insert(task.list.clone(), json!(true));
+    object.insert("taskListIds".into(), Value::Object(lists));
     object.insert("updated".into(), json!(task.updated));
     Value::Object(object)
 }

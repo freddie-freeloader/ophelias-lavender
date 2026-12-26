@@ -8,28 +8,20 @@ import Test exposing (Test, describe, test)
 suite : Test
 suite =
     describe "task lists"
-        [ describe "listIdOf"
+        [ test "a file's list has the file's name" <|
+            \_ ->
+                Client.listNameOf "tea shelf.org" |> Expect.equal "tea shelf"
+        , describe "safeId"
             [ test "keeps letters and digits, and escapes the other characters by code point" <|
                 \_ ->
-                    Client.listIdOf "a.org" |> Expect.equal "list-a_00002eorg"
-            , test "two different file names never give the same list" <|
-                \_ ->
-                    Client.listIdOf "a_b.org" |> Expect.notEqual (Client.listIdOf "a.b.org")
+                    Client.safeId "a.org" |> Expect.equal "a_00002eorg"
             , test "the escape is not confused with a following letter" <|
                 \_ ->
-                    Client.listIdOf "a.b" |> Expect.notEqual (Client.listIdOf "a_00002eb")
+                    Client.safeId "a.b" |> Expect.notEqual (Client.safeId "a_00002eb")
             , test "every id uses only characters a JMAP id allows" <|
                 \_ ->
-                    Client.listIdOf "tea shelf, ünïcode.org"
+                    Client.safeId "tea shelf, ünïcode.org"
                         |> String.all (\char -> Char.isAlphaNum char || char == '_' || char == '-')
                         |> Expect.equal True
             ]
-        , test "inTaskList sets the list the session works on" <|
-            \_ ->
-                let
-                    session =
-                        { accountId = "A1", apiUrl = "http://x/jmap", listId = "" }
-                in
-                (Client.inTaskList "list-home" session).listId
-                    |> Expect.equal "list-home"
         ]

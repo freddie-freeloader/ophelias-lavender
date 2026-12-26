@@ -25,6 +25,7 @@ remote id title progress updated =
     , due = Nothing
     , updated = updated
     , listId = ""
+    , uid = ""
     }
 
 
@@ -90,7 +91,7 @@ suite =
             [ test "an item never sent is created, under a client id" <|
                 \_ ->
                     (run [ item 1 "Local" Todo ] [] []).writes
-                        |> Expect.equal [ Create (Sync.clientIdOf "list-a" 1) { title = "Local", description = "", progress = "needs-action" } ]
+                        |> Expect.equal [ Create (Sync.clientIdOf "list-a" 1) (Sync.clientIdOf "list-a" 1) { title = "Local", description = "", progress = "needs-action" } ]
             , test "a local change newer than the server's copy is sent as an update" <|
                 \_ ->
                     (run [ item 1 "Changed here" Todo ] [ ( 1, link "2026-02-01T00:00:00.000Z" "2026-01-01T00:00:00.000Z" (Just "t1") ) ] [ remote "t1" "Old" "needs-action" "2026-01-01T00:00:00.000Z" ]).writes
@@ -145,17 +146,49 @@ suite =
             , test "a server task removed on the server but changed here is sent again as new" <|
                 \_ ->
                     (run [ item 1 "Changed" Todo ] [ ( 1, link "2026-02-01T00:00:00.000Z" "2026-01-01T00:00:00.000Z" (Just "t1") ) ] []).writes
-                        |> Expect.equal [ Create (Sync.clientIdOf "list-a" 1) { title = "Changed", description = "", progress = "needs-action" } ]
+                        |> Expect.equal [ Create (Sync.clientIdOf "list-a" 1) (Sync.clientIdOf "list-a" 1) { title = "Changed", description = "", progress = "needs-action" } ]
             ]
         , describe "client ids"
             [ test "a retry of a create sends the same client id, even after the item changed" <|
                 \_ ->
                     case (run [ item 1 "Changed again" Todo ] [] []).writes of
-                        [ Create clientId _ ] ->
+                        [ Create clientId _ _ ] ->
                             Expect.equal (Sync.clientIdOf "list-a" 1) clientId
 
                         _ ->
                             Expect.fail "expected one create"
+            , test "a thought's lasting id is the task's uid, so a second create is refused" <|
+                \_ ->
+                    let
+                        thought =
+                            item 1 "Named" Todo
+                    in
+                    (run [ { thought | orgId = "abc" } ] [] []).writes
+                        |> Expect.equal [ Create (Sync.clientIdOf "list-a" 1) "abc" { title = "Named", description = "", progress = "needs-action" } ]
+            , test "a change the server already had is not sent again" <|
+                \_ ->
+                    let
+                        result : SetResult
+                        result =
+                            { created = Dict.empty, updated = Dict.fromList [ ( "t1", "" ) ], destroyed = [], refused = 0 }
+                    in
+                    Sync.applyResult Dict.empty result (Dict.fromList [ ( 1, link "2026-02-01T00:00:00.000Z" "2026-01-01T00:00:00.000Z" (Just "t1") ) ])
+                        |> Dict.get 1
+                        |> Expect.equal (Just (link "2026-01-01T00:00:00.000Z" "2026-01-01T00:00:00.000Z" (Just "t1")))
+            , test "a thought whose answer was lost is linked to its task, not pulled in twice" <|
+                \_ ->
+                    let
+                        thought =
+                            item 1 "Sent" Todo
+
+                        sent =
+                            remote "t1" "Sent" "needs-action" "2026-01-01T00:00:00.000Z"
+
+                        result =
+                            run [ { thought | orgId = "abc" } ] [] [ { sent | uid = "abc" } ]
+                    in
+                    ( List.length result.items, Dict.get 1 result.links |> Maybe.andThen .remoteId )
+                        |> Expect.equal ( 1, Just "t1" )
             , test "the same item in another file gets another client id" <|
                 \_ ->
                     (plan { nextId = 1, listId = "list-b", kept = Set.empty } [ item 1 "Local" Todo ] Dict.empty []).writes

@@ -24,6 +24,7 @@ type alias Task =
     , due : Maybe String
     , updated : String
     , listId : String
+    , uid : String
     }
 
 
@@ -69,15 +70,24 @@ taskGetArguments =
 
 taskDecoder : Decoder Task
 taskDecoder =
-    Decode.map8 Task
-        (Decode.field "id" Decode.string)
-        (withDefault "title" "")
-        (withDefault "description" "")
-        (withDefault "progress" "needs-action")
-        (Decode.maybe (Decode.field "percentComplete" Decode.int))
-        (Decode.maybe (Decode.field "due" Decode.string))
-        (withDefault "updated" "")
-        (withDefault "taskListId" "")
+    Decode.map2 (<|)
+        (Decode.map8 Task
+            (Decode.field "id" Decode.string)
+            (withDefault "title" "")
+            (withDefault "description" "")
+            (withDefault "progress" "needs-action")
+            (Decode.maybe (Decode.field "percentComplete" Decode.int))
+            (Decode.maybe (Decode.field "due" Decode.string))
+            (withDefault "updated" "")
+            -- `taskListIds` is a set of ids, with one list in it.
+            (Decode.oneOf
+                [ Decode.field "taskListIds" (Decode.keyValuePairs Decode.bool)
+                    |> Decode.map (List.head >> Maybe.map Tuple.first >> Maybe.withDefault "")
+                , Decode.succeed ""
+                ]
+            )
+        )
+        (withDefault "uid" "")
 
 
 {-| A string field that the server may leave out.

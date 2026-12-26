@@ -28,7 +28,7 @@ synced =
 
 task : String -> Task
 task list =
-    { id = "t1", title = "tea shelf", description = "", progress = "needs-action", percentComplete = Nothing, due = Nothing, updated = "2026-01-01T00:00:00.000Z", listId = list }
+    { id = "t1", title = "tea shelf", description = "", progress = "needs-action", percentComplete = Nothing, due = Nothing, updated = "2026-01-01T00:00:00.000Z", listId = list, uid = "" }
 
 
 emptyShelf : Encode.Value

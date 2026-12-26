@@ -1,8 +1,12 @@
-module Jmap.Client exposing (stubUrl, Session, connect, inTaskList, listIdOf, safeId, getTasks, getTasksByIds, Write(..), Fields, setTasks, SetResult, Stamped, describeError)
+module Jmap.Client exposing
+    ( stubUrl, Session, connect, safeId, getTasks, Write(..), Fields, setTasks, SetResult, Stamped, describeError
+    , listNameOf, openTaskList
+    )
 
-{-| Talking to a JMAP server about tasks: the session (which names the account
-and the API URL), `Task/get` to read the tasks, and `Task/set` to create,
-change and destroy them.
+{-| Talking to a JMAP server about tasks, as kernoid 0.10 answers: the session
+(which names the account and the API URL), one task list for each file,
+`Task/query` and `Task/get` to read the tasks, and `Task/set` to create, change
+and destroy them.
 
 @docs stubUrl, Session, connect, inTaskList, listIdOf, safeId, getTasks, getTasksByIds, Write, Fields, setTasks, SetResult, Stamped, describeError
 
@@ -37,20 +41,46 @@ type alias Session =
     }
 
 
-{-| The session, set to work on one task list: its tasks are read, and creates go there.
+{-| The name of a file's task list on the server.
 -}
-inTaskList : String -> Session -> Session
-inTaskList listId session =
-    { session | listId = listId }
+listNameOf : String -> String
+listNameOf file =
+    if String.endsWith ".org" file then
+        String.dropRight 4 file
+
+    else
+        file
 
 
-{-| The JMAP task list of a file, as an id the server accepts: letters and digits
-are kept, and every other character becomes `_` and its code point in hex. Two
-different file names never give the same id.
+{-| The session, set to work on the task list of this name: the oldest list that
+has it, or a new one.
 -}
-listIdOf : String -> String
-listIdOf file =
-    "list-" ++ safeId file
+openTaskList : String -> Session -> Task.Task Http.Error Session
+openTaskList name session =
+    let
+        use id =
+            { session | listId = id }
+    in
+    call session
+        [ ( "TaskList/get", [ ( "ids", Encode.null ) ] ) ]
+        (answer 0 "TaskList/get" (Decode.field "list" (Decode.list namedList)))
+        |> Task.andThen
+            (\lists ->
+                case List.filter (\( _, listName ) -> listName == name) lists of
+                    ( id, _ ) :: _ ->
+                        Task.succeed (use id)
+
+                    [] ->
+                        call session
+                            [ ( "TaskList/set", [ ( "create", Encode.object [ ( "list", Encode.object [ ( "name", Encode.string name ) ] ) ] ) ] ) ]
+                            (answer 0 "TaskList/set" (Decode.at [ "created", "list", "id" ] Decode.string))
+                            |> Task.map use
+            )
+
+
+namedList : Decoder ( String, String )
+namedList =
+    Decode.map2 Tuple.pair (Decode.field "id" Decode.string) (Decode.field "name" Decode.string)
 
 
 {-| Any text as an id the server accepts, one that is never the same for two different texts.
@@ -92,11 +122,11 @@ type alias Fields =
 
 
 {-| One change to the server's tasks. `Create` takes the app's own id for the
-new task, which the server echoes back. `Update` and `Destroy` take the
-server's id.
+request, which the server echoes back, and the task's `uid`, which the server
+lets no second task have. `Update` and `Destroy` take the server's id.
 -}
 type Write
-    = Create String Fields
+    = Create String String Fields
     | Update String Fields
     | Move String (Maybe Fields)
     | Destroy String
@@ -110,7 +140,8 @@ type alias Stamped =
     }
 
 
-{-| What the server did with a `Task/set` request.
+{-| What the server did with the writes. `updated` maps each changed task to its
+new time, or to "" when the server found nothing to change.
 -}
 type alias SetResult =
     { created : Dict String Stamped
@@ -134,59 +165,129 @@ connect base =
         }
 
 
-{-| Read all the tasks of the session's account.
+{-| Read the tasks of the session's list, and those with these server ids,
+whatever their list. A file asks for the tasks it already links to this way.
 -}
-getTasks : Session -> Task.Task Http.Error TaskGet
-getTasks session =
-    readTasks session
-        [ ( "ids", Encode.null )
-        , ( "filter", Encode.object [ ( "taskListId", Encode.string session.listId ) ] )
-        ]
+getTasks : Session -> List String -> Task.Task Http.Error TaskGet
+getTasks session linkedIds =
+    queryIds session ( "inTaskList", session.listId )
+        |> Task.andThen
+            (\listed ->
+                getByIds session
+                    (listed ++ List.filter (\id -> not (List.member id listed)) linkedIds)
+            )
 
 
-{-| Read the tasks with these server ids, whatever their list. A file asks for
-the tasks it already links to this way, so tasks saved before task lists still sync.
--}
-getTasksByIds : Session -> List String -> Task.Task Http.Error TaskGet
-getTasksByIds session ids =
-    readTasks session [ ( "ids", Encode.list Encode.string ids ) ]
+queryIds : Session -> ( String, String ) -> Task.Task Http.Error (List String)
+queryIds session ( condition, value ) =
+    call session
+        [ ( "Task/query", [ ( "filter", Encode.object [ ( condition, Encode.string value ) ] ) ] ) ]
+        (answer 0 "Task/query" (Decode.field "ids" (Decode.list Decode.string)))
 
 
-readTasks : Session -> List ( String, Encode.Value ) -> Task.Task Http.Error TaskGet
-readTasks session arguments =
+getByIds : Session -> List String -> Task.Task Http.Error TaskGet
+getByIds session ids =
     post session.apiUrl
-        (request "Task/get" (Encode.object (( "accountId", Encode.string session.accountId ) :: arguments)))
+        (request [ ( "Task/get", withAccount session [ ( "ids", Encode.list Encode.string ids ) ] ) ])
         taskGetResponse
 
 
-{-| Apply the writes in one `Task/set` request. The caller does not send an empty list.
+{-| Apply the writes. The caller does not send an empty list.
+
+Tasks are destroyed first, so that their `uid` is free for a task made again. A
+create the server refuses because its `uid` is taken was sent before, and its
+answer lost: that task is changed instead.
+
 -}
 setTasks : Session -> List Write -> Task.Task Http.Error SetResult
 setTasks session writes =
-    post session.apiUrl
-        (request "Task/set"
-            (Encode.object
-                ([ ( "accountId", Encode.string session.accountId ) ]
-                    ++ setArguments session.listId writes
-                )
+    let
+        destroys =
+            List.filterMap destroyId writes
+
+        creates =
+            List.filterMap (createEntry session.listId) writes
+
+        updates =
+            List.filterMap updateEntry writes ++ List.filterMap (moveEntry session.listId) writes
+
+        methods =
+            (if List.isEmpty destroys then
+                []
+
+             else
+                [ ( "Task/set", [ ( "destroy", Encode.list Encode.string destroys ) ] ) ]
             )
-        )
-        setResponse
+                ++ (if List.isEmpty creates && List.isEmpty updates then
+                        []
+
+                    else
+                        [ ( "Task/set", [ ( "create", Encode.object creates ), ( "update", Encode.object updates ) ] ) ]
+                   )
+    in
+    call session methods (setAnswers (List.length methods))
+        |> Task.andThen
+            (\answers ->
+                List.foldl (\clientId done -> Task.andThen (adopt session writes clientId) done)
+                    (Task.succeed (combine answers))
+                    (List.concatMap .taken answers)
+            )
 
 
-setArguments : String -> List Write -> List ( String, Encode.Value )
-setArguments listId writes =
-    [ ( "create", Encode.object (List.filterMap (createEntry listId) writes) )
-    , ( "update", Encode.object (List.filterMap updateEntry writes ++ List.filterMap (moveEntry listId) writes) )
-    , ( "destroy", Encode.list Encode.string (List.filterMap destroyId writes) )
-    ]
+{-| The task with a refused create's `uid` gets the create's fields, and counts as created.
+-}
+adopt : Session -> List Write -> String -> SetResult -> Task.Task Http.Error SetResult
+adopt session writes clientId result =
+    let
+        refusedCreate write =
+            case write of
+                Create key uid fields ->
+                    if key == clientId then
+                        Just ( uid, fields )
+
+                    else
+                        Nothing
+
+                _ ->
+                    Nothing
+    in
+    case List.head (List.filterMap refusedCreate writes) of
+        Nothing ->
+            Task.succeed result
+
+        Just ( uid, fields ) ->
+            queryIds session ( "uid", uid )
+                |> Task.andThen
+                    (\found ->
+                        case found of
+                            id :: _ ->
+                                call session
+                                    [ ( "Task/set", [ ( "update", Encode.object [ ( id, taskFields session.listId fields ) ] ) ] ) ]
+                                    (setAnswers 1)
+                                    |> Task.andThen (\_ -> getByIds session [ id ])
+                                    |> Task.map
+                                        (\got ->
+                                            case got.tasks of
+                                                task :: _ ->
+                                                    { result
+                                                        | created = Dict.insert clientId { id = id, updated = task.updated } result.created
+                                                        , refused = result.refused - 1
+                                                    }
+
+                                                [] ->
+                                                    result
+                                        )
+
+                            [] ->
+                                Task.succeed result
+                    )
 
 
 createEntry : String -> Write -> Maybe ( String, Encode.Value )
 createEntry listId write =
     case write of
-        Create clientId fields ->
-            Just ( clientId, Encode.object (( "taskListId", Encode.string listId ) :: fieldsList fields) )
+        Create clientId uid fields ->
+            Just ( clientId, Encode.object (( "uid", Encode.string uid ) :: inList listId :: fieldsList fields) )
 
         _ ->
             Nothing
@@ -196,7 +297,7 @@ updateEntry : Write -> Maybe ( String, Encode.Value )
 updateEntry write =
     case write of
         Update id fields ->
-            Just ( id, fieldsJson fields )
+            Just ( id, Encode.object (fieldsList fields) )
 
         _ ->
             Nothing
@@ -207,8 +308,11 @@ updateEntry write =
 moveEntry : String -> Write -> Maybe ( String, Encode.Value )
 moveEntry listId write =
     case write of
-        Move id fields ->
-            Just ( id, Encode.object (( "taskListId", Encode.string listId ) :: (Maybe.map fieldsList fields |> Maybe.withDefault [])) )
+        Move id (Just fields) ->
+            Just ( id, taskFields listId fields )
+
+        Move id Nothing ->
+            Just ( id, Encode.object [ inList listId ] )
 
         _ ->
             Nothing
@@ -224,9 +328,14 @@ destroyId write =
             Nothing
 
 
-fieldsJson : Fields -> Encode.Value
-fieldsJson fields =
-    Encode.object (fieldsList fields)
+inList : String -> ( String, Encode.Value )
+inList listId =
+    ( "taskListIds", Encode.object [ ( listId, Encode.bool True ) ] )
+
+
+taskFields : String -> Fields -> Encode.Value
+taskFields listId fields =
+    Encode.object (inList listId :: fieldsList fields)
 
 
 fieldsList : Fields -> List ( String, Encode.Value )
@@ -237,22 +346,34 @@ fieldsList fields =
     ]
 
 
-{-| A JMAP request with one method call.
+withAccount : Session -> List ( String, Encode.Value ) -> Encode.Value
+withAccount session arguments =
+    Encode.object (( "accountId", Encode.string session.accountId ) :: arguments)
+
+
+{-| A JMAP request. Each method call is numbered, from 0.
 -}
-request : String -> Encode.Value -> Encode.Value
-request method arguments =
+request : List ( String, Encode.Value ) -> Encode.Value
+request methods =
     Encode.object
         [ ( "using", Encode.list Encode.string [ "urn:ietf:params:jmap:core", tasksCapability ] )
         , ( "methodCalls"
           , Encode.list identity
-                [ Encode.list identity
-                    [ Encode.string method
-                    , arguments
-                    , Encode.string "c1"
-                    ]
-                ]
+                (List.indexedMap
+                    (\index ( method, arguments ) ->
+                        Encode.list identity [ Encode.string method, arguments, Encode.string (String.fromInt index) ]
+                    )
+                    methods
+                )
           )
         ]
+
+
+call : Session -> List ( String, List ( String, Encode.Value ) ) -> Decoder a -> Task.Task Http.Error a
+call session methods decoder =
+    post session.apiUrl
+        (request (List.map (Tuple.mapSecond (withAccount session)) methods))
+        decoder
 
 
 post : String -> Encode.Value -> Decoder a -> Task.Task Http.Error a
@@ -267,35 +388,97 @@ post url body decoder =
         }
 
 
-setResponse : Decoder SetResult
-setResponse =
-    Decode.field "methodResponses" (Decode.index 0 methodResponse)
+{-| The arguments of the answer at this place, which must be to this method.
+-}
+answer : Int -> String -> Decoder a -> Decoder a
+answer index method decoder =
+    Decode.field "methodResponses"
+        (Decode.index index
+            (Decode.index 0 Decode.string
+                |> Decode.andThen
+                    (\name ->
+                        if name == method then
+                            Decode.index 1 decoder
 
-
-methodResponse : Decoder SetResult
-methodResponse =
-    Decode.index 0 Decode.string
-        |> Decode.andThen
-            (\name ->
-                if name == "Task/set" then
-                    Decode.index 1 setArgumentsDecoder
-
-                else
-                    Decode.fail ("Expected a Task/set response, got " ++ name)
+                        else
+                            Decode.fail ("Expected a " ++ method ++ " response, got " ++ name)
+                    )
             )
-
-
-setArgumentsDecoder : Decoder SetResult
-setArgumentsDecoder =
-    Decode.map4 SetResult
-        (Decode.field "created" (Decode.dict stampedDecoder))
-        (Decode.field "updated" (Decode.dict (Decode.field "updated" Decode.string)))
-        (Decode.field "destroyed" (Decode.list Decode.string))
-        (Decode.map3 (\a b c -> a + b + c)
-            (Decode.field "notCreated" (Decode.dict Decode.value |> Decode.map Dict.size))
-            (Decode.field "notUpdated" (Decode.dict Decode.value |> Decode.map Dict.size))
-            (Decode.field "notDestroyed" (Decode.dict Decode.value |> Decode.map Dict.size))
         )
+
+
+{-| One `Task/set` answer. `taken` holds the creates refused for their `uid`.
+-}
+type alias SetAnswer =
+    { created : Dict String Stamped
+    , updated : Dict String String
+    , destroyed : List String
+    , refused : Int
+    , taken : List String
+    }
+
+
+setAnswers : Int -> Decoder (List SetAnswer)
+setAnswers count =
+    List.foldr (\index rest -> Decode.map2 (::) (answer index "Task/set" setAnswer) rest)
+        (Decode.succeed [])
+        (List.range 0 (count - 1))
+
+
+setAnswer : Decoder SetAnswer
+setAnswer =
+    Decode.map5 SetAnswer
+        (orEmpty "created" (Decode.dict stampedDecoder) Dict.empty)
+        (orEmpty "updated"
+            (Decode.dict
+                (Decode.oneOf [ Decode.field "updated" Decode.string, Decode.succeed "" ])
+            )
+            Dict.empty
+        )
+        (orEmpty "destroyed" (Decode.list Decode.string) [])
+        (Decode.map3 (\a b c -> a + b + c)
+            (countOf "notCreated")
+            (countOf "notUpdated")
+            (countOf "notDestroyed")
+        )
+        (orEmpty "notCreated" (Decode.dict uidTaken) Dict.empty
+            |> Decode.map (Dict.filter (\_ taken -> taken) >> Dict.keys)
+        )
+
+
+uidTaken : Decoder Bool
+uidTaken =
+    Decode.oneOf
+        [ Decode.field "properties" (Decode.list Decode.string) |> Decode.map (List.member "uid")
+        , Decode.succeed False
+        ]
+
+
+{-| A part of a set answer, which a server may leave out or send as null.
+-}
+orEmpty : String -> Decoder a -> a -> Decoder a
+orEmpty name decoder empty =
+    Decode.oneOf [ Decode.field name (Decode.nullable decoder), Decode.succeed Nothing ]
+        |> Decode.map (Maybe.withDefault empty)
+
+
+countOf : String -> Decoder Int
+countOf name =
+    orEmpty name (Decode.dict Decode.value |> Decode.map Dict.size) 0
+
+
+combine : List SetAnswer -> SetResult
+combine answers =
+    List.foldl
+        (\next result ->
+            { created = Dict.union next.created result.created
+            , updated = Dict.union next.updated result.updated
+            , destroyed = result.destroyed ++ next.destroyed
+            , refused = result.refused + next.refused
+            }
+        )
+        { created = Dict.empty, updated = Dict.empty, destroyed = [], refused = 0 }
+        answers
 
 
 stampedDecoder : Decoder Stamped
