@@ -39,6 +39,7 @@ import ServerRoom
 import Set
 import Starters
 import Store
+import Thumb
 import Time
 import Timestamp
 import WhereWasI
@@ -131,6 +132,10 @@ view model =
                     [ filesHead model
                     , listOrResults model
                     , addThought model
+                    , Thumb.done model
+                    , Thumb.sheet model
+                    , Thumb.bar model
+                    , FilesRoom.menu model
                     , DebugView.view model
                     , statusBar model
                     , if typing model then
@@ -148,7 +153,7 @@ view model =
 filesHead : Model -> Html Msg
 filesHead model =
     Html.header [ Attr.class "files-head" ]
-        [ Html.h2 [ Attr.class "rest-title" ] [ text (FilesRoom.title model.fileName) ]
+        [ FilesRoom.door model
         , filterChoices model
         ]
 
@@ -593,7 +598,7 @@ todoRow model index item =
         , Attr.style "padding-left" (indent item.level)
         ]
         [ Flora.state item.keyword
-        , div [ Attr.class "todo-body" ]
+        , Thumb.row item
             (span [ Attr.class "todo-text" ] [ text (Links.display item.title) ] :: descriptionLines item)
         , branchButtons model item
         , tagChips item
@@ -619,7 +624,7 @@ descriptionLines item =
         []
 
     else
-        [ div [ Attr.class "todo-description" ] [ text (Links.display item.description) ] ]
+        [ span [ Attr.class "todo-description" ] [ text (Links.display item.description) ] ]
 
 
 indent : Int -> String
@@ -670,7 +675,8 @@ fieldView model =
             , Events.custom "keydown" (fieldKeyDown model)
             ]
                 -- The page focuses a new field at once, so the next letter lands in it.
-                ++ (if model.mode == Insert then
+                -- A title or description that is being edited is focused the same way.
+                ++ (if model.mode == Insert || (model.mode /= Normal && model.fieldInsert) then
                         [ Attr.attribute "data-new" "" ]
 
                     else

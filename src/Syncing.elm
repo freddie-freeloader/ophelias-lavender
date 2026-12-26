@@ -89,6 +89,9 @@ blocks msg model =
         ( Just _, KeyPressed _ ) ->
             True
 
+        ( Just _, Thumb _ ) ->
+            True
+
         ( Just _, ClickedNew ) ->
             True
 

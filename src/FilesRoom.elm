@@ -1,9 +1,9 @@
-module FilesRoom exposing (side, title)
+module FilesRoom exposing (side, title, door, menu)
 
 {-| The Files room's side list and title, after mockup 12: your files, then your
 pages, with the less used choices at the foot.
 
-@docs side, title
+@docs side, title, door, menu
 
 -}
 
@@ -13,6 +13,7 @@ import Garden
 import Html exposing (Html, button, input, label, li, nav, option, p, select, span, text, ul)
 import Html.Attributes as Attr
 import Html.Events as Events
+import Jmap.Client
 import Json.Decode as Decode
 import Model exposing (Model, Msg(..))
 import Quiet
@@ -164,5 +165,151 @@ side model =
             , fileTile "M12 16V5M7 9l5-5 5 5M5 20h14" "Read a backup" ".json" BackupChosen
             , tile ClickedDone "M19 14a7 7 0 1 1-9-9 6 6 0 0 0 9 9z" "Done for now"
             ]
-        , Html.p [ Attr.class "side-version" ] [ text "Mental log v0.42.7" ]
+        , Html.p [ Attr.class "side-version" ] [ text version ]
         ]
+
+
+{-| The file's name at the head of the list. A narrow screen has no side: there the
+name opens the menu, and a pencil beside it goes back to writing.
+-}
+door : Model -> Html Msg
+door model =
+    Html.div [ Attr.class "files-title" ]
+        [ Html.h2 [ Attr.class "rest-title" ]
+            [ span [ Attr.class "title-word" ] [ text (title model.fileName) ]
+            , button
+                [ Attr.class "menu-door"
+                , Attr.type_ "button"
+                , Attr.attribute "aria-haspopup" "dialog"
+                , Events.onClick (ShowMenu True)
+                ]
+                [ span [] [ text (title model.fileName) ], Flora.icon "M7 10l5 5 5-5" ]
+            ]
+        , button
+            [ Attr.class "menu-write"
+            , Attr.type_ "button"
+            , Attr.attribute "aria-label" "Back to writing"
+            , Events.onClick NewPage
+            ]
+            [ Flora.icon "M5 19l1-4L16 5l3 3L9 18z" ]
+        ]
+
+
+{-| The phone's menu (mockup 45): your files, your garden elsewhere, and what keeps
+it safe.
+-}
+menu : Model -> Html Msg
+menu model =
+    if not model.menuOpen then
+        text ""
+
+    else
+        let
+            line msg mark said hint attributes =
+                button
+                    ([ Attr.class "menu-line", Attr.type_ "button", Events.onClick msg ] ++ attributes)
+                    [ Flora.icon mark
+                    , span [ Attr.class "menu-said" ] [ text said ]
+                    , span [ Attr.class "menu-hint" ] [ text hint ]
+                    ]
+
+            file name =
+                line (SelectFile name)
+                    "M7 3h7l4 4v14H7zM14 3v4h4"
+                    (title name)
+                    ""
+                    (if name == model.fileName then
+                        [ Attr.attribute "aria-current" "true" ]
+
+                     else
+                        []
+                    )
+
+            pick mark said kind msg =
+                label [ Attr.class "menu-keep file-pick" ]
+                    [ Flora.icon mark
+                    , span [] [ text said ]
+                    , input
+                        [ Attr.type_ "file"
+                        , Attr.accept kind
+                        , Attr.class "file-input"
+                        , Events.on "change" (Decode.map msg (Decode.at [ "target", "files", "0" ] File.decoder))
+                        ]
+                        []
+                    ]
+
+            heading said =
+                p [ Attr.class "side-label" ] [ text said ]
+        in
+        Html.div [ Attr.class "menu-layer" ]
+            [ Html.div [ Attr.class "menu-dim", Attr.attribute "aria-hidden" "true", Events.onClick (ShowMenu False) ] []
+            , Html.div
+                [ Attr.class "menu-sheet", Attr.attribute "role" "dialog", Attr.attribute "aria-label" "Files and more" ]
+                (heading "Your files"
+                    :: List.map file (List.filter ((/=) "") model.files)
+                    ++ [ line ClickedNewFile "M12 5v14M5 12h14" "New file" "" []
+                       , heading "Your garden elsewhere"
+                       , line OpenGarden "M12 21v-9M12 12c0-4 3-6 7-6 0 4-3 6-7 6M12 15c0-3-3-5-7-5 0 3 3 5 7 5" "Shared garden" (gardenWord model) []
+                       , line OpenServer "M5 5h14v5H5zM5 14h14v5H5zM8 7.5h.01M8 16.5h.01" "Task server" (serverWord model) []
+                       , line OpenFolder "M5 5h14v14H5zM9 9h6M9 12h6M9 15h3" "Emacs folder" (folderWord model) []
+                       , heading "Keep safe"
+                       , Html.div [ Attr.class "menu-row" ]
+                            [ pick "M4 7h6l2 2h8v10H4z" "Open .org" ".org" FileChosen
+                            , button [ Attr.class "menu-keep", Attr.type_ "button", Events.onClick SaveBackup ]
+                                [ Flora.icon "M12 4v11M7 11l5 5 5-5M5 20h14", span [] [ text "Save backup" ] ]
+                            , pick "M12 16V5M7 9l5-5 5 5M5 20h14" "Read backup" ".json" BackupChosen
+                            ]
+                       , Html.div [ Attr.class "menu-row" ]
+                            [ line ClickedDone "M19 14a7 7 0 1 1-9-9 6 6 0 0 0 9 9z" "Done for now" "" []
+                            , button [ Attr.class "menu-close", Attr.type_ "button", Events.onClick (ShowMenu False) ] [ text "Close" ]
+                            ]
+                       , p [ Attr.class "menu-version" ] [ text version ]
+                       ]
+                )
+            ]
+
+
+gardenWord : Model -> String
+gardenWord model =
+    if not model.garden.joined then
+        "not joined"
+
+    else
+        case model.garden.link of
+            "together" ->
+                "together"
+
+            "sending" ->
+                "sending"
+
+            "away" ->
+                "on this device"
+
+            _ ->
+                ""
+
+
+serverWord : Model -> String
+serverWord model =
+    if model.jmapUrl == Jmap.Client.stubUrl && model.jmapAuth == "" then
+        "not set up"
+
+    else
+        "set up"
+
+
+folderWord : Model -> String
+folderWord model =
+    if model.folder.name == "" then
+        "off"
+
+    else if model.folder.paused then
+        "paused"
+
+    else
+        "on"
+
+
+version : String
+version =
+    "Mental log v0.42.7"

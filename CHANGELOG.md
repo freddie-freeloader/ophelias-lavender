@@ -1,5 +1,12 @@
 # Changelog 🌷
 
+## Unreleased
+
+- On a phone, tap the file's name for your files and everything else; nothing
+  sits under the list any more.
+- On a phone, tap a thought to move it in or out, choose its state, write or
+  delete, from a bar under your thumb.
+
 ## 0.42.7 · 2026-12-26
 
 - Shared garden: a page deleted on one device no longer comes back sometimes.

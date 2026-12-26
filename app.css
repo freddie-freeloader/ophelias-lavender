@@ -1133,6 +1133,28 @@
   overflow-wrap: anywhere;
 }
 
+.menu-door,
+.menu-write,
+.menu-layer {
+  display: none;
+}
+
+/* A row's words are a button, for touch; they read as before. */
+button.todo-body {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .state-mark {
   width: 24px;
   height: 24px;
@@ -2359,4 +2381,328 @@ button.wander-node {
 
 .server-card.is-refused h3 {
   color: var(--color-danger);
+}
+
+/* The thumb bar and its sheets (OML0096, mockups 39 to 41): only where a thumb
+   works, on a touch screen or a narrow one. */
+.thumb-bar,
+.thumb-sheet,
+.thumb-done {
+  display: none;
+}
+
+@media (pointer: coarse), (max-width: 44rem) {
+  .thumb-bar,
+  .thumb-sheet,
+  .thumb-done {
+    display: flex;
+    position: fixed;
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    /* --keyboard is how much of the page the phone's keyboard covers. */
+    bottom: calc(var(--keyboard, 0px) + max(10px, env(safe-area-inset-bottom)));
+    max-width: 32rem;
+    margin: 0 auto;
+    box-sizing: border-box;
+    border: 1px solid var(--color-line);
+    background: var(--color-sheet);
+    font-family: var(--font-sans);
+    z-index: 20;
+  }
+
+  /* A tap leaves no coloured box behind; a press shows while it lasts. */
+  .thumb-bar button,
+  .thumb-sheet button,
+  .thumb-done button,
+  button.todo-body {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .thumb-bar button:active,
+  .thumb-sheet button:active {
+    border-color: var(--color-line);
+  }
+
+  .thumb-bar {
+    gap: 2px;
+    padding: 6px;
+    border-radius: 24px;
+  }
+
+  .thumb-bar button,
+  .thumb-sheet button,
+  .thumb-done button {
+    border: 1px solid transparent;
+    border-radius: 16px;
+    background: transparent;
+    color: var(--color-ink);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .thumb-bar button {
+    flex: 1;
+    min-width: 0;
+    min-height: 58px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 0;
+    font-size: 0.8rem;
+  }
+
+  .thumb-bar svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .thumb-sheet {
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px;
+    border-radius: 24px;
+    max-height: 70vh;
+    overflow-y: auto;
+    z-index: 21;
+  }
+
+  .thumb-sheet p {
+    margin: 0 0 4px;
+    padding: 0 14px;
+    color: var(--color-ink-soft);
+    overflow-wrap: anywhere;
+  }
+
+  .thumb-sheet button {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 52px;
+    padding: 0 14px;
+    text-align: left;
+  }
+
+  .thumb-sheet button[aria-pressed="true"] {
+    border-color: var(--color-moss);
+  }
+
+  .thumb-sheet .thumb-close {
+    justify-content: center;
+    color: var(--color-ink-soft);
+  }
+
+  .thumb-done {
+    bottom: calc(var(--keyboard, 0px) + max(10px, env(safe-area-inset-bottom)) + 82px);
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 6px 4px 18px;
+    border-radius: 22px;
+  }
+
+  .thumb-done button {
+    min-height: 44px;
+    padding: 0 18px;
+    border-color: var(--color-line);
+  }
+
+  /* Room to scroll the last thoughts out from under the bar. */
+  .files {
+    padding-bottom: 9rem;
+  }
+
+  /* "Done" is on the bar, where the thumb is. */
+  .files-add.is-stop {
+    display: none;
+  }
+}
+
+/* The phone menu (OML0097, mockup 45): one door, the file's name, instead of a
+   side and its buttons under the list. */
+@media (max-width: 44rem) {
+  .files .files-side,
+  .title-word {
+    display: none;
+  }
+
+  .files-title {
+    display: flex;
+    flex: 1 0 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .files-title h2 {
+    min-width: 0;
+    margin: 0;
+  }
+
+  .menu-door,
+  .menu-write {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    border: 1px solid transparent;
+    border-radius: 24px;
+    background: transparent;
+    color: var(--color-ink);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .menu-door {
+    gap: 8px;
+    max-width: 100%;
+    padding: 0;
+    font: inherit;
+    text-align: left;
+  }
+
+  .menu-door span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .menu-door svg {
+    width: 22px;
+    height: 22px;
+    flex: none;
+  }
+
+  .menu-write {
+    flex: none;
+    width: 48px;
+    justify-content: center;
+    border-color: var(--color-moss);
+  }
+
+  .menu-write svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .menu-layer {
+    display: block;
+  }
+
+  .menu-dim {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 12, 10, 0.6);
+    z-index: 30;
+  }
+
+  .menu-sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: 90vh;
+    max-height: 90dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    box-sizing: border-box;
+    padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-line);
+    border-radius: 28px 28px 0 0;
+    background: var(--color-sheet);
+    font-family: var(--font-sans);
+    z-index: 31;
+  }
+
+  .menu-sheet > * {
+    flex: none;
+  }
+
+  .menu-sheet .side-label {
+    margin: 10px 0 2px;
+    padding: 0 14px;
+  }
+
+  .menu-line,
+  .menu-keep,
+  .menu-close {
+    border: 1px solid transparent;
+    border-radius: 16px;
+    background: transparent;
+    color: var(--color-ink);
+    font: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .menu-line {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    min-height: 50px;
+    padding: 0 14px;
+    text-align: left;
+  }
+
+  .menu-line[aria-current="true"] {
+    border-color: var(--color-moss);
+  }
+
+  .menu-said {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .menu-hint {
+    color: var(--color-ink-soft);
+    font-size: 0.85rem;
+  }
+
+  .menu-line svg,
+  .menu-keep svg {
+    width: 22px;
+    height: 22px;
+    flex: none;
+  }
+
+  .menu-row {
+    display: flex;
+    gap: 6px;
+  }
+
+  .menu-row + .menu-row {
+    margin-top: 8px;
+  }
+
+  .menu-keep {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 64px;
+    padding: 6px;
+    border-color: var(--color-line);
+    font-size: 0.85rem;
+    text-align: center;
+  }
+
+  .menu-close {
+    padding: 0 20px;
+    border-color: var(--color-line);
+  }
+
+  .menu-version {
+    margin: 8px 0 0;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--color-ink-soft);
+  }
 }

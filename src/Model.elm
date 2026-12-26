@@ -1,8 +1,8 @@
-module Model exposing (Show(..), Filter(..), Mode(..), Part(..), DebugPanel(..), Step(..), Snapshot, Appended, Opening, Model, Msg(..), initialModel)
+module Model exposing (Show(..), Filter(..), Mode(..), Part(..), DebugPanel(..), Step(..), Sheet(..), ThumbAction(..), Snapshot, Appended, Opening, Model, Msg(..), initialModel)
 
 {-| The app's state and the messages that change it.
 
-@docs Show, Filter, Mode, Part, DebugPanel, Step, Snapshot, Appended, Opening, Model, Msg, initialModel
+@docs Show, Filter, Mode, Part, DebugPanel, Step, Sheet, ThumbAction, Snapshot, Appended, Opening, Model, Msg, initialModel
 
 -}
 
@@ -127,6 +127,10 @@ type alias Model =
     , insertAt : Int
     , insertLevel : Int
     , pending : Maybe String
+
+    -- Touch: the chosen thought with what is open for it, and the last change to offer back.
+    , thumb : Maybe ( Int, Sheet )
+    , thumbDone : Maybe { label : String, shape : List ( ( Int, Int ), ( String, String ) ) }
     , deleted : List (List Item)
     , status : String
     , debug : DebugPanel
@@ -196,6 +200,9 @@ type alias Model =
 
     -- The task server's screen: what is typed there, and what the server answered.
     , serverOpen : Bool
+
+    -- The phone's menu, behind the file's name.
+    , menuOpen : Bool
     , serverForm : ServerRoom.Form
     , serverAnswer : ServerRoom.Answer
     , garden : GardenRoom.State
@@ -205,6 +212,31 @@ type alias Model =
     , previews : Maybe (List Store.PagePreview)
     , bookHome : String
     }
+
+
+{-| What is open for the thought chosen by touch.
+-}
+type Sheet
+    = Closed
+    | StateSheet
+    | MoreSheet
+
+
+{-| A tap on a thought, or on a button of the thumb bar and its sheets.
+-}
+type ThumbAction
+    = Tap Int
+    | Show Sheet
+    | Indent
+    | Outdent
+    | SetState Outline.Keyword
+    | Write
+    | WriteMore
+    | Step
+    | Delete
+    | Undo
+    | Next
+    | Finish
 
 
 type Msg
@@ -241,6 +273,8 @@ type Msg
     | FolderChanged Decode.Value
     | ComposeWanted Decode.Value
     | ClickedNew
+    | Thumb ThumbAction
+    | ShowMenu Bool
     | ClickedNewFile
     | FileChosen File
     | FileRead String
@@ -328,6 +362,8 @@ initialModel =
     , insertAt = 0
     , insertLevel = 1
     , pending = Nothing
+    , thumb = Nothing
+    , thumbDone = Nothing
     , deleted = []
     , status = "Press ? for help"
     , debug = Hidden
@@ -391,6 +427,7 @@ initialModel =
     , folderOpen = False
     , gardenOpen = False
     , serverOpen = False
+    , menuOpen = False
     , serverForm = { address = "", user = "", password = "" }
     , serverAnswer = ServerRoom.Quiet
     , garden = GardenRoom.unknown

@@ -64,6 +64,7 @@ import Store
 import Sync
 import Syncing
 import Task
+import Thumb
 import Time
 import Timestamp
 import Trail
@@ -305,6 +306,68 @@ keepAppend before after =
 -}
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
+    if model.menuOpen && isKey msg then
+        -- The keys wait while the menu is open; only Esc closes it.
+        ( { model | menuOpen = msg /= KeyPressed "Escape" }, Cmd.none )
+
+    else if leavesMenu msg then
+        updateShown msg { model | menuOpen = False }
+
+    else
+        updateShown msg model
+
+
+isKey : Msg -> Bool
+isKey msg =
+    case msg of
+        KeyPressed _ ->
+            True
+
+        _ ->
+            False
+
+
+{-| What the menu offers: choosing any of it closes the menu.
+-}
+leavesMenu : Msg -> Bool
+leavesMenu msg =
+    case msg of
+        SelectFile _ ->
+            True
+
+        NewPage ->
+            True
+
+        ClickedNewFile ->
+            True
+
+        FileChosen _ ->
+            True
+
+        OpenGarden ->
+            True
+
+        OpenServer ->
+            True
+
+        OpenFolder ->
+            True
+
+        SaveBackup ->
+            True
+
+        BackupChosen _ ->
+            True
+
+        ClickedDone ->
+            True
+
+        _ ->
+            False
+
+
+updateShown : Msg -> Model -> ( Model, Cmd Msg )
+updateShown msg model =
     if Syncing.blocks msg model then
         ( { model | status = "Syncing... edits wait until it is done" }, Cmd.none )
 
@@ -422,6 +485,9 @@ inField model =
 leavesThought : Msg -> Bool
 leavesThought msg =
     case msg of
+        ShowMenu _ ->
+            True
+
         SelectFile _ ->
             True
 
@@ -590,6 +656,9 @@ editsOutline msg =
         ClickedNew ->
             True
 
+        Thumb _ ->
+            True
+
         StopTyping ->
             True
 
@@ -626,6 +695,12 @@ track msg before after =
                 History.recordChange before after
 
         ClickedNew ->
+            History.recordChange before after
+
+        Thumb Model.Undo ->
+            after
+
+        Thumb _ ->
             History.recordChange before after
 
         StopTyping ->
@@ -690,6 +765,12 @@ step msg model =
 
                         Nothing ->
                             ( selectPending loaded, Cmd.batch [ cmd, Ports.loadDraft loaded.fileName ] )
+
+        Thumb action ->
+            ( Thumb.act action model, Cmd.none )
+
+        ShowMenu open ->
+            ( { model | menuOpen = open, thumb = Nothing, thumbDone = Nothing }, Cmd.none )
 
         FoldClicked id ->
             ( case Trail.itemById id model of

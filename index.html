@@ -313,6 +313,15 @@
     });
     app.ports.deleteFile.subscribe((file) => deleteFile(file).then(() => (changes++, nowSending(), soon(), folder?.changed())).catch((error) => console.error("could not delete the file", error)));
 
+    // The thumb bar stays above the phone's keyboard, which covers the page's foot.
+    const view = window.visualViewport;
+    if (view) {
+      const lift = () =>
+        document.documentElement.style.setProperty("--keyboard", `${Math.max(0, window.innerHeight - view.height - view.offsetTop)}px`);
+      view.addEventListener("resize", lift);
+      view.addEventListener("scroll", lift);
+    }
+
     // A new field is focused as soon as it is drawn, before the next key arrives.
     new MutationObserver(() => {
       const field = document.querySelector("#field[data-new]:not([data-seen])");

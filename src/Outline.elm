@@ -1,7 +1,7 @@
 module Outline exposing
     ( Item, Keyword(..), isDone, isNote, keywordName, keywordFromName, nextKeyword
     , subtreeEnd, insertAt, deleteSubtree, demote, promote, cycle, progress, visibleBy, giveIds
-    , rebase, subtree, toggleNote
+    , rebase, setKeyword, subtree, toggleNote
     )
 
 {-| An org-mode style outline, stored as a flat list.
@@ -252,13 +252,26 @@ cycle : Int -> List Item -> List Item
 cycle index items =
     case List.drop index items of
         current :: _ ->
-            let
-                keyword =
-                    nextKeyword current.keyword
-            in
-            -- Notes below the item keep their state: only tasks follow the parent.
+            setKeyword index (nextKeyword current.keyword) items
+
+        [] ->
+            items
+
+
+{-| Give the item at `index` this keyword. A state goes to its whole subtree, but
+notes below it keep theirs. A note is only the item itself.
+-}
+setKeyword : Int -> Keyword -> List Item -> List Item
+setKeyword index keyword items =
+    case List.drop index items of
+        current :: _ ->
             mapRange index
-                (subtreeEnd index items)
+                (if keyword == Note then
+                    index + 1
+
+                 else
+                    subtreeEnd index items
+                )
                 (\x ->
                     if isNote x && x.id /= current.id then
                         x

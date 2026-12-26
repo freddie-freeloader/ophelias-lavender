@@ -112,6 +112,13 @@ Every device keeps a full copy; the Mac is where they meet. Mockups: boards 18 t
 
 The full acceptance notes are in this file's git history, up to commit `95a4c78`.
 
+### Touch 👆
+
+| ID | Title |
+| --- | --- |
+| OML0096 | Tap a thought and edit it from a thumb bar, with the same places above the keyboard |
+| OML0097 | A phone keeps files and the rest behind the file's name, in one calm menu |
+
 ### Safe ground 🛟
 
 | ID | Title |

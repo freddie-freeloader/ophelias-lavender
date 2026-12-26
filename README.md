@@ -191,6 +191,14 @@ These are the keys of the Files room, in normal mode:
 | `:` | command line (Esc cancels) |
 | `?` | key help |
 
+**By touch** (a touch screen, or a narrow window): tap a thought for a bar under
+your thumb with **Out**, **In**, **State**, **Write** and **More** (add a step,
+write more about it, delete). While writing, the bar sits above the keyboard with
+**Out**, **In**, **State**, **Next** and **Done**. A change offers **Undo**.
+
+On a narrow screen, tap the file's name for your files, the shared garden, the
+task server, the Emacs folder and backups. The pencil goes back to writing.
+
 Editing a title or description uses its own vim modes: `h`/`l` move,
 `i`/`a` insert, `I`/`A` insert at the line's start or end, `o`/`O` open a line
 (in descriptions, which are multi-line), `dd` cuts, `diw`/`daw`/`ciw` act on a
