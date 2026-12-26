@@ -2507,6 +2507,50 @@ button.wander-node {
     border-color: var(--color-line);
   }
 
+  /* Holding a thought lifts it, so the browser neither selects nor offers a menu. */
+  button.todo-body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* A lifted thought, the place it would land, and a word about it (mockup 42). */
+  .todo-item.is-lifted {
+    position: relative;
+    z-index: 15;
+    opacity: 0.85;
+    background: var(--color-sheet);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+    border-radius: 16px;
+  }
+
+  .drag-gap {
+    position: fixed;
+    height: 0;
+    border-top: 3px dashed var(--color-moss);
+    pointer-events: none;
+    /* Over the lifted thought, so the place stays in sight. */
+    z-index: 16;
+  }
+
+  .drag-hint {
+    position: fixed;
+    left: 50%;
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 90px);
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    margin: 0;
+    padding: 8px 16px;
+    border-radius: 18px;
+    border: 1px solid var(--color-moss);
+    background: var(--color-sheet);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    pointer-events: none;
+    z-index: 22;
+  }
+
   /* Room to scroll the last thoughts out from under the bar. */
   .files {
     padding-bottom: 9rem;

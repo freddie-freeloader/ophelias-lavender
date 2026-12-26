@@ -1,6 +1,6 @@
 // Editing by touch: tap a thought, then the thumb bar.
 const { test, expect } = require('@playwright/test');
-const { addThought, newFile, saved, thoughts } = require('./helpers');
+const { addThought, command, newFile, saved, thoughts } = require('./helpers');
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -96,6 +96,80 @@ test('More adds a step, writes a description and deletes', async ({ page }) => {
   await expect(thoughts(page)).toHaveText(['Tidy the balcony', 'Water the fern']);
   await page.getByRole('button', { name: 'Undo', exact: true }).tap();
   await expect(thoughts(page)).toHaveText(['Tidy the balcony', 'Sweep', 'Water the fern']);
+});
+
+test('More moves a thought up and down, with what is under it', async ({ page }) => {
+  await twoThoughts(page, 'thumb-reorder');
+  const more = page.getByRole('dialog', { name: 'More' });
+  await thoughts(page).getByText('Water the fern').tap();
+  await press(bar(page), 'More');
+  await press(more, 'Move up');
+  await expect(thoughts(page)).toHaveText(['Water the fern', 'Tidy the balcony']);
+
+  await press(bar(page), 'More');
+  await press(more, 'Move down');
+  await expect(thoughts(page)).toHaveText(['Tidy the balcony', 'Water the fern']);
+  await page.getByRole('button', { name: 'Undo', exact: true }).tap();
+  await expect(thoughts(page)).toHaveText(['Water the fern', 'Tidy the balcony']);
+});
+
+test('More moves a thought to another file, and Undo brings it back', async ({ page }) => {
+  await newFile(page, 'thumb-shelf');
+  await addThought(page, 'Already on the shelf');
+  await command(page, 'new thumb-desk');
+  await addThought(page, 'Tidy the balcony');
+  await addThought(page, 'Water the fern');
+
+  await thoughts(page).getByText('Water the fern').tap();
+  await press(bar(page), 'More');
+  await press(page.getByRole('dialog', { name: 'More' }), 'Move to a file');
+  await press(page.getByRole('dialog', { name: 'Move to a file' }), 'thumb-shelf.org');
+  await expect(thoughts(page)).toHaveText(['Tidy the balcony']);
+  await page.getByRole('button', { name: 'Undo', exact: true }).tap();
+  await expect(thoughts(page)).toHaveText(['Tidy the balcony', 'Water the fern']);
+  await page.locator('.menu-door').tap();
+  await page.getByRole('dialog', { name: 'Files and more' }).getByRole('button', { name: /thumb-shelf/ }).tap();
+  await expect(thoughts(page)).toHaveText(['Already on the shelf']);
+});
+
+// A real finger, so that scrolling and the tap after it behave as on a phone.
+async function finger(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, x, y) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  return async (row, { dx = 0, dy = 0, hold = 600 }) => {
+    const box = await row.boundingBox();
+    const [x, y] = [box.x + 20, box.y + box.height / 2];
+    await send('touchStart', x, y);
+    await page.waitForTimeout(hold);
+    for (let step = 1; step <= 5; step++) await send('touchMove', x + (dx * step) / 5, y + (dy * step) / 5);
+    await send('touchEnd');
+  };
+}
+
+test('a held thought is dragged: sideways under another, and up', async ({ page }) => {
+  await twoThoughts(page, 'thumb-drag');
+  await addThought(page, 'Buy potting soil');
+  const drag = await finger(page);
+  const row = (name) => thoughts(page).getByText(name);
+
+  await drag(row('Water the fern'), { dx: 30 });
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
+  expect(await headlines(page)).toEqual(['* Tidy the balcony', '** Water the fern', '* Buy potting soil']);
+
+  const top = await row('Tidy the balcony').boundingBox();
+  const soil = await row('Buy potting soil').boundingBox();
+  await drag(row('Buy potting soil'), { dy: top.y - soil.y - 20 });
+  await expect(thoughts(page)).toHaveText(['Buy potting soil', 'Tidy the balcony', 'Water the fern']);
+  await expect(page.locator('.drag-gap, .drag-hint')).toHaveCount(0);
+});
+
+test('a swipe without holding moves nothing', async ({ page }) => {
+  await twoThoughts(page, 'thumb-swipe');
+  const drag = await finger(page);
+  await drag(thoughts(page).getByText('Water the fern'), { dy: -120, hold: 0 });
+  await expect(thoughts(page)).toHaveText(['Tidy the balcony', 'Water the fern']);
+  await expect(page.locator('.drag-gap')).toHaveCount(0);
 });
 
 test.describe('with a mouse on a wide screen', () => {

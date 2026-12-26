@@ -192,8 +192,10 @@ These are the keys of the Files room, in normal mode:
 | `?` | key help |
 
 **By touch** (a touch screen, or a narrow window): tap a thought for a bar under
-your thumb with **Out**, **In**, **State**, **Write** and **More** (add a step,
-write more about it, delete). While writing, the bar sits above the keyboard with
+your thumb with **Out**, **In**, **State**, **Write** and **More** (move up or
+down, add a step, write more about it, move to a file, delete). You can also hold
+a thought until it lifts, then drag it: up and down moves it, right tucks it in,
+left brings it out. A swipe without holding only scrolls. While writing, the bar sits above the keyboard with
 **Out**, **In**, **State**, **Next** and **Done**. A change offers **Undo**.
 
 On a narrow screen, tap the file's name for your files, the shared garden, the

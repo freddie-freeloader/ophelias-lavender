@@ -118,6 +118,7 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 | --- | --- |
 | OML0096 | Tap a thought and edit it from a thumb bar, with the same places above the keyboard |
 | OML0097 | A phone keeps files and the rest behind the file's name, in one calm menu |
+| OML0098 | Move a thought by touch: hold and drag, or up, down and to a file under More |
 
 ### Safe ground 🛟
 

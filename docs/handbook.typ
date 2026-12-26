@@ -120,14 +120,16 @@ In Files, on a touch screen or a narrow window, *tap a thought*. A bar appears u
   [*Out* · *In*], [Move the thought, with all that is under it, out or in.],
   [*State*], [Just a thought, To do, Doing or Done. A state also goes to the tasks under it.],
   [*Write*], [Change its words.],
-  [*More*], [Add a step under it, write more about it, or delete it.],
+  [*More*], [Move it up, down or to another file, add a step under it, write more about it, or delete it.],
 )
+
+*Or drag it:* hold a thought until it lifts. Up and down moves it, right tucks it in, left brings it out. A swipe without holding only scrolls.
 
 == While you write
 The bar sits above the keyboard, with the same first three places: *Out*, *In*, *State*, then *Next* for a new thought and *Done*.
 
 == Changed your mind?
-After a move, a new state or a delete, *Undo* appears above the bar.
+After a move, a drag, a new state or a delete, *Undo* appears above the bar.
 
 #pagebreak()
 == The menu

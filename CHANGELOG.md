@@ -1,5 +1,10 @@
 # Changelog 🌷
 
+## 0.42.9 · 2026-12-26
+
+- On a phone, hold a thought to drag it: up, down, or sideways under another.
+- **More** also moves a thought up, down or to another file, with **Undo**.
+
 ## 0.42.8 · 2026-12-26
 
 - On a phone, tap the file's name for your files and everything else; nothing

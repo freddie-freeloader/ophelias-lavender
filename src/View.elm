@@ -565,6 +565,7 @@ viewList model =
             , Attr.id "outline"
             , Attr.tabindex 0
             , Attr.attribute "aria-label" "Thoughts and tasks"
+            , Thumb.dropped
             ]
             withInput
 
@@ -596,6 +597,15 @@ todoRow model index item =
             , ( "is-doing", item.keyword == Outline.Doing )
             ]
         , Attr.style "padding-left" (indent item.level)
+        , Attr.attribute "data-id" (String.fromInt item.id)
+        , Attr.attribute "data-level" (String.fromInt item.level)
+        , Attr.attribute "data-folded"
+            (if Set.member item.id model.folded then
+                "yes"
+
+             else
+                "no"
+            )
         ]
         [ Flora.state item.keyword
         , Thumb.row item

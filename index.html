@@ -322,6 +322,123 @@
       view.addEventListener("scroll", lift);
     }
 
+    // Hold a thought until it lifts, then drag (mockup 42). This only draws the drag
+    // and tells the app where the thought was let go; the app does the moving.
+    // A swipe that starts before the lift scrolls as it always did.
+    {
+      const HOLD = 400; // milliseconds
+      const SLACK = 8; // pixels a resting finger may wander
+      const STEP = 24; // pixels sideways for one level
+      let held = null;
+
+      const levelOf = (row) => Number(row.dataset.level);
+      const rows = () => [...document.querySelectorAll("#outline li[data-id]")];
+
+      // Where the finger is now: the row above the gap, and the level it asks for.
+      const aim = () => {
+        const all = rows();
+        const own = new Set([held.row]);
+        for (const row of all.slice(all.indexOf(held.row) + 1)) {
+          if (levelOf(row) <= levelOf(held.row)) break;
+          own.add(row);
+        }
+        const others = all.filter((row) => !own.has(row));
+        const passed = others.filter((row) => {
+          const box = row.getBoundingClientRect();
+          return box.top + box.height / 2 < held.y;
+        }).length;
+        const above = others[passed - 1];
+        const next = others[passed];
+        const deepest = above ? levelOf(above) + (above.dataset.folded === "yes" ? 0 : 1) : 1;
+        const asked = levelOf(held.row) + Math.round((held.x - held.startX) / STEP);
+        const level = Math.max(next ? levelOf(next) : 1, Math.min(deepest, asked));
+        return { others, above, next, level };
+      };
+
+      const draw = () => {
+        const { others, above, next, level } = aim();
+        const drop = held.y + window.scrollY - held.startY;
+        held.row.style.transform = `translate(${held.x - held.startX}px, ${drop}px) rotate(-1deg)`;
+        const list = document.getElementById("outline").getBoundingClientRect();
+        const top = above ? above.getBoundingClientRect().bottom : next ? next.getBoundingClientRect().top : held.y;
+        const left = list.left + (level - 1) * STEP;
+        Object.assign(held.gap.style, { top: `${top}px`, left: `${left}px`, width: `${Math.max(80, list.right - left)}px` });
+        const parent = others.slice(0, others.indexOf(above) + 1).reverse().find((row) => levelOf(row) < level);
+        const name = parent?.querySelector(".todo-text")?.textContent;
+        held.hint.textContent = name ? `Let go to tuck it under ${name}` : "Let go to put it here";
+      };
+
+      const lift = () => {
+        held.lifted = true;
+        held.startY += window.scrollY;
+        held.row.classList.add("is-lifted");
+        held.gap = Object.assign(document.createElement("div"), { className: "drag-gap" });
+        held.gap.setAttribute("aria-hidden", "true");
+        held.hint = Object.assign(document.createElement("p"), { className: "drag-hint" });
+        held.hint.setAttribute("role", "status");
+        document.body.append(held.gap, held.hint);
+        // Near the top or bottom, the page moves along.
+        held.scroll = setInterval(() => {
+          const way = held.y < 80 ? -8 : held.y > window.innerHeight - 140 ? 8 : 0;
+          if (way) {
+            window.scrollBy(0, way);
+            draw();
+          }
+        }, 16);
+        draw();
+      };
+
+      const letGo = () => {
+        clearTimeout(held.timer);
+        clearInterval(held.scroll);
+        held.row.classList.remove("is-lifted");
+        held.row.style.transform = "";
+        held.gap?.remove();
+        held.hint?.remove();
+        held = null;
+      };
+
+      document.addEventListener("touchstart", (event) => {
+        if (held) letGo();
+        const row = event.target.closest?.("button.todo-body")?.closest("li[data-id]");
+        // Not while a field is open, and not with a second finger.
+        if (!row || event.touches.length > 1 || document.getElementById("field")) return;
+        const { clientX: x, clientY: y } = event.touches[0];
+        held = { row, x, y, startX: x, startY: y, timer: setTimeout(lift, HOLD) };
+      }, { passive: true });
+
+      document.addEventListener("touchmove", (event) => {
+        if (!held) return;
+        const { clientX: x, clientY: y } = event.touches[0];
+        if (!held.lifted) {
+          if (Math.hypot(x - held.startX, y - held.startY) > SLACK) letGo();
+          return;
+        }
+        event.preventDefault();
+        Object.assign(held, { x, y });
+        draw();
+      }, { passive: false });
+
+      document.addEventListener("touchend", (event) => {
+        if (!held) return;
+        if (!held.lifted) return letGo();
+        // No tap follows a drag.
+        event.preventDefault();
+        const { above, level } = aim();
+        const row = held.row;
+        const moved = Math.hypot(held.x - held.startX, held.y + window.scrollY - held.startY) > SLACK;
+        letGo();
+        if (moved) {
+          const detail = { id: Number(row.dataset.id), above: above ? Number(above.dataset.id) : null, level };
+          row.parentElement.dispatchEvent(new CustomEvent("thoughtdrop", { detail }));
+        }
+      }, { passive: false });
+
+      document.addEventListener("touchcancel", () => held && letGo());
+      // A long press would otherwise ask for the browser's own menu.
+      document.addEventListener("contextmenu", (event) => held && event.preventDefault());
+    }
+
     // A new field is focused as soon as it is drawn, before the next key arrives.
     new MutationObserver(() => {
       const field = document.querySelector("#field[data-new]:not([data-seen])");

@@ -1,6 +1,7 @@
 module Outline exposing
     ( Item, Keyword(..), isDone, isNote, keywordName, keywordFromName, nextKeyword
     , subtreeEnd, insertAt, deleteSubtree, demote, promote, cycle, progress, visibleBy, giveIds
+    , moveUp, moveDown, moveTo
     , rebase, setKeyword, subtree, toggleNote
     )
 
@@ -12,6 +13,7 @@ depth-first order, so the list reads like an org file.
 
 @docs Item, Keyword, isDone, isNote, keywordName, keywordFromName, nextKeyword
 @docs subtreeEnd, insertAt, deleteSubtree, demote, promote, cycle, progress, visibleBy, giveIds
+@docs moveUp, moveDown, moveTo
 
 -}
 
@@ -224,6 +226,114 @@ promote index items =
 
         [] ->
             items
+
+
+{-| Swap the subtree at `index` with the one before it at the same level.
+Does nothing when there is none under the same parent.
+-}
+moveUp : Int -> List Item -> List Item
+moveUp index items =
+    case List.drop index items of
+        current :: _ ->
+            let
+                before =
+                    List.take index items
+                        |> List.indexedMap Tuple.pair
+                        |> List.filter (\( _, x ) -> x.level <= current.level)
+                        |> List.reverse
+                        |> List.head
+            in
+            case before of
+                Just ( start, sibling ) ->
+                    if sibling.level == current.level then
+                        List.take start items
+                            ++ subtree index items
+                            ++ subtree start items
+                            ++ List.drop (subtreeEnd index items) items
+
+                    else
+                        items
+
+                Nothing ->
+                    items
+
+        [] ->
+            items
+
+
+{-| Swap the subtree at `index` with the one after it at the same level.
+-}
+moveDown : Int -> List Item -> List Item
+moveDown index items =
+    let
+        next =
+            subtreeEnd index items
+    in
+    case ( List.drop index items, List.drop next items ) of
+        ( current :: _, sibling :: _ ) ->
+            if sibling.level == current.level then
+                moveUp next items
+
+            else
+                items
+
+        _ ->
+            items
+
+
+{-| Put the branch of `id` right after the row of `above` (at the top for Nothing),
+as near to `level` as the list around it allows. A folded row above keeps its own
+branch: the moved one goes after it.
+-}
+moveTo : Int -> Maybe Int -> Bool -> Int -> List Item -> List Item
+moveTo id above folded level items =
+    let
+        indexOf wanted list =
+            list
+                |> List.indexedMap Tuple.pair
+                |> List.filter (\( _, x ) -> x.id == wanted)
+                |> List.head
+    in
+    case indexOf id items of
+        Nothing ->
+            items
+
+        Just ( from, _ ) ->
+            let
+                block =
+                    subtree from items
+
+                rest =
+                    deleteSubtree from items
+
+                place =
+                    case above of
+                        Nothing ->
+                            Just ( 0, 1 )
+
+                        Just other ->
+                            indexOf other rest
+                                |> Maybe.map
+                                    (\( i, x ) ->
+                                        if folded then
+                                            ( subtreeEnd i rest, x.level )
+
+                                        else
+                                            ( i + 1, x.level + 1 )
+                                    )
+            in
+            case place of
+                Nothing ->
+                    items
+
+                Just ( at, deepest ) ->
+                    let
+                        shallowest =
+                            List.drop at rest |> List.head |> Maybe.map .level |> Maybe.withDefault 1
+                    in
+                    List.take at rest
+                        ++ rebase (max shallowest (min deepest level)) block
+                        ++ List.drop at rest
 
 
 {-| Turn the item at `index` into a note, or a note back into a TODO. Only that item changes.

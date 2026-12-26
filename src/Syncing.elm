@@ -92,6 +92,9 @@ blocks msg model =
         ( Just _, Thumb _ ) ->
             True
 
+        ( Just _, MoveToFile _ ) ->
+            True
+
         ( Just _, ClickedNew ) ->
             True
 

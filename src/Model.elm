@@ -220,6 +220,7 @@ type Sheet
     = Closed
     | StateSheet
     | MoreSheet
+    | FileSheet
 
 
 {-| A tap on a thought, or on a button of the thumb bar and its sheets.
@@ -229,6 +230,9 @@ type ThumbAction
     | Show Sheet
     | Indent
     | Outdent
+    | Up
+    | Down
+    | Drop Int (Maybe Int) Int
     | SetState Outline.Keyword
     | Write
     | WriteMore
@@ -274,6 +278,7 @@ type Msg
     | ComposeWanted Decode.Value
     | ClickedNew
     | Thumb ThumbAction
+    | MoveToFile String
     | ShowMenu Bool
     | ClickedNewFile
     | FileChosen File

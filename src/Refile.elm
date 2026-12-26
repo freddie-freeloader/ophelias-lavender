@@ -19,6 +19,7 @@ import Selection
 import Set
 import Store
 import Sync
+import Thumb
 
 
 {-| `:refile name`: move the selected thought, with everything under it, to another
@@ -179,7 +180,7 @@ finishRefile target id value model =
                                 moved
                             )
                 in
-                ( updated
+                ( Thumb.sent ("Moved to " ++ target) updated
                 , Cmd.batch
                     [ Ports.saveItems (Store.encodeSave target targetPreamble (Set.fromList stored.folded) stored.dried targetItems targetLinks)
                     , Ports.saveItems (Store.encodeSave updated.fileName updated.preamble updated.folded updated.dried updated.items updated.links)

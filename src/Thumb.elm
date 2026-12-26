@@ -1,10 +1,11 @@
-module Thumb exposing (act, sheet, bar, done, row)
+module Thumb exposing (act, sheet, bar, done, sent, row, dropped)
 
 {-| Editing by touch (mockups 39 to 41): a tapped thought gets a bar under the
 thumb, and writing keeps the same places just above the keyboard. Each button does
-what a key already does, so a file is changed in one way only.
+what a key already does, or what dragging does: a thought can also be held and dragged
+(mockup 42). The page script draws that and says where it was let go.
 
-@docs act, sheet, bar, done, row
+@docs act, sheet, bar, done, sent, row, dropped
 
 -}
 
@@ -12,7 +13,6 @@ import Actions
 import Buffer
 import Editor
 import Flora
-import History
 import Html exposing (Html, button, div, p, span, text)
 import Html.Attributes as Attr
 import Html.Events as Events
@@ -20,6 +20,7 @@ import Json.Decode as Decode
 import Model exposing (Mode(..), Model, Msg(..), Part(..), Sheet(..), ThumbAction(..))
 import Outline exposing (Item, Keyword(..))
 import Selection exposing (fullIndexOf, selectById, selectedItem)
+import Set
 
 
 
@@ -56,6 +57,15 @@ act action model =
         Outdent ->
             shift -1 model
 
+        Up ->
+            reorder "up" Outline.moveUp model
+
+        Down ->
+            reorder "down" Outline.moveDown model
+
+        Drop id above level ->
+            drop id above level (finish model)
+
         SetState keyword ->
             noted (stateName keyword)
                 model
@@ -84,12 +94,9 @@ act action model =
             in
             noted "Deleted" model { deleted | thumb = Nothing }
 
+        -- Handled by Main, which can also take a move to a file back.
         Undo ->
-            let
-                undone =
-                    History.undo model
-            in
-            onSelected Closed { undone | thumbDone = Nothing }
+            model
 
         Next ->
             if model.mode == Insert && isBlank model then
@@ -100,6 +107,66 @@ act action model =
 
         Finish ->
             onSelected Closed (finish model)
+
+
+reorder : String -> (Int -> List Item -> List Item) -> Model -> Model
+reorder way change model =
+    onSelected Closed
+        (case selectedItem model of
+            Just item ->
+                let
+                    items =
+                        change (fullIndexOf item model) model.items
+                in
+                if items == model.items then
+                    { model | status = "No further " ++ way ++ " possible here" }
+
+                else
+                    noted ("Moved " ++ way)
+                        model
+                        (selectById item.id { model | items = items, status = "Moved " ++ way ++ ": " ++ item.title })
+
+            Nothing ->
+                model
+        )
+
+
+{-| A dragged branch was let go. While one branch fills the page, it stays inside it.
+-}
+drop : Int -> Maybe Int -> Int -> Model -> Model
+drop id above level model =
+    let
+        root =
+            model.zoomed
+                |> Maybe.andThen (\zoomed -> List.head (List.filter (\item -> item.id == zoomed) model.items))
+
+        outside =
+            root /= Nothing && (above == Nothing || Maybe.map .id root == Just id)
+
+        folded =
+            Maybe.map (\other -> Set.member other model.folded) above |> Maybe.withDefault False
+
+        deeper =
+            Maybe.map (\item -> item.level + 1) root |> Maybe.withDefault Actions.minLevel
+
+        items =
+            if outside then
+                model.items
+
+            else
+                Outline.moveTo id above folded (clamp deeper Actions.maxLevel level) model.items
+
+        chosen =
+            selectById id { model | items = items }
+    in
+    noted "Moved" model { chosen | thumb = Just ( id, Closed ), thumbDone = Nothing }
+
+
+{-| Say that the chosen branch went to another file, with the way back.
+-}
+sent : String -> Model -> Model
+sent label model =
+    { model | thumb = Nothing, thumbDone = Just { label = label, shape = shape model.items } }
 
 
 {-| Keep what is in the field, when there is one.
@@ -238,6 +305,18 @@ onTap msg =
     Events.custom "click" (Decode.succeed { message = msg, stopPropagation = True, preventDefault = True })
 
 
+{-| The page script's word that a held branch was let go (see index.html).
+-}
+dropped : Html.Attribute Msg
+dropped =
+    Events.on "thoughtdrop"
+        (Decode.map3 (\id above level -> Thumb (Drop id above level))
+            (Decode.at [ "detail", "id" ] Decode.int)
+            (Decode.at [ "detail", "above" ] (Decode.nullable Decode.int))
+            (Decode.at [ "detail", "level" ] Decode.int)
+        )
+
+
 {-| One line that says what just changed, with the way back.
 -}
 done : Model -> Html Msg
@@ -338,10 +417,24 @@ sheet model =
                     MoreSheet ->
                         panel "More"
                             item
-                            [ choice "Add a step under it" (Thumb Step)
+                            [ choice "Move up" (Thumb Up)
+                            , choice "Move down" (Thumb Down)
+                            , choice "Add a step under it" (Thumb Step)
                             , choice "Write more about it" (Thumb WriteMore)
+                            , choice "Move to a file" (Thumb (Show FileSheet))
                             , choice "Delete this thought" (Thumb Delete)
                             ]
+
+                    FileSheet ->
+                        panel "Move to a file"
+                            item
+                            (case List.filter ((/=) model.fileName) model.files of
+                                [] ->
+                                    [ p [] [ text "There is no other file yet. Make one first, with New file." ] ]
+
+                                others ->
+                                    List.map (\name -> choice name (MoveToFile name)) others
+                            )
 
                     Closed ->
                         text ""

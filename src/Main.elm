@@ -766,8 +766,19 @@ step msg model =
                         Nothing ->
                             ( selectPending loaded, Cmd.batch [ cmd, Ports.loadDraft loaded.fileName ] )
 
+        -- After a move to another file, the way back is the one `u` takes.
+        Thumb Model.Undo ->
+            let
+                ( undone, cmd ) =
+                    undoOrTakeBack model
+            in
+            ( { undone | thumb = Nothing, thumbDone = Nothing }, cmd )
+
         Thumb action ->
             ( Thumb.act action model, Cmd.none )
+
+        MoveToFile name ->
+            Refile.refileTo name { model | thumb = Nothing, thumbDone = Nothing }
 
         ShowMenu open ->
             ( { model | menuOpen = open, thumb = Nothing, thumbDone = Nothing }, Cmd.none )
