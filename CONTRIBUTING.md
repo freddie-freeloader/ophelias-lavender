@@ -104,7 +104,7 @@ All modules are in `src/`. `./check-map.sh` checks that each one is named here.
 | `docs/` | the handbook |
 
 The browser tests use a throwaway garden, a stub of their own and made-up mails (`e2e/maildir`). `e2e` runs them all in three lanes
-side by side (`e2e/lanes.sh`), and `e2e jmap` runs one file. A test marked `test.fail` shows a bug
+side by side (`e2e/lanes.sh`), and `e2e jmap` runs one file. Their temporary files are removed when a run ends. A test marked `test.fail` shows a bug
 that has a ticket.
 
 ## Adding something

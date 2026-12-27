@@ -94,6 +94,10 @@
     garden-build
     (cd "$DEVENV_ROOT/jmap-stub" && cargo build --release --quiet --bin jmap-stub)
     cd "$DEVENV_ROOT/e2e"
+    # The tests' gardens and copies of the app go in one folder, removed when the run ends.
+    TMPDIR=$(mktemp -d /tmp/mental-log-e2e.XXXXXX)
+    export TMPDIR
+    trap 'rm -rf "$TMPDIR"' EXIT
     # Everything runs in lanes, side by side; a filter runs on its own.
     if [ $# = 0 ]; then ./lanes.sh; else playwright test "$@"; fi
   '';
