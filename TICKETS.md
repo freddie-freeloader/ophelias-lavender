@@ -189,6 +189,7 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 | OML0106 | A mail put in a file as something to do, with its words, or on today's page |
 | OML0107 | Thoughts that come back after they are done |
 | OML0108 | A second tab waits for the first, and does not fail |
+| OML0109 | A tab that could not open changes to a new release by itself |
 
 ### Capture 🫧
 
@@ -667,3 +668,16 @@ DuckDB keeps its files open for one tab only. A second one failed with
 - Any other error still says that the garden did not open.
 
 **Files:** `glue/src/store.ts`, `index.html`, `e2e/tabs.spec.js`
+
+## OML0109: A waiting tab takes the new release
+
+**Type:** Bug · **Status:** Done
+
+The copy kept on the device opens once more after a release, so an error that was just
+fixed (OML0108) still showed up once.
+
+**Acceptance**
+- A page that is still opening, waiting or failed reloads as soon as the new release is on the device.
+- A page that is open is never reloaded.
+
+**Files:** `index.html`, `e2e/offline.spec.js`

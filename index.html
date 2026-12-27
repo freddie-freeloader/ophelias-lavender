@@ -55,6 +55,13 @@
     // Keep the app on this device, so it opens while the Mac sleeps. Only a
     // release has sw.js; in development there is none.
     navigator.serviceWorker?.register("sw.js").catch(() => {});
+    // After a release the kept copy opens once more. A page that has not opened yet has
+    // nothing to lose, so it changes to the new version as soon as that is here.
+    if (navigator.serviceWorker?.controller) {
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (document.getElementById("opening")) location.reload();
+      });
+    }
     try {
       await openStore("./glue/node_modules/@duckdb/duckdb-wasm/dist/", count, waiting);
     } catch (error) {

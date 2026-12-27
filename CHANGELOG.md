@@ -1,5 +1,10 @@
 # Changelog 🌷
 
+## Unreleased
+
+- After a release, a tab that has not opened yet changes to the new version by itself. A
+  tab that is open is left alone, and has the new version the next time.
+
 ## 0.42.20 · 2026-12-27
 
 - A second tab no longer fails with "The garden did not open". It says that the garden is
