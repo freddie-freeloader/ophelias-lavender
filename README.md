@@ -1,6 +1,6 @@
 # Mental log 🌷
 
-*Version 0.42.14 · [what's new](CHANGELOG.md)*
+*Version 0.42.15 · [what's new](CHANGELOG.md)*
 
 A quiet page for whatever is on your mind. Write it down, let it go, and find it
 growing as a little garden when you come back. It is made for sensitive minds:

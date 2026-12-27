@@ -1,6 +1,6 @@
 # Changelog 🌷
 
-## Unreleased
+## 0.42.15 · 2026-12-27
 
 - **Link a mail…** on an opened thought: find a mail by subject or sender, link it,
   and read it there. The link is written as mu4e writes it, so Emacs opens it too.
