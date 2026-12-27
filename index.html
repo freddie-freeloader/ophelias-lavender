@@ -47,11 +47,16 @@
       const mb = (bytes) => Math.round(bytes / 1e6);
       opening.querySelector("p").textContent = `The first visit brings more along. ${mb(received)} of ${mb(total)} MB.`;
     };
+    const waiting = (elsewhere) => {
+      bar.hidden = true;
+      if (elsewhere) say("Open in another tab", "Your garden can be open in one tab at a time. Close the other one, and it opens here by itself.");
+      else say("Opening your garden…", "Your thoughts are safe. Just a moment.");
+    };
     // Keep the app on this device, so it opens while the Mac sleeps. Only a
     // release has sw.js; in development there is none.
     navigator.serviceWorker?.register("sw.js").catch(() => {});
     try {
-      await openStore("./glue/node_modules/@duckdb/duckdb-wasm/dist/", count);
+      await openStore("./glue/node_modules/@duckdb/duckdb-wasm/dist/", count, waiting);
     } catch (error) {
       bar.hidden = true;
       say("The garden did not open", "Reload to try again. Nothing is lost.");

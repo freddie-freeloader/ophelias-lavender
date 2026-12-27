@@ -1,5 +1,10 @@
 # Changelog 🌷
 
+## Unreleased
+
+- A second tab no longer fails with "The garden did not open". It says that the garden is
+  **open in another tab**, and opens by itself once that one is closed.
+
 ## 0.42.19 · 2026-12-27
 
 - A thought can **come back** after you do it: tap **Day**, then **Should it come back?**,

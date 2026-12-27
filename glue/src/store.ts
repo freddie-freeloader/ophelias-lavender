@@ -116,13 +116,77 @@ async function fetchCounted(url: string, onProgress?: (received: number, total: 
   return URL.createObjectURL(new Blob(parts, { type: "application/wasm" }));
 }
 
+/** How long to wait before saying that another tab has the store: a page that is just closing lets go sooner. */
+const PATIENCE_MS = 1000;
+
+/**
+ * Wait until no other tab has the store, and keep it for this page. The browser gives
+ * it back when the page closes, and the next tab in line goes on.
+ */
+function takeTurn(): Promise<void> {
+  if (navigator.locks === undefined) {
+    return Promise.resolve();
+  }
+  return new Promise((ready, failed) => {
+    navigator.locks
+      .request("mentalLog.store", () => {
+        ready();
+        return new Promise<void>(() => undefined);
+      })
+      .catch(failed);
+  });
+}
+
+/** Whether opening failed only because something else has one of the store's files open. */
+function isHeldElsewhere(error: unknown): boolean {
+  return /access handle/i.test(messageOf(error));
+}
+
+/**
+ * Start the engine and open the database. A page that is closing, or an older version
+ * of the app that takes no turns, may still hold its files: then try again until they
+ * are free. Each try has a new worker, since a failed one can keep one of the files.
+ */
+async function openDatabase(
+  workerUrl: string,
+  engine: string,
+  pthreadWorker: string | null,
+  onHeld: () => void,
+): Promise<duckdb.AsyncDuckDB> {
+  let heldSince: number | undefined;
+  for (let pause = 250; ; pause = Math.min(pause * 2, 2000)) {
+    const db = new duckdb.AsyncDuckDB(new duckdb.ConsoleLogger(), new Worker(workerUrl));
+    try {
+      await db.instantiate(engine, pthreadWorker);
+      await db.open({ path: DATABASE_PATH, accessMode: duckdb.DuckDBAccessMode.READ_WRITE });
+      return db;
+    } catch (error) {
+      await db.terminate();
+      if (!isHeldElsewhere(error)) {
+        throw error;
+      }
+      heldSince ??= Date.now();
+      if (Date.now() - heldSince >= PATIENCE_MS) {
+        onHeld();
+      }
+      await new Promise((resume) => setTimeout(resume, pause));
+    }
+  }
+}
+
 /**
  * Open the database, create its tables if needed, and keep it open.
  *
  * `bundleDir` is the URL of the folder holding duckdb-mvp.wasm, duckdb-eh.wasm
- * and the two worker scripts. Calling it again does nothing.
+ * and the two worker scripts. Calling it again does nothing. Only one tab can have the
+ * store open: `onWaiting` is told when this one has to wait for another, and when it no
+ * longer does.
  */
-export async function openStore(bundleDir: string, onProgress?: (received: number, total: number) => void): Promise<void> {
+export async function openStore(
+  bundleDir: string,
+  onProgress?: (received: number, total: number) => void,
+  onWaiting?: (waiting: boolean) => void,
+): Promise<void> {
   if (connection !== undefined) {
     return;
   }
@@ -152,12 +216,13 @@ export async function openStore(bundleDir: string, onProgress?: (received: numbe
     throw new Error(`could not fetch ${bundle.mainWorker}: ${script.status}`);
   }
   const workerUrl = URL.createObjectURL(new Blob([await script.blob()], { type: "text/javascript" }));
-  const db = new duckdb.AsyncDuckDB(new duckdb.ConsoleLogger(), new Worker(workerUrl));
   // The engine is by far the largest file, so it is fetched here, where it can be counted.
   const engine = await fetchCounted(bundle.mainModule, onProgress);
-  await db.instantiate(engine, bundle.pthreadWorker);
+  const patience = setTimeout(() => onWaiting?.(true), PATIENCE_MS);
+  await takeTurn().finally(() => clearTimeout(patience));
+  const db = await openDatabase(workerUrl, engine, bundle.pthreadWorker, () => onWaiting?.(true));
   URL.revokeObjectURL(engine);
-  await db.open({ path: DATABASE_PATH, accessMode: duckdb.DuckDBAccessMode.READ_WRITE });
+  onWaiting?.(false);
   stats.duckdbVersion = await db.getVersion();
 
   const conn = await db.connect();

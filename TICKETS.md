@@ -188,6 +188,7 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 | OML0105 | A mail beside its file on a wide screen |
 | OML0106 | A mail put in a file as something to do, with its words, or on today's page |
 | OML0107 | Thoughts that come back after they are done |
+| OML0108 | A second tab waits for the first, and does not fail |
 
 ### Capture 🫧
 
@@ -652,3 +653,17 @@ Mockup 62.
 Not part of it: a thought finished in another app of the task server stays done, since the server is not told the rhythm.
 
 **Files:** `src/Again.elm`, `src/Due.elm`, `src/Actions.elm`, `src/Thumb.elm`, `src/Garden.elm`, `e2e/again.spec.js`
+
+## OML0108: A second tab waits for the first
+
+**Type:** Bug · **Status:** Done
+
+DuckDB keeps its files open for one tab only. A second one failed with
+`createSyncAccessHandle … another open Access Handle` and had to be reloaded by hand.
+
+**Acceptance**
+- A second tab says **Open in another tab**, and opens with everything saved so far once the first is closed.
+- Files still held by a page that is closing, or by an older version of the app, are waited for.
+- Any other error still says that the garden did not open.
+
+**Files:** `glue/src/store.ts`, `index.html`, `e2e/tabs.spec.js`

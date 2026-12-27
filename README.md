@@ -155,6 +155,11 @@ file it came from), fold it shut, or delete it for good, which asks first. A fol
 words are hidden, not encrypted: they are still in the file's archive.
 An opened thought shows what it is **connected to**, in every file; tap a card to go there.
 
+### One tab at a time
+
+The store can be open in one tab of a browser. A second tab waits, says so, and opens by
+itself once the first is closed. In Chrome, the installed app counts as one of its tabs.
+
 ### A day for a thought
 
 Tap a thought, then **Day** (or type `:due friday`). The day sits under its words, saved as an
