@@ -317,4 +317,4 @@ folderWord model =
 
 version : String
 version =
-    "Mental log v0.42.19"
+    "Mental log v0.42.20"

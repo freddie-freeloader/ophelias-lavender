@@ -1,6 +1,6 @@
 # Changelog 🌷
 
-## Unreleased
+## 0.42.20 · 2026-12-27
 
 - A second tab no longer fails with "The garden did not open". It says that the garden is
   **open in another tab**, and opens by itself once that one is closed.
