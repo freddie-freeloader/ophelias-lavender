@@ -862,6 +862,9 @@ step msg model =
         Thumb action ->
             ( Thumb.act action model, Cmd.none )
 
+        GiveDay id day ->
+            ( History.recordChange model (Thumb.giveDay id day model), Cmd.none )
+
         MoveToFile name ->
             Refile.refileTo name { model | thumb = Nothing, thumbDone = Nothing }
 

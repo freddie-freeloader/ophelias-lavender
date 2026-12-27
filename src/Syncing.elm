@@ -95,6 +95,9 @@ blocks msg model =
         ( Just _, MoveToFile _ ) ->
             True
 
+        ( Just _, GiveDay _ _ ) ->
+            True
+
         ( Just _, BringThought _ _ ) ->
             True
 

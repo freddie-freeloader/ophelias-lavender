@@ -130,7 +130,7 @@ type alias Model =
 
     -- Touch: the chosen thought with what is open for it, and the last change to offer back.
     , thumb : Maybe ( Int, Sheet )
-    , thumbDone : Maybe { label : String, shape : List ( ( Int, Int ), ( String, String ) ) }
+    , thumbDone : Maybe { label : String, shape : List ( ( Int, Int ), ( String, String ), String ) }
     , deleted : List (List Item)
     , status : String
     , debug : DebugPanel
@@ -225,6 +225,7 @@ type Sheet
     | StateSheet
     | MoreSheet
     | FileSheet
+    | DaySheet
 
 
 {-| A tap on a thought, or on a button of the thumb bar and its sheets.
@@ -283,6 +284,8 @@ type Msg
     | ClickedNew
     | Thumb ThumbAction
     | MoveToFile String
+      -- A thought (by id) is given a day, or has it taken away.
+    | GiveDay Int (Maybe String)
     | ShowMenu Bool
     | ClickedNewFile
     | FileChosen File

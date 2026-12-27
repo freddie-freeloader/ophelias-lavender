@@ -134,7 +134,7 @@ keepWithId orgId keep =
         joinLines (insertAfterDrawer idLine lines)
 
     else
-        joinLines (":PROPERTIES:" :: idLine :: ":END:" :: lines)
+        joinLines (withDrawer idLine lines)
 
 
 insertAfterDrawer : String -> List String -> List String
@@ -228,7 +228,23 @@ setProperty ( name, value ) lines =
         insertAfterDrawer line lines
 
     else
-        ":PROPERTIES:" :: line :: ":END:" :: lines
+        withDrawer line lines
+
+
+{-| A new property drawer goes after the planning dates, where org looks for it.
+-}
+withDrawer : String -> List String -> List String
+withDrawer line lines =
+    case lines of
+        first :: rest ->
+            if List.any (\word -> String.startsWith word (String.trim first)) [ "SCHEDULED:", "DEADLINE:", "CLOSED:" ] then
+                first :: withDrawer line rest
+
+            else
+                ":PROPERTIES:" :: line :: ":END:" :: lines
+
+        [] ->
+            [ ":PROPERTIES:", line, ":END:" ]
 
 
 

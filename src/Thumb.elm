@@ -1,16 +1,17 @@
-module Thumb exposing (act, sheet, bar, done, sent, row, dropped)
+module Thumb exposing (act, sheet, bar, done, sent, row, dropped, giveDay)
 
 {-| Editing by touch (mockups 39 to 41): a tapped thought gets a bar under the
 thumb, and writing keeps the same places just above the keyboard. Each button does
 what a key already does, or what dragging does: a thought can also be held and dragged
 (mockup 42). The page script draws that and says where it was let go.
 
-@docs act, sheet, bar, done, sent, row, dropped
+@docs act, sheet, bar, done, sent, row, dropped, giveDay
 
 -}
 
 import Actions
 import Buffer
+import Due
 import Editor
 import Flora
 import Html exposing (Html, button, div, p, span, text)
@@ -162,6 +163,33 @@ drop id above level model =
     noted "Moved" model { chosen | thumb = Just ( id, Closed ), thumbDone = Nothing }
 
 
+{-| Give a thought a day, or take it away, and offer the way back.
+-}
+giveDay : Int -> Maybe String -> Model -> Model
+giveDay id day model =
+    let
+        items =
+            List.map
+                (\item ->
+                    if item.id == id then
+                        { item | keep = Due.set day item.keep }
+
+                    else
+                        item
+                )
+                model.items
+
+        label =
+            case day of
+                Just date ->
+                    "For " ++ Due.dayMonth (Due.today model.zone model.nowMillis) date
+
+                Nothing ->
+                    "No day"
+    in
+    noted label model { model | items = items, thumb = Maybe.map (\( chosen, _ ) -> ( chosen, Closed )) model.thumb }
+
+
 {-| Say that the chosen branch went to another file, with the way back.
 -}
 sent : String -> Model -> Model
@@ -253,9 +281,9 @@ noted label before after =
         { after | thumbDone = Just { label = label, shape = shape after.items } }
 
 
-shape : List Item -> List ( ( Int, Int ), ( String, String ) )
+shape : List Item -> List ( ( Int, Int ), ( String, String ), String )
 shape =
-    List.map (\item -> ( ( item.id, item.level ), ( Outline.keywordName item.keyword, item.title ) ))
+    List.map (\item -> ( ( item.id, item.level ), ( Outline.keywordName item.keyword, item.title ), item.keep ))
 
 
 stateName : Keyword -> String
@@ -353,7 +381,8 @@ bar model =
                     if selected model == Just id then
                         nav "This thought"
                             (places model
-                                ++ [ place "M4 20l4-1 11-11-3-3L5 16z" "Write" (Thumb Write)
+                                ++ [ place "M19 14.5A8 8 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z" "Day" (Thumb (Show DaySheet))
+                                   , place "M4 20l4-1 11-11-3-3L5 16z" "Write" (Thumb Write)
                                    , place "M5 12h.01M12 12h.01M19 12h.01" "More" (Thumb (Show MoreSheet))
                                    ]
                             )
@@ -425,6 +454,11 @@ sheet model =
                             , choice "Delete this thought" (Thumb Delete)
                             ]
 
+                    DaySheet ->
+                        panel "A day"
+                            item
+                            (dayChoices model item)
+
                     FileSheet ->
                         panel "Move to a file"
                             item
@@ -469,6 +503,50 @@ stateChoice item keyword =
         [ Html.span [ Attr.attribute "aria-hidden" "true" ] [ Flora.state keyword ]
         , span [] [ text (stateName keyword) ]
         ]
+
+
+{-| The days within reach, any other from the phone's own picker, or none.
+-}
+dayChoices : Model -> Item -> List (Html Msg)
+dayChoices model item =
+    let
+        now =
+            Due.today model.zone model.nowMillis
+
+        day label date hint =
+            button [ Attr.type_ "button", keepFocus, onTap (GiveDay item.id (Just date)) ]
+                [ span [ Attr.class "day-name" ] [ text label ], span [ Attr.class "day-hint" ] [ text hint ] ]
+
+        tomorrow =
+            Due.addDays 1 now
+
+        friday =
+            Due.nextWeekday 4 now
+
+        monday =
+            Due.nextWeek now
+    in
+    [ day "Today" now (Due.weekdayName now)
+    , day "Tomorrow" tomorrow (Due.weekdayName tomorrow)
+    , day "By Friday" friday (Due.dayMonth now friday)
+    , day "Next week" monday (Due.dayMonth now monday)
+    , Html.label [ Attr.class "day-pick" ]
+        [ span [] [ text "Pick a day" ]
+        , Html.input
+            [ Attr.type_ "date"
+            , Events.on "change" (Decode.map (pickDay item.id) Events.targetValue)
+            ]
+            []
+        ]
+    , choice "No day" (GiveDay item.id Nothing)
+    ]
+
+
+{-| What the date picker answered. An emptied field takes the day away.
+-}
+pickDay : Int -> String -> Msg
+pickDay id value =
+    GiveDay id (Due.parse "1970-01-01" value |> Maybe.withDefault Nothing)
 
 
 choice : String -> Msg -> Html Msg

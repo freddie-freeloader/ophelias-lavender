@@ -14,6 +14,7 @@ suggested, gently; "Not now" leaves that pair alone.
 
 import Dict exposing (Dict)
 import Dry
+import Due
 import Flora
 import Flowers.Button as Button
 import Html exposing (Html, button, div, h2, h3, li, p, section, span, text, ul)
@@ -481,6 +482,60 @@ metaLine model item =
         :: List.map tagButton (List.filter ((/=) "") (String.split ":" item.tags))
 
 
+{-| An opened thought's day, with another or none a tap away.
+-}
+dayCard : Model -> Item -> Html Msg
+dayCard model item =
+    case Due.of_ item.keep of
+        Nothing ->
+            text ""
+
+        Just date ->
+            let
+                now =
+                    Due.today model.zone model.nowMillis
+
+                gone =
+                    Due.isPast now date
+            in
+            div [ Attr.class "day-card" ]
+                [ p [ Attr.class "day-card-when" ]
+                    [ Flora.icon "M19 14.5A8 8 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"
+                    , span []
+                        [ text
+                            (if gone then
+                                "From " ++ Due.dayMonth now date
+
+                             else
+                                "For " ++ Due.dayMonth now date
+                            )
+                        ]
+                    ]
+                , if gone then
+                    p [] [ text "Still here when you're ready." ]
+
+                  else
+                    text ""
+                , div [ Attr.class "day-card-choices" ]
+                    [ Button.view Button.Ghost [ Events.onClick (GiveDay item.id (Just now)) ] [ text "Today" ]
+                    , Html.label [ Attr.class "day-pick" ]
+                        [ span [] [ text "Another day" ]
+                        , Html.input
+                            [ Attr.type_ "date"
+                            , Attr.value date
+                            , Events.on "change"
+                                (Decode.map
+                                    (\value -> GiveDay item.id (Due.parse now value |> Maybe.withDefault Nothing))
+                                    Events.targetValue
+                                )
+                            ]
+                            []
+                        ]
+                    , Button.view Button.Ghost [ Events.onClick (GiveDay item.id Nothing) ] [ text "No day" ]
+                    ]
+                ]
+
+
 {-| A tag to tap.
 -}
 tagButton : String -> Html Msg
@@ -646,6 +701,7 @@ thoughtView model item =
             , div [ Attr.class "flower-detail" ]
                 [ h2 [ Attr.class "flower-big" ] [ text (Links.display item.title) ]
                 , p [ Attr.class "flower-meta" ] (metaLine model item)
+                , dayCard model item
                 , if Links.onlyLinks item.description then
                     text ""
 

@@ -150,6 +150,12 @@ file it came from), fold it shut, or delete it for good, which asks first. A fol
 words are hidden, not encrypted: they are still in the file's archive.
 An opened thought shows what it is **connected to**, in every file; tap a card to go there.
 
+### A day for a thought
+
+Tap a thought, then **Day** (or type `:due friday`). The day sits under its words, saved as an
+org `DEADLINE:` line. One that has gone by is never red: it is *still here when you're ready*.
+Days do not sync to a task server.
+
 ### Files
 
 The vim-key outliner described under Keys and Commands. Beside it are your files
@@ -232,6 +238,7 @@ Type `:` then one of:
 | `:jmap` | sync tasks with the JMAP stub (see below) |
 | `:clear` | dry finished branches into the book |
 | `:refile name` | move the selected thought, with everything under it, to another file; `u` takes it back |
+| `:due friday` | give the chosen thought a day: `today`, `tomorrow`, a weekday, `next week`, `2027-01-05`, or `none` |
 | `:book` | open the pressed-flower book |
 | `:archive` | download this file's dried thoughts as an org archive |
 | `:tag name` | list the thoughts with that tag, from every file |

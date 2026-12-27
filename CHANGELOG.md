@@ -1,5 +1,10 @@
 # Changelog 🌷
 
+## 0.42.12 · 2026-12-27
+
+- A thought can have a day: tap **Day**, or type `:due friday`. It is saved as
+  an org `DEADLINE:`. One that has gone by is still here when you're ready.
+
 ## 0.42.11 · 2026-12-27
 
 - A dried thought in the book shows what it links to in every file; tap a card

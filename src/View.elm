@@ -13,6 +13,7 @@ import Book
 import Buffer
 import Complete
 import DebugView
+import Due
 import Earlier
 import Editor
 import FilesRoom
@@ -614,7 +615,7 @@ todoRow model index item =
         ]
         [ Flora.state item.keyword
         , Thumb.row item
-            (span [ Attr.class "todo-text" ] [ text (Links.display item.title) ] :: descriptionLines item)
+            (span [ Attr.class "todo-text" ] [ text (Links.display item.title) ] :: descriptionLines item ++ dayLine model item)
         , branchButtons model item
         , tagChips item
         , progressBadge model item
@@ -631,6 +632,24 @@ isMatch model item =
 
         Nothing ->
             False
+
+
+{-| The day under a thought's words. A finished one no longer needs it.
+-}
+dayLine : Model -> Item -> List (Html Msg)
+dayLine model item =
+    case ( Due.of_ item.keep, isDone item ) of
+        ( Just date, False ) ->
+            let
+                now =
+                    Due.today model.zone model.nowMillis
+            in
+            [ span [ Attr.classList [ ( "todo-day", True ), ( "gone-by", Due.isPast now date ) ] ]
+                [ Flora.icon "M19 14.5A8 8 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z", span [] [ text (Due.words now date) ] ]
+            ]
+
+        _ ->
+            []
 
 
 descriptionLines : Item -> List (Html Msg)

@@ -108,6 +108,7 @@ Both appear only when you ask.
 - *Dry* a thought to press it into the book. `u` brings it back. Its links still lead to their thoughts.
 - `[[tea shelf]]` links to a thought of that name. `#home` tags one. Typing `[[` offers names to choose from.
 - *Tap a tag* to open its thread: its thoughts from every page, dried ones too.
+- *Give it a day* with *Day*, or `:due friday`. A day gone by is never red: it is still here when you're ready.
 
 A new thought is just a note. It becomes a TODO only if you make it one.
 

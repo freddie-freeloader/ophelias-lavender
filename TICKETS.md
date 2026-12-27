@@ -94,7 +94,6 @@ Every device keeps a full copy; the Mac is where they meet. Mockups: boards 18 t
 
 | ID | Type | Title |
 | --- | --- | --- |
-| OML0011 | Feature | Due dates, stored as org `DEADLINE` |
 | OML0014 | Feature | Sync automatically after edits, with a debounce |
 | OML0016 | Feature | Conflict view when both sides changed a task |
 | OML0019 | Chore | CI: run `elm-test` and an `elm-format` check on push |
@@ -124,6 +123,12 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 | ID | Title |
 | --- | --- |
 | OML0048 | The pressed-flower book, with what a dried thought links to in every file |
+
+### Days 🌙
+
+| ID | Title |
+| --- | --- |
+| OML0011 | A day for a thought, stored as org `DEADLINE`; it does not sync to a task server |
 
 ### Safe ground 🛟
 
@@ -252,20 +257,6 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 - No counts, streaks or "unsorted" reminders.
 
 **Files:** `src/View.elm`, `src/Files.elm`, `src/Main.elm`, `src/Vim.elm`, `README.md`
-
-## OML0011: Due dates, stored as org `DEADLINE`
-
-**Type:** Feature · **Status:** Open · **Depends on:** OML0032
-
-**Acceptance**
-- A key or command sets a due date on the selected task.
-- The date is written as an org `DEADLINE:` line and read back on import.
-- Tasks show their due date, without red or guilt when one has passed (for example "still here when you're ready").
-- The due date survives a save and reload in the browser store.
-- Decide whether due dates sync. The stub already stores `due`, but the app does not send it.
-
-**Files:** `src/Outline.elm`, `src/Org.elm`, `src/Timestamp.elm`, `src/View.elm`, `src/Store.elm`,
-`glue/src/store.ts`; if it syncs, `src/Sync.elm`, `src/Jmap/Client.elm`
 
 ## OML0012: Decide whether `WAITING` is a real state
 

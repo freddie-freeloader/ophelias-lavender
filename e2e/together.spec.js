@@ -29,6 +29,8 @@ async function seen(page, text) {
 }
 
 test('a thought moved on one device is moved on the other, not copied', async ({ browser }) => {
+  // Two devices and several rounds with the Mac: too much for the usual minute in a full run.
+  test.slow();
   const mac = await device(browser);
   await command(mac, 'new kitchen');
   await addThought(mac, 'Descale the kettle');

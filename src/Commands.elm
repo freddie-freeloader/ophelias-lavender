@@ -9,9 +9,12 @@ page, so the app handles those itself.
 -}
 
 import Dry
+import Due
 import Files
+import History
 import Keys
 import Model exposing (Model)
+import Selection
 
 
 type Command
@@ -28,6 +31,7 @@ type Command
     | Search String
     | Find String
     | Archive
+    | DueDay String
     | Book
     | Garden String
     | Server
@@ -84,6 +88,9 @@ parse line =
         "book" ->
             Book
 
+        "due" ->
+            DueDay ""
+
         "q" ->
             Quit
 
@@ -99,6 +106,9 @@ parse line =
 
             else if String.startsWith "keep " other then
                 Keep (String.dropLeft 5 other |> String.trim)
+
+            else if String.startsWith "due " other then
+                DueDay (String.dropLeft 4 other |> String.trim)
 
             else if String.startsWith "find " other then
                 Find (String.dropLeft 5 other |> String.trim)
@@ -193,6 +203,9 @@ run command model =
             -- Gathers the thoughts with a tag, so the app does it (see Main.findTag).
             model
 
+        DueDay typed ->
+            due typed model
+
         Refile _ ->
             -- Moves the selected thought to another file, so the app does it (see Main.refileTo).
             model
@@ -209,3 +222,46 @@ run command model =
 
         Unknown line ->
             { model | status = "Unknown command: :" ++ line }
+
+
+{-| `:due friday`: give the selected thought a day, or `:due none`.
+-}
+due : String -> Model -> Model
+due typed model =
+    let
+        now =
+            Due.today model.zone model.nowMillis
+    in
+    case ( Selection.selectedItem model, Due.parse now typed ) of
+        ( Nothing, _ ) ->
+            { model | status = "No thought is chosen" }
+
+        ( _, Nothing ) ->
+            { model | status = "Which day? Like :due friday, :due 2027-01-05 or :due none" }
+
+        ( Just item, Just day ) ->
+            let
+                changed =
+                    History.recordChange model
+                        { model
+                            | items =
+                                List.map
+                                    (\other ->
+                                        if other.id == item.id then
+                                            { other | keep = Due.set day other.keep }
+
+                                        else
+                                            other
+                                    )
+                                    model.items
+                        }
+            in
+            { changed
+                | status =
+                    case day of
+                        Just date ->
+                            "For " ++ Due.dayMonth now date
+
+                        Nothing ->
+                            "No day"
+            }

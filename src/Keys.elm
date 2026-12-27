@@ -51,6 +51,7 @@ commands =
     , ( ":find text", "search every file" )
     , ( ":archive", "download the dried thoughts" )
     , ( ":book", "the pressed flowers" )
+    , ( ":due friday", "a day for this thought" )
     , ( ":garden list", "plain list instead of flowers" )
     , ( ":server", "your task server" )
     , ( ":suggest on", "or off" )
