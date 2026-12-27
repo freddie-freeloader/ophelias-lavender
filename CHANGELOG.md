@@ -1,6 +1,6 @@
 # Changelog 🌷
 
-## Unreleased
+## 0.42.19 · 2026-12-27
 
 - A thought can **come back** after you do it: tap **Day**, then **Should it come back?**,
   or type `:again week`. Finish it, and it moves to its next day. There is always just
