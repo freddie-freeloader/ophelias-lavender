@@ -1,6 +1,6 @@
 # Changelog 🌷
 
-## Unreleased
+## 0.42.17 · 2026-12-27
 
 - **Mail** (in Files, the phone's menu, or `:mail`): your mailbox as an outline.
   Folders, mails and the answers to them unfold in place, without counts or anything
