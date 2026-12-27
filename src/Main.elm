@@ -299,6 +299,9 @@ step msg model =
         GiveDay id day ->
             ( History.recordChange model (Thumb.giveDay id day model), Cmd.none )
 
+        ComeBack id cookie ->
+            ( History.recordChange model (Thumb.giveAgain id cookie model), Cmd.none )
+
         MoveToFile name ->
             Refile.refileTo name { model | thumb = Nothing, thumbDone = Nothing }
 

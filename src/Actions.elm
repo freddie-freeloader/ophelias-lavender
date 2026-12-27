@@ -1,5 +1,5 @@
 module Actions exposing
-    ( cycleSelected, deleteSelected, pasteDeleted, shiftSelected
+    ( cycleSelected, finishing, deleteSelected, pasteDeleted, shiftSelected
     , clearDone, cycleFilter, tabIndent, minLevel, maxLevel
     , foldItem, toggleNote, zoomInto, zoomOut
     )
@@ -7,11 +7,13 @@ module Actions exposing
 {-| Changes to the selected task and its subtree: state, delete, paste, indent,
 and the filter. Each takes the model and returns the model.
 
-@docs cycleSelected, deleteSelected, pasteDeleted, shiftSelected
+@docs cycleSelected, finishing, deleteSelected, pasteDeleted, shiftSelected
 @docs clearDone, cycleFilter, tabIndent, minLevel, maxLevel
 
 -}
 
+import Again
+import Due
 import Model exposing (Filter(..), Model, Step(..))
 import Outline exposing (Item)
 import Selection exposing (filterName, fullIndexOf, moveCursor, nextFilter, selectById, selectedItem)
@@ -31,11 +33,28 @@ cycleSelected model =
                 next =
                     Outline.nextKeyword item.keyword
             in
-            selectById item.id
-                { model
-                    | items = Outline.cycle (fullIndexOf item model) model.items
-                    , status = Outline.keywordName next ++ ": " ++ item.title
-                }
+            case finishing next item model of
+                Just ( said, items ) ->
+                    selectById item.id { model | items = items, status = said }
+
+                Nothing ->
+                    selectById item.id
+                        { model
+                            | items = Outline.cycle (fullIndexOf item model) model.items
+                            , status = Outline.keywordName next ++ ": " ++ item.title
+                        }
+
+
+{-| What becomes of a thought that gets this state and comes back (`Again`): what to
+say, and the items. Nothing when it simply keeps the state.
+-}
+finishing : Outline.Keyword -> Item -> Model -> Maybe ( String, List Item )
+finishing keyword item model =
+    if keyword == Outline.Done then
+        Again.finish (Due.today model.zone model.nowMillis) (fullIndexOf item model) model.items
+
+    else
+        Nothing
 
 
 {-| Turn the selected task into a note, or a note into a TODO. Its subtree stays as it is.

@@ -1,5 +1,12 @@
 # Changelog 🌷
 
+## Unreleased
+
+- A thought can **come back** after you do it: tap **Day**, then **Should it come back?**,
+  or type `:again week`. Finish it, and it moves to its next day. There is always just
+  one of it, and nothing is counted. It is org's own repeater (`.+1w`), so finishing one
+  in Emacs does the same, and ones written there now move on in the app too.
+
 ## 0.42.18 · 2026-12-27
 
 - **A search in a file**: a line such as *Mails from the clinic* finds its newest mails

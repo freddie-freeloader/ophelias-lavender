@@ -162,6 +162,27 @@ org `DEADLINE:` line. One that has gone by is never red: it is *still here when 
 `:jmap` sends it as the task's `due` (a thought needs a state to be a task).
 **Soon** (or `:soon`) gathers the thoughts with a day from every file; done ones are left out.
 
+#### One that comes back
+
+Under **Day**, choose **Should it come back?** (or type `:again week`; an opened thought
+with a day has it too). Finishing the thought then moves its day, and it is to do again,
+with the steps under it. There is always one of it, however many days went by. A thought
+without a day begins today, and one without a state becomes something to do.
+
+| In org | What it does |
+| --- | --- |
+| `.+1w` | comes back a week after you do it, early or late |
+| `++1w` | the next one still to come, never the missed ones |
+| `+1w` | exactly one week on, even if that day has gone by too |
+
+Days, weeks, months and years (`d`, `w`, `m`, `y`) work; an hourly repeater is left to
+Emacs. In a month too short for the day, the app takes its last day, where Emacs runs
+over into the next month. A repeating `SCHEDULED:` day moves as well. The app writes no
+log of when you did it.
+
+The task server only knows the day, not the rhythm. Finish such a thought here or in
+Emacs: one finished in another app of the server arrives as done, and stays done.
+
 ### Files
 
 The vim-key outliner described under Keys and Commands. Beside it are your files
@@ -245,6 +266,7 @@ Type `:` then one of:
 | `:jmap` | sync tasks with the JMAP stub (see below) |
 | `:clear` | dry finished branches into the book |
 | `:refile name` | move the selected thought, with everything under it, to another file; `u` takes it back |
+| `:again week` | let the chosen thought come back: `week`, `2 weeks`, `every month`, `sunday`, `.+3d`, or `none` |
 | `:due friday` | give the chosen thought a day: `today`, `tomorrow`, a weekday, `next week`, `2027-01-05`, or `none` |
 | `:book` | open the pressed-flower book |
 | `:archive` | download this file's dried thoughts as an org archive |

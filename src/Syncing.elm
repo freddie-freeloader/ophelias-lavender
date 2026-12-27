@@ -99,6 +99,9 @@ blocks msg model =
         ( Just _, GiveDay _ _ ) ->
             True
 
+        ( Just _, ComeBack _ _ ) ->
+            True
+
         ( Just _, BringThought _ _ ) ->
             True
 

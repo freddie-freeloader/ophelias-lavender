@@ -7,6 +7,7 @@ nothing red: a day that has gone by is only "still here".
 
 -}
 
+import Again
 import Due
 import Flora
 import Html exposing (Html, button, div, h2, h3, li, p, section, span, text, ul)
@@ -101,7 +102,7 @@ bead today ( hit, day ) =
                 page
 
             else
-                Due.words today day ++ " · " ++ page
+                Again.words today day hit.keep ++ " · " ++ page
     in
     li [ Attr.class "soon-thought" ]
         [ button

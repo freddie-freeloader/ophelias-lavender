@@ -187,6 +187,7 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 | OML0104 | A search in your mail that lives in a file |
 | OML0105 | A mail beside its file on a wide screen |
 | OML0106 | A mail put in a file as something to do, with its words, or on today's page |
+| OML0107 | Thoughts that come back after they are done |
 
 ### Capture 🫧
 
@@ -635,3 +636,19 @@ The rest of mockup 67.
 One tap on a file puts the mail there, without the second button of the mockup, since **Undo** follows.
 
 **Files:** `src/MailboxRoom.elm`, `src/MailboxScreen.elm`, `src/Links.elm`, `src/Garden.elm`
+
+## OML0107: It comes back
+
+**Type:** Feature · **Status:** Done
+
+Mockup 62.
+
+**Acceptance**
+- **Day**, **Should it come back?** offers just this once, a week after it is done, every such weekday, and other rhythms. `:again` takes the same in words.
+- Finishing the thought moves its day and leaves it and its steps to do. What comes next is said, with **Undo**.
+- It is an org repeater, so Emacs and the app do the same with it. Its time and its warning days stay.
+- Nothing piles up and nothing is counted: there is always one of it, and no log is written.
+
+Not part of it: a thought finished in another app of the task server stays done, since the server is not told the rhythm.
+
+**Files:** `src/Again.elm`, `src/Due.elm`, `src/Actions.elm`, `src/Thumb.elm`, `src/Garden.elm`, `e2e/again.spec.js`

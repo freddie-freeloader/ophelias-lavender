@@ -1,11 +1,11 @@
-module Due exposing (of_, set, words, isPast, parse, today, addDays, nextWeekday, nextWeek, weekdayName, dayMonth)
+module Due exposing (of_, set, isPlanning, words, isPast, parse, today, addDays, addMonths, nextWeekday, nextWeek, weekdayName, weekdayNamed, dayMonth)
 
 {-| A thought's day, kept as an org `DEADLINE:` line among its kept lines, so it is
 saved, exported and read back like the rest. Days are `YYYY-MM-DD`.
 
 The words for it never scold: a day that has gone by is still here.
 
-@docs of_, set, words, isPast, parse, today, addDays, nextWeekday, nextWeek, weekdayName, dayMonth
+@docs of_, set, isPlanning, words, isPast, parse, today, addDays, addMonths, nextWeekday, nextWeek, weekdayName, weekdayNamed, dayMonth
 
 -}
 
@@ -18,6 +18,8 @@ marker =
     "DEADLINE: <"
 
 
+{-| Whether an org line holds a thought's dates.
+-}
 isPlanning : String -> Bool
 isPlanning line =
     List.any (\word -> String.startsWith word (String.trim line)) [ "SCHEDULED:", "DEADLINE:", "CLOSED:" ]
@@ -190,6 +192,33 @@ addDays days date =
     fromNumber (toNumber date + days)
 
 
+{-| The same day some months on. A month too short for it gives its last day.
+-}
+addMonths : Int -> String -> String
+addMonths months date =
+    case List.filterMap String.toInt (String.split "-" date) of
+        [ year, month, day ] ->
+            let
+                all =
+                    year * 12 + month - 1 + months
+
+                first =
+                    String.padLeft 4 '0' (String.fromInt (all // 12)) ++ "-" ++ String.padLeft 2 '0' (String.fromInt (modBy 12 all + 1)) ++ "-01"
+
+                wanted =
+                    addDays (day - 1) first
+            in
+            if String.left 7 wanted == String.left 7 first then
+                wanted
+
+            else
+                -- It ran over into the next month.
+                addDays -1 (String.left 8 wanted ++ "01")
+
+        _ ->
+            date
+
+
 weekdays : List String
 weekdays =
     [ "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" ]
@@ -205,6 +234,24 @@ weekday date =
 weekdayName : String -> String
 weekdayName date =
     List.drop (weekday date) weekdays |> List.head |> Maybe.withDefault ""
+
+
+{-| "sunday" or "sun", as 6.
+-}
+weekdayNamed : String -> Maybe Int
+weekdayNamed said =
+    weekdays
+        |> List.indexedMap Tuple.pair
+        |> List.filter
+            (\( _, name ) ->
+                let
+                    full =
+                        String.toLower name
+                in
+                said == full || said == String.left 3 full
+            )
+        |> List.head
+        |> Maybe.map Tuple.first
 
 
 {-| The next such weekday after `date`, 0 for Monday.
@@ -304,17 +351,7 @@ parse now typed =
                 text
 
         named =
-            weekdays
-                |> List.indexedMap Tuple.pair
-                |> List.filter
-                    (\( _, name ) ->
-                        let
-                            full =
-                                String.toLower name
-                        in
-                        said == full || said == String.left 3 full
-                    )
-                |> List.head
+            weekdayNamed said
     in
     case ( said, named ) of
         ( "none", _ ) ->
@@ -329,7 +366,7 @@ parse now typed =
         ( "next week", _ ) ->
             Just (Just (nextWeek now))
 
-        ( _, Just ( index, _ ) ) ->
+        ( _, Just index ) ->
             Just (Just (nextWeekday index now))
 
         _ ->

@@ -243,6 +243,8 @@ type Sheet
     | MoreSheet
     | FileSheet
     | DaySheet
+    | AgainSheet
+    | RhythmSheet
 
 
 {-| A tap on a thought, or on a button of the thumb bar and its sheets.
@@ -303,6 +305,7 @@ type Msg
     | MoveToFile String
       -- A thought (by id) is given a day, or has it taken away.
     | GiveDay Int (Maybe String)
+    | ComeBack Int String
     | ShowMenu Bool
     | ClickedNewFile
     | FileChosen File

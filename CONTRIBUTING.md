@@ -49,6 +49,7 @@ All modules are in `src/`. `./check-map.sh` checks that each one is named here.
 | `Actions` | state, delete, paste, indent, fold and zoom |
 | `Thumb` | the same by touch |
 | `Due` | a thought's day |
+| `Again` | how a thought comes back after it is done |
 | `History` | undo and redo |
 | `Links`, `Connecting` | links and tags in the text, and making them |
 

@@ -1,15 +1,16 @@
-module Thumb exposing (act, sheet, bar, done, sent, row, dropped, giveDay)
+module Thumb exposing (act, sheet, bar, done, sent, row, dropped, giveDay, giveAgain)
 
 {-| Editing by touch (mockups 39 to 41): a tapped thought gets a bar under the
 thumb, and writing keeps the same places just above the keyboard. Each button does
 what a key already does, or what dragging does: a thought can also be held and dragged
 (mockup 42). The page script draws that and says where it was let go.
 
-@docs act, sheet, bar, done, sent, row, dropped, giveDay
+@docs act, sheet, bar, done, sent, row, dropped, giveDay, giveAgain
 
 -}
 
 import Actions
+import Again
 import Buffer
 import Due
 import Editor
@@ -68,15 +69,20 @@ act action model =
             drop id above level (finish model)
 
         SetState keyword ->
-            noted (stateName keyword)
-                model
-                (case selectedItem model of
-                    Just item ->
-                        { model | items = Outline.setKeyword (fullIndexOf item model) keyword model.items }
+            (case selectedItem model of
+                Just item ->
+                    case Actions.finishing keyword item model of
+                        Just ( said, items ) ->
+                            noted said model { model | items = items }
 
-                    Nothing ->
-                        model
-                )
+                        Nothing ->
+                            noted (stateName keyword)
+                                model
+                                { model | items = Outline.setKeyword (fullIndexOf item model) keyword model.items }
+
+                Nothing ->
+                    model
+            )
                 |> onSelected Closed
 
         Write ->
@@ -188,6 +194,47 @@ giveDay id day model =
                     "No day"
     in
     noted label model { model | items = items, thumb = Maybe.map (\( chosen, _ ) -> ( chosen, Closed )) model.thumb }
+
+
+{-| Let a thought come back in this rhythm (`Again`), or just once. One without a state
+becomes something to do, since it could not be finished otherwise.
+-}
+giveAgain : Int -> String -> Model -> Model
+giveAgain id cookie model =
+    let
+        now =
+            Due.today model.zone model.nowMillis
+
+        given item =
+            if item.id /= id then
+                item
+
+            else
+                { item
+                    | keep = Again.give now cookie item.keep
+                    , keyword =
+                        if cookie /= "" && item.keyword == Note then
+                            Todo
+
+                        else
+                            item.keyword
+                }
+
+        items =
+            List.map given model.items
+
+        day =
+            List.filter (\item -> item.id == id) items
+                |> List.head
+                |> Maybe.andThen (.keep >> Due.of_)
+                |> Maybe.withDefault now
+
+        label =
+            Again.promise day cookie
+    in
+    noted label
+        model
+        { model | items = items, status = label, thumb = Maybe.map (\( chosen, _ ) -> ( chosen, Closed )) model.thumb }
 
 
 {-| Say that the chosen branch went to another file, with the way back.
@@ -459,6 +506,12 @@ sheet model =
                             item
                             (dayChoices model item)
 
+                    AgainSheet ->
+                        asking "Should it come back?" ("Should “" ++ item.title ++ "” come back?") (againChoices model item)
+
+                    RhythmSheet ->
+                        panel "Another rhythm" item (rhythmChoices model item)
+
                     FileSheet ->
                         panel "Move to a file"
                             item
@@ -478,9 +531,14 @@ sheet model =
 
 
 panel : String -> Item -> List (Html Msg) -> Html Msg
-panel label item choices =
+panel label item =
+    asking label item.title
+
+
+asking : String -> String -> List (Html Msg) -> Html Msg
+asking label words choices =
     div [ Attr.class "thumb-sheet", Attr.attribute "role" "dialog", Attr.attribute "aria-label" label ]
-        (p [] [ text item.title ]
+        (p [] [ text words ]
             :: choices
             ++ [ button [ Attr.class "thumb-close", Attr.type_ "button", keepFocus, onTap (Thumb (Show Closed)) ] [ text "Close" ] ]
         )
@@ -538,8 +596,81 @@ dayChoices model item =
             ]
             []
         ]
+    , choice "Should it come back?" (Thumb (Show AgainSheet))
     , choice "No day" (GiveDay item.id Nothing)
     ]
+
+
+againChoices : Model -> Item -> List (Html Msg)
+againChoices model item =
+    let
+        first =
+            Again.choices (dayOr model item)
+
+        cookie =
+            Again.cookieOf item.keep
+
+        other =
+            not (List.member cookie (List.map .cookie first))
+    in
+    List.map (againChoice item) first
+        ++ [ twoLines other
+                (Thumb (Show RhythmSheet))
+                "Another rhythm…"
+                (if other then
+                    Again.promise (dayOr model item) cookie
+
+                 else
+                    "days, weeks or months"
+                )
+           , p [] [ text "It rests in between. Nothing piles up, and nobody keeps score." ]
+           ]
+
+
+rhythmChoices : Model -> Item -> List (Html Msg)
+rhythmChoices model item =
+    List.map (againChoice item) (Again.rhythms (dayOr model item) (Again.cookieOf item.keep))
+
+
+againChoice : Item -> Again.Choice -> Html Msg
+againChoice item one =
+    twoLines (Again.cookieOf item.keep == one.cookie) (ComeBack item.id one.cookie) one.words one.hint
+
+
+twoLines : Bool -> Msg -> String -> String -> Html Msg
+twoLines on msg words hint =
+    button
+        [ Attr.type_ "button"
+        , Attr.class "again-choice"
+        , Attr.attribute "aria-pressed"
+            (if on then
+                "true"
+
+             else
+                "false"
+            )
+        , keepFocus
+        , onTap msg
+        ]
+        [ span [ Attr.class "again-words" ]
+            [ span [] [ text words ]
+            , if hint == "" then
+                text ""
+
+              else
+                span [ Attr.class "again-hint" ] [ text hint ]
+            ]
+        , if on then
+            Flora.icon "M5 13l4 4 10-11"
+
+          else
+            text ""
+        ]
+
+
+dayOr : Model -> Item -> String
+dayOr model item =
+    Due.of_ item.keep |> Maybe.withDefault (Due.today model.zone model.nowMillis)
 
 
 {-| What the date picker answered. An emptied field takes the day away.

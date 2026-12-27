@@ -9,6 +9,7 @@ module View exposing
 
 -}
 
+import Again
 import Book
 import Buffer
 import Complete
@@ -743,7 +744,15 @@ dayLine model item =
                     Due.today model.zone model.nowMillis
             in
             [ span [ Attr.classList [ ( "todo-day", True ), ( "gone-by", Due.isPast now date ) ] ]
-                [ Flora.icon "M19 14.5A8 8 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z", span [] [ text (Due.words now date) ] ]
+                [ Flora.icon
+                    (if Again.cookieOf item.keep == "" then
+                        "M19 14.5A8 8 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"
+
+                     else
+                        "M5 12a7 7 0 0 1 12-5l2 2M19 4v5h-5M19 12a7 7 0 0 1-12 5l-2-2M5 20v-5h5"
+                    )
+                , span [] [ text (Again.words now date item.keep) ]
+                ]
             ]
 
         _ ->

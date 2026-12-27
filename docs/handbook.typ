@@ -109,6 +109,7 @@ Both appear only when you ask.
 - `[[tea shelf]]` links to a thought of that name. `#home` tags one. Typing `[[` offers names to choose from.
 - *Tap a tag* to open its thread: its thoughts from every page, dried ones too.
 - *Give it a day* with *Day*, or `:due friday`. A day gone by is never red: it is still here when you're ready. `:jmap` sends a task's day as its `due`. *Soon* gathers the thoughts with a day from every file.
+- *Let it come back* with *Day*, then *Should it come back?*, or `:again week`. When you finish it, it moves to its next day. There is always one of it, and nothing piles up.
 
 A new thought is just a note. It becomes a TODO only if you make it one.
 

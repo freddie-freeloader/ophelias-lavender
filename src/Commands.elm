@@ -8,6 +8,7 @@ page, so the app handles those itself.
 
 -}
 
+import Again
 import Dry
 import Due
 import Files
@@ -15,6 +16,7 @@ import History
 import Keys
 import Model exposing (Model)
 import Selection
+import Thumb
 
 
 type Command
@@ -32,6 +34,7 @@ type Command
     | Find String
     | Archive
     | DueDay String
+    | ComesAgain String
     | Book
     | Garden String
     | Server
@@ -93,6 +96,9 @@ parse line =
         "due" ->
             DueDay ""
 
+        "again" ->
+            ComesAgain ""
+
         "q" ->
             Quit
 
@@ -111,6 +117,9 @@ parse line =
 
             else if String.startsWith "due " other then
                 DueDay (String.dropLeft 4 other |> String.trim)
+
+            else if String.startsWith "again " other then
+                ComesAgain (String.dropLeft 6 other |> String.trim)
 
             else if String.startsWith "find " other then
                 Find (String.dropLeft 5 other |> String.trim)
@@ -222,6 +231,9 @@ run command model =
         DueDay typed ->
             due typed model
 
+        ComesAgain typed ->
+            again typed model
+
         Refile _ ->
             -- Moves the selected thought to another file, so the app does it (see Main.refileTo).
             model
@@ -238,6 +250,47 @@ run command model =
 
         Unknown line ->
             { model | status = "Unknown command: :" ++ line }
+
+
+{-| `:again week`: let the selected thought come back, or `:again none`.
+-}
+again : String -> Model -> Model
+again typed model =
+    case ( Selection.selectedItem model, Again.parse typed ) of
+        ( Nothing, _ ) ->
+            { model | status = "No thought is chosen" }
+
+        ( _, Nothing ) ->
+            { model | status = "How often? Like :again week, :again every 2 weeks, :again sunday or :again none" }
+
+        ( Just item, Just { cookie, weekday } ) ->
+            let
+                now =
+                    Due.today model.zone model.nowMillis
+
+                -- "sunday" keeps a day that is one, and else begins on the next.
+                begins wanted =
+                    let
+                        before =
+                            Due.addDays -1 (Due.of_ item.keep |> Maybe.withDefault now)
+                    in
+                    if Due.nextWeekday wanted before == Due.addDays 1 before then
+                        identity
+
+                    else
+                        Due.set (Just (Due.nextWeekday wanted now))
+
+                dated other =
+                    if other.id == item.id then
+                        { other | keep = (weekday |> Maybe.map begins |> Maybe.withDefault identity) other.keep }
+
+                    else
+                        other
+
+                changed =
+                    Thumb.giveAgain item.id cookie { model | items = List.map dated model.items }
+            in
+            History.recordChange model { changed | thumbDone = Nothing }
 
 
 {-| `:due friday`: give the selected thought a day, or `:due none`.

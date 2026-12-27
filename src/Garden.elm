@@ -12,6 +12,7 @@ suggested, gently; "Not now" leaves that pair alone.
 
 -}
 
+import Again
 import Dict exposing (Dict)
 import Dry
 import Due
@@ -535,7 +536,26 @@ dayCard model item =
                         ]
                     , Button.view Button.Ghost [ Events.onClick (GiveDay item.id Nothing) ] [ text "No day" ]
                     ]
+                , againPick date item
                 ]
+
+
+{-| How a thought with a day comes back.
+-}
+againPick : String -> Item -> Html Msg
+againPick day item =
+    let
+        cookie =
+            Again.cookieOf item.keep
+    in
+    Html.label [ Attr.class "day-pick again-pick" ]
+        [ span [] [ text "Should it come back?" ]
+        , Html.select [ Events.on "change" (Decode.map (ComeBack item.id) Events.targetValue) ]
+            (List.map
+                (\one -> Html.option [ Attr.value one.cookie, Attr.selected (one.cookie == cookie) ] [ text one.words ])
+                (Again.choices day ++ Again.rhythms day cookie)
+            )
+        ]
 
 
 {-| A tag to tap.
