@@ -70,7 +70,20 @@
   '';
 
   scripts.test.exec = ''
-    ./check-keys.sh && elm-test "$@"
+    ./check-keys.sh && ./check-map.sh && elm-test "$@"
+  '';
+
+  # Everything, before a commit.
+  scripts.check.exec = ''
+    set -e
+    cd "$DEVENV_ROOT"
+    elm-format --validate src tests > /dev/null || { echo "Not formatted: run format"; exit 1; }
+    ./check-keys.sh
+    ./check-map.sh
+    elm-test
+    (cd jmap-stub && cargo test --quiet)
+    glue-build
+    e2e
   '';
 
   # Whole-app smoke tests (e2e/). Playwright and its browsers both come from nixpkgs.
@@ -81,7 +94,8 @@
     garden-build
     (cd "$DEVENV_ROOT/jmap-stub" && cargo build --release --quiet --bin jmap-stub)
     cd "$DEVENV_ROOT/e2e"
-    playwright test "$@"
+    # Everything runs in lanes, side by side; a filter runs on its own.
+    if [ $# = 0 ]; then ./lanes.sh; else playwright test "$@"; fi
   '';
 
   # Rebuild the store script: glue/src -> glue/dist.
@@ -98,6 +112,6 @@
   '';
 
   enterShell = ''
-    echo "elm $(elm --version)  (run: devenv up | build | test | format)"
+    echo "elm $(elm --version)  (run: devenv up | build | test | check | format)"
   '';
 }

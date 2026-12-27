@@ -51,4 +51,18 @@ async function saved(page) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-module.exports = { command, addThought, filesWith, newFile, thoughts, saved };
+// Types over the chosen thought's title. The app puts the caret in a field that opens
+// two frames later; typing over the text before that would add to it instead.
+async function retype(page, text) {
+  await page.keyboard.press('e');
+  const field = page.getByRole('textbox');
+  await expect(field).toBeFocused();
+  await page.evaluate(() => new Promise((done) => {
+    const frame = (left) => (left ? requestAnimationFrame(() => frame(left - 1)) : done());
+    frame(3);
+  }));
+  await field.fill(text);
+  await field.press('Enter');
+}
+
+module.exports = { retype, command, addThought, filesWith, newFile, thoughts, saved };

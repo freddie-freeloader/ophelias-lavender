@@ -6,7 +6,7 @@ const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 
 const root = resolve(__dirname, '..');
-const port = 8049;
+const port = require('./ports').offline;
 const url = `http://127.0.0.1:${port}`;
 
 test('the app opens and keeps a thought while the server sleeps', async ({ page }) => {

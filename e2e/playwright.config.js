@@ -5,11 +5,12 @@ const { defineConfig } = require('@playwright/test');
 const { mkdtempSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
+const ports = require('./ports');
 
 const garden = mkdtempSync(join(tmpdir(), 'mental-log-e2e-'));
-const port = 8047;
+const port = ports.garden;
 // A stub of its own, so the tests never meet the one `devenv up` runs.
-const jmap = '127.0.0.1:8048';
+const jmap = `127.0.0.1:${ports.jmap}`;
 const tasks = join(mkdtempSync(join(tmpdir(), 'mental-log-e2e-jmap-')), 'tasks.duckdb');
 
 module.exports = defineConfig({
@@ -35,11 +36,11 @@ module.exports = defineConfig({
     {
       command: '../jmap-stub/target/release/jmap-stub',
       env: {
-        JMAP_STUB_ADDRESS: '127.0.0.1:8051',
+        JMAP_STUB_ADDRESS: `127.0.0.1:${ports.signIn}`,
         JMAP_STUB_DATABASE: join(mkdtempSync(join(tmpdir(), 'mental-log-e2e-signin-')), 'tasks.duckdb'),
         JMAP_STUB_AUTHORIZATION: `Basic ${Buffer.from('tester@example.test:only-for-tests-ü').toString('base64')}`,
       },
-      port: 8051,
+      port: ports.signIn,
       reuseExistingServer: false,
     },
   ],

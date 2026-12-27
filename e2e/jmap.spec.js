@@ -5,9 +5,10 @@
 // tasks may all be destroyed:
 //   E2E_JMAP_SERVER=http://... E2E_JMAP_USER=... E2E_JMAP_PASSWORD=... e2e jmap
 const { test, expect } = require('@playwright/test');
-const { command, addThought, filesWith, newFile, thoughts, saved } = require('./helpers');
+const { retype, command, addThought, filesWith, newFile, thoughts, saved } = require('./helpers');
+const ports = require('./ports');
 
-const server = process.env.E2E_JMAP_SERVER ?? 'http://127.0.0.1:8048';
+const server = process.env.E2E_JMAP_SERVER ?? `http://127.0.0.1:${ports.jmap}`;
 const user = process.env.E2E_JMAP_USER ?? '';
 const password = process.env.E2E_JMAP_PASSWORD ?? '';
 const real = Boolean(process.env.E2E_JMAP_SERVER);
@@ -116,10 +117,7 @@ test('a state and a title changed here reach the server', async ({ page, request
   expect((await taskNamed(request, 'Fold the blanket')).progress).toBe('in-process');
 
   await later(page);
-  await page.keyboard.press('e');
-  const field = page.getByRole('textbox');
-  await field.fill('Fold both blankets');
-  await field.press('Enter');
+  await retype(page, 'Fold both blankets');
   await sync(page, '1 sent, 0 pulled, 0 removed');
   expect(await tasksNamed(request, 'Fold both blankets')).toHaveLength(1);
   expect(await tasksNamed(request, 'Fold the blanket')).toHaveLength(0);
@@ -153,10 +151,7 @@ test('what the server changes, adds and removes arrives here', async ({ page, re
 });
 
 async function retitle(page, title) {
-  await page.keyboard.press('e');
-  const field = page.getByRole('textbox');
-  await field.fill(title);
-  await field.press('Enter');
+  await retype(page, title);
   await expect(thoughts(page)).toHaveText([title]);
 }
 
@@ -274,11 +269,11 @@ for (const [password, said] of [
 ]) {
   test(`signing in: ${said}`, async ({ page }) => {
     test.skip(real, 'made-up sign-in of the stub');
-    await page.addInitScript((secret) => {
-      localStorage.setItem('mentalLog.jmap', 'http://127.0.0.1:8051');
+    await page.addInitScript(([url, secret]) => {
+      localStorage.setItem('mentalLog.jmap', url);
       localStorage.setItem('mentalLog.jmapUser', 'tester@example.test');
       localStorage.setItem('mentalLog.jmapPassword', secret);
-    }, password);
+    }, [`http://127.0.0.1:${ports.signIn}`, password]);
     await newFile(page, 'signed');
     await addThought(page, 'Quiet secret');
     await page.keyboard.press('Enter');
@@ -295,7 +290,7 @@ test('the task server is set up on its own screen', async ({ page }) => {
   await addThought(page, 'Ring the dentist');
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Task server' }).click();
-  await page.getByLabel('Address', { exact: true }).fill('http://127.0.0.1:8051/');
+  await page.getByLabel('Address', { exact: true }).fill(`http://127.0.0.1:${ports.signIn}/`);
   await page.getByLabel('Mail address').fill('tester@example.test');
   const password = page.getByLabel('App password');
   // Typed like a person, so that no key is also a key of the page.

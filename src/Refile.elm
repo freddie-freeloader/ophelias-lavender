@@ -1,8 +1,8 @@
-module Refile exposing (refileTo, finishRefile, finishBring)
+module Refile exposing (refileTo, putFlowerIn, finishRefile, finishBring)
 
 {-| `:refile`: move a thought, with everything under it, to another file.
 
-@docs refileTo, finishRefile, finishBring
+@docs refileTo, putFlowerIn, finishRefile, finishBring
 
 -}
 
@@ -296,3 +296,26 @@ finishBring source id value model =
                     , Ports.saveItems (Store.encodeSave updated.fileName updated.preamble updated.folded updated.dried updated.items updated.links)
                     ]
                 )
+
+
+{-| Move the open thought to the file whose name was chosen or typed.
+-}
+putFlowerIn : String -> Model -> ( Model, Cmd Msg )
+putFlowerIn raw model =
+    let
+        target =
+            Files.normalizeName raw
+    in
+    case model.flower of
+        Just id ->
+            if target == "" then
+                ( { model | status = "Type a name first" }, Cmd.none )
+
+            else if target == model.fileName then
+                ( { model | status = "That is the file it is in already" }, Cmd.none )
+
+            else
+                ( { model | pendingRefile = Just ( target, id ), status = "Moving it to " ++ target ++ "..." }, Ports.loadStored target )
+
+        Nothing ->
+            ( model, Cmd.none )

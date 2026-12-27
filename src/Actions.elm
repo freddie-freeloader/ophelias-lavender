@@ -1,7 +1,7 @@
 module Actions exposing
     ( cycleSelected, deleteSelected, pasteDeleted, shiftSelected
     , clearDone, cycleFilter, tabIndent, minLevel, maxLevel
-    , toggleNote
+    , foldItem, toggleNote, zoomInto, zoomOut
     )
 
 {-| Changes to the selected task and its subtree: state, delete, paste, indent,
@@ -15,6 +15,7 @@ and the filter. Each takes the model and returns the model.
 import Model exposing (Filter(..), Model, Step(..))
 import Outline exposing (Item)
 import Selection exposing (filterName, fullIndexOf, moveCursor, nextFilter, selectById, selectedItem)
+import Set
 
 
 {-| Move the selected task to its next keyword (TODO, DOING, DONE), with its whole subtree.
@@ -277,3 +278,37 @@ nextStep step before level =
 
             else
                 Decrement
+
+
+{-| `z`, or the fold mark on a branch: close the branch, or open it again.
+-}
+foldItem : Outline.Item -> Model -> Model
+foldItem item model =
+    if not (Selection.hasChildren model item) then
+        { model | status = "Nothing under " ++ item.title ++ " to fold" }
+
+    else if Set.member item.id model.folded then
+        { model | folded = Set.remove item.id model.folded, status = "Opened " ++ item.title }
+
+    else
+        { model | folded = Set.insert item.id model.folded, status = "Folded " ++ item.title ++ ". Its branch is closed" }
+
+
+{-| `Z`: fill the page with the selected branch. Esc, or the "Whole file" button, goes back.
+-}
+zoomInto : Outline.Item -> Model -> Model
+zoomInto item model =
+    Selection.selectById item.id
+        { model | zoomed = Just item.id, status = "Zoomed into " ++ item.title ++ ". Esc goes back to the whole file" }
+
+
+{-| Back to the whole file, with the cursor on the branch that filled the page.
+-}
+zoomOut : Model -> Model
+zoomOut model =
+    case model.zoomed of
+        Nothing ->
+            model
+
+        Just id ->
+            Selection.selectById id { model | zoomed = Nothing, status = "Showing the whole file" }

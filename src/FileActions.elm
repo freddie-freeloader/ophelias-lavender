@@ -1,8 +1,8 @@
-module FileActions exposing (appendTo, askDelete, answerDelete, renameFileTo, keepAs, finishMerge, readBackup, saveStored)
+module FileActions exposing (appendTo, addPageTo, askDelete, answerDelete, renameFileTo, keepAs, finishMerge, readBackup, saveStored, undoOrTakeBack)
 
 {-| What is done to whole files: append, keep, rename, delete and reading a backup.
 
-@docs appendTo, askDelete, answerDelete, renameFileTo, keepAs, finishMerge, readBackup, saveStored
+@docs appendTo, addPageTo, askDelete, answerDelete, renameFileTo, keepAs, finishMerge, readBackup, saveStored, undoOrTakeBack
 
 -}
 
@@ -346,3 +346,44 @@ readBackup value model =
 saveStored : Store.Stored -> Cmd Msg
 saveStored stored =
     Ports.saveItems (Store.encodeSave stored.file stored.preamble (Set.fromList stored.folded) stored.dried stored.items stored.links)
+
+
+{-| `u`: undo the latest edit. When there is none left, take back the latest append to a file.
+-}
+undoOrTakeBack : Model -> ( Model, Cmd Msg )
+undoOrTakeBack model =
+    case model.appended of
+        Just record ->
+            if List.isEmpty model.undo then
+                ( Load.takeBack record model
+                , Ports.saveItems (Store.encodeSave record.target record.targetPreamble (Set.fromList record.targetFolded) record.targetDried record.targetItems record.targetLinks)
+                )
+
+            else
+                ( History.undo model, Cmd.none )
+
+        Nothing ->
+            ( History.undo model, Cmd.none )
+
+
+{-| Add this page to the file whose name was chosen or typed, or keep it as a new one.
+-}
+addPageTo : String -> Model -> ( Model, Cmd Msg )
+addPageTo raw model =
+    let
+        name =
+            Files.normalizeName raw
+    in
+    if model.fileName == "" then
+        ( { model | status = "Type a thought first, then add it to a file" }, Cmd.none )
+
+    else if name == "" || name == model.fileName then
+        ( { model | status = "Choose a file, or type a name for a new one" }, Cmd.none )
+
+    else if List.member name model.files then
+        ( { model | pendingMerge = Just name, status = "Adding to " ++ name ++ "..." }
+        , Ports.loadStored name
+        )
+
+    else
+        keepAs name { model | picking = False, pickedFile = "" }

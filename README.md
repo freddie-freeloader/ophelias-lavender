@@ -33,6 +33,7 @@ Other scripts:
 
 ```bash
 devenv shell -- build       # build dist/elm.js once
+devenv shell -- check       # every check there is, before a commit
 devenv shell -- test        # run the Elm tests (elm-test)
 devenv shell -- e2e         # whole-app tests in a browser (Playwright, e2e/)
 devenv shell -- format      # elm-format the sources
@@ -438,46 +439,9 @@ The app and the stub must be of the same version: after an update, restart
 - `JMAP_STUB_DATABASE` changes the database file.
 - `JMAP_STUB_MAX_OBJECTS` lowers how much one call may get or set (500).
 
-## Project layout
+## Working on it
 
-- `src/Main.elm`: wires keys, messages and saving together.
-- `src/Soon.elm`: the thoughts with a day, gathered.
-- `src/Syncing.elm`: talking to the JMAP server.
-- `src/ServerRoom.elm`, `src/ServerScreen.elm`: the task server's screen, and what happens on it.
-- `src/FileActions.elm`, `src/Refile.elm`: what is done to whole files, and moving a thought to another.
-- `src/Trail.elm`, `src/FieldCursor.elm`: going from flower to flower, and the field's caret.
-- `src/Model.elm`: the model and messages.
-- `src/View.elm`, `src/Rooms.elm`: which room is shown, and moving between them.
-- `src/Garden.elm`, `src/Flora.elm`, `src/Quiet.elm`: the garden, the drawn flowers and soft words.
-- `src/Earlier.elm`, `src/Book.elm`, `src/Dry.elm`: earlier pages, the book and drying.
-- `src/Links.elm`, `src/Wander.elm`: links between thoughts, and walking them.
-- `src/FilesRoom.elm`, `src/DebugView.elm`: the side of Files, and the stored rows.
-- `src/Timestamp.elm`: dates and times.
-- `src/Archive.elm`: the download of dried thoughts.
-- `src/Outline.elm`, `src/Selection.elm`, `src/Actions.elm`: the outline and its edits.
-- `src/Vim.elm`, `src/Editor.elm`, `src/FieldVim.elm`, `src/Buffer.elm`: keys and text fields.
-- `src/Commands.elm`, `src/Files.elm`: the `:` commands and file creation.
-- `src/Keys.elm`: the one list of keys and commands. `./check-keys.sh` checks that this README names
-  each of them, and `test` in the devenv shell runs it.
-- `src/Day.elm`, `src/FolderRoom.elm`, `folder.js`: the org-roam folder.
-- `src/Incoming.elm`, `src/ReadBack.elm`: reading Emacs edits back.
-- `src/Complete.elm`: the names offered at `[[`.
-- `src/Notes.elm`: notes in the folder, and their links with thoughts.
-- `src/Starters.elm`: gentle starters for an empty page.
-- `src/WhereWasI.elm`: the soft way back to your last thought.
-- `src/Backup.elm`: reading a backup in.
-- `src/SharedGarden.elm`, `src/GardenRoom.elm`: joining the shared garden.
-- `src/Together.elm`, `src/Arrive.elm`: staying together.
-- `src/Org.elm`, `src/Load.elm`: reading and writing `.org`, and restoring saved outlines.
-- `src/Store.elm`, `src/Ports.elm`: the JSON for the browser store, and the ports.
-- `src/Sync.elm`, `src/Jmap/`: the sync rules and the JMAP client and reader.
-- `src/History.elm`: undo and redo.
-- `glue/`: the TypeScript for the DuckDB store.
-- `index.html`: the page script that connects Elm to the glue.
-- `tests/`: Elm tests.
-- `e2e/`: whole-app tests in a browser. They use a throwaway garden, a stub of their own on port 8048,
-  and a throwaway release for the offline test. A test marked `test.fail` shows a bug that has a ticket
-  in `TICKETS.md`.
+[CONTRIBUTING.md](CONTRIBUTING.md) says where everything lives, how to add something, and how a release is made.
 
 ## License
 
