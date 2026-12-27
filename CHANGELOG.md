@@ -1,6 +1,6 @@
 # Changelog 🌷
 
-## Unreleased
+## 0.42.21 · 2026-12-27
 
 - After a release, a tab that has not opened yet changes to the new version by itself. A
   tab that is open is left alone, and has the new version the next time.
