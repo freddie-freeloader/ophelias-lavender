@@ -21,7 +21,7 @@ module.exports = defineConfig({
   use: { baseURL: `http://127.0.0.1:${port}` },
   webServer: [
     {
-      command: `../jmap-stub/target/release/garden .. "${garden}" ${port}`,
+      command: `../jmap-stub/target/release/garden .. "${garden}" ${port} maildir`,
       url: `http://127.0.0.1:${port}`,
       reuseExistingServer: false,
     },

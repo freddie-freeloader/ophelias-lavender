@@ -555,6 +555,21 @@
   height: 52px;
 }
 
+/* A mail among the flowers. */
+.mail-card .icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin: 0 5px;
+  color: var(--color-ink-soft);
+}
+
+.mail-arch .icon {
+  width: 72px;
+  height: 72px;
+  color: var(--color-ink-soft);
+}
+
 .note-find {
   display: flex;
   flex-direction: column;
@@ -578,7 +593,8 @@
   min-height: 44px;
 }
 
-#note-find {
+#note-find,
+#mail-find {
   box-sizing: border-box;
   width: 100%;
   min-height: 44px;

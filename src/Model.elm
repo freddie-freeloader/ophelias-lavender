@@ -13,9 +13,11 @@ import FolderRoom
 import GardenRoom
 import Http
 import Jmap.Client exposing (Session, SetResult)
+import Jmap.Mail exposing (Letter, Mail)
 import Jmap.Task exposing (TaskGet)
 import Json.Decode as Decode
 import Links
+import MailRoom
 import Notes exposing (Note)
 import Outline exposing (Item)
 import ServerRoom
@@ -167,6 +169,7 @@ type alias Model =
     , wandering : Bool
     , notes : List Note
     , noteQuery : Maybe String
+    , mail : MailRoom.State
 
     -- The drop-down of names at `[[`: where the keys are, and the `[[` it was closed for.
     , nameAt : Int
@@ -322,6 +325,12 @@ type Msg
     | NoteSearch (Maybe String)
     | ConnectNote Int String
     | ReadNote (Maybe String)
+    | MailSearch (Maybe String)
+    | MailAsk String
+    | MailFound String (Result (Maybe Http.Error) ( Session, List Mail ))
+    | ConnectMail Int Mail
+    | ReadMail (Maybe Links.MailLink)
+    | MailOpened String (Result (Maybe Http.Error) ( Session, Maybe Letter ))
     | ShowWhereWasI Bool
     | PickUp String Int
     | WanderAsList Bool
@@ -430,6 +439,7 @@ initialModel =
     , wandering = False
     , notes = []
     , noteQuery = Nothing
+    , mail = MailRoom.closed
     , nameAt = 0
     , namesClosed = Nothing
     , jmapUrl = Jmap.Client.stubUrl

@@ -346,6 +346,37 @@ the thought, or to another thought on the page. Choose a linked note to read it.
 Notes are only read, never written, and a file without an `:ID:` is left alone.
 Notes show only on a device with the folder connected.
 
+## Mails beside a thought
+
+An opened thought has **Link a mail…**. It shows your newest mails and finds others by
+subject or sender. The link goes into the thought the way mu4e writes it, so Emacs opens
+it too:
+
+```org
+[[mu4e:msgid:tea-1@shop.example][Your tea is on its way]]
+```
+
+It names the mail by its Message-ID, so it still works after the mail moves to another
+folder. Under **Mails**, choose one to read its words. Links you made in mu4e show there
+as well. The app never changes, sends or deletes mail.
+
+The mail comes over JMAP from the first of these that offers it:
+
+1. **Your Maildir**, through the garden server. It is off until you name the folder
+   (build the server first, with `garden-build`):
+
+   ```sh
+   ./serve-tailnet.sh on ~/Maildir
+   ```
+
+   Run `./serve-tailnet.sh on` without a folder to stop offering it. The server has no
+   login: while it is on, every device in your tailnet that can open the app can read
+   that mail. Other websites cannot. Trash and spam folders are left out of the search.
+2. **Your task server**, if it has mail for your account, as kernoid does.
+
+A mail's subject becomes part of the thought, so it goes wherever the thought goes: the
+org file, the shared garden, and the task server if the thought is synced.
+
 ## Sync with a JMAP Task server
 
 `:jmap` syncs the current file's tasks with your task server. Set it up on the

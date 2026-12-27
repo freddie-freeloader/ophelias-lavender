@@ -196,6 +196,12 @@ editsOutline msg =
         ConnectThought _ _ ->
             True
 
+        ConnectNote _ _ ->
+            True
+
+        ConnectMail _ _ ->
+            True
+
         _ ->
             False
 

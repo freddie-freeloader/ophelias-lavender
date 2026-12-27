@@ -101,6 +101,9 @@ blocks msg model =
         ( Just _, BringThought _ _ ) ->
             True
 
+        ( Just _, ConnectMail _ _ ) ->
+            True
+
         ( Just _, UndoBring ) ->
             True
 

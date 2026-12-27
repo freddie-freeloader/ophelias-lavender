@@ -14,6 +14,7 @@ import FileActions
 import History
 import Json.Decode as Decode
 import Keys
+import MailRoom
 import Model exposing (Mode(..), Model, Msg, Part(..))
 import Outline
 import Resting
@@ -42,6 +43,9 @@ press key model =
     else if model.readingNote /= Nothing then
         orClose { model | readingNote = Nothing }
 
+    else if model.mail.reading /= Nothing then
+        orClose { model | mail = closeMail model.mail }
+
     else if model.serverOpen then
         orClose { model | serverOpen = False }
 
@@ -55,13 +59,18 @@ press key model =
         handleKey key model
 
 
+closeMail : MailRoom.State -> MailRoom.State
+closeMail mail =
+    { mail | query = Nothing, found = MailRoom.Quiet, reading = Nothing }
+
+
 {-| On the rest screen only Esc does anything: it goes back to the page. Otherwise keys go by mode.
 -}
 handleKey : String -> Model -> ( Model, Cmd Msg )
 handleKey key model =
-    if model.resting && (model.picking || (model.flower /= Nothing && model.noteQuery /= Nothing)) then
+    if model.resting && (model.picking || (model.flower /= Nothing && (model.noteQuery /= Nothing || model.mail.query /= Nothing))) then
         if key == "Escape" then
-            ( { model | picking = False, pickedFile = "", noteQuery = Nothing }, Cmd.none )
+            ( { model | picking = False, pickedFile = "", noteQuery = Nothing, mail = closeMail model.mail }, Cmd.none )
 
         else
             ( model, Cmd.none )

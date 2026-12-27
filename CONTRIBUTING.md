@@ -82,6 +82,7 @@ All modules are in `src/`. `./check-map.sh` checks that each one is named here.
 | --- | --- |
 | `Sync`, `Syncing`, `Jmap/` | the sync rules, running a sync, and the JMAP client |
 | `ServerRoom`, `ServerScreen` | the task server's screen, and what happens on it |
+| `MailRoom`, `MailScreen` | mails beside a thought, and what happens with them; `Jmap/Mail` asks for them |
 | `Day`, `FolderRoom`, `Notes` | the org-roam folder and its notes |
 | `Incoming`, `ReadBack` | reading Emacs edits back |
 | `SharedGarden`, `GardenRoom` | joining the shared garden |
@@ -96,11 +97,11 @@ All modules are in `src/`. `./check-map.sh` checks that each one is named here.
 | `folder.js` | the org-roam folder in the browser |
 | `app.css` | the app's styles, over the theme in `vendor/ophelias-flowers` |
 | `sw-template.js` | what a device keeps, to open offline |
-| `jmap-stub/` | the task server for trying things, and the garden server |
+| `jmap-stub/` | the task server for trying things, and the garden server, which can offer a Maildir (`mail.rs`) |
 | `tests/`, `e2e/` | Elm tests, and whole-app tests in a browser |
 | `docs/` | the handbook |
 
-The browser tests use a throwaway garden and a stub of their own. `e2e` runs them all in three lanes
+The browser tests use a throwaway garden, a stub of their own and made-up mails (`e2e/maildir`). `e2e` runs them all in three lanes
 side by side (`e2e/lanes.sh`), and `e2e jmap` runs one file. A test marked `test.fail` shows a bug
 that has a ticket.
 

@@ -22,6 +22,7 @@ import Html.Attributes as Attr
 import Html.Events as Events
 import Json.Decode as Decode
 import Links
+import MailRoom
 import Model exposing (Model, Msg(..))
 import Notes exposing (Note)
 import Outline exposing (Item)
@@ -622,7 +623,12 @@ flowerView model item =
             noteView note
 
         [] ->
-            openedView model item
+            case model.mail.reading of
+                Just reading ->
+                    MailRoom.letterView (ReadMail Nothing) reading
+
+                Nothing ->
+                    openedView model item
 
 
 {-| One note, to read. The app never writes to it.
@@ -676,6 +682,9 @@ thoughtView model item =
         linked =
             connections model item
 
+        mails =
+            Links.mails (item.title ++ "\n" ++ item.description)
+
         back =
             if List.isEmpty model.flowerTrail then
                 "Back to the garden"
@@ -719,6 +728,7 @@ thoughtView model item =
                         ++ List.map awayCard (List.filter (\hit -> hit.file /= model.fileName) model.linkedAway)
                     )
                 , group "Linked with your notes" (List.map noteCard (Notes.linking model.notes item))
+                , group "Mails" (List.map (\mail -> MailRoom.mailCard mail.label "Mail" (ReadMail (Just mail))) mails)
                 , group "Also mentioned in" (List.map (backlinkView model) model.backlinks)
                 , if List.isEmpty (Wander.neighbours model item) then
                     text ""
@@ -726,6 +736,7 @@ thoughtView model item =
                   else
                     Button.view Button.Ghost [ Events.onClick (Wandering True) ] [ text "What grows nearby" ]
                 , connectNoteView model item
+                , MailRoom.searchView { search = MailSearch, connect = ConnectMail item.id } (List.map .messageId mails) model.mail
                 , suggestionView model item
                 ]
             ]

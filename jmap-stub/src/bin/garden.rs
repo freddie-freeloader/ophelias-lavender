@@ -1,11 +1,17 @@
 //! The Mac's side of the shared garden (OML0068). It serves the app from `site/`
 //! and keeps one copy of the garden that devices read and replace.
 //!
-//!     garden <site folder> <data folder> [port]
+//!     garden <site folder> <data folder> [port] [maildir]
+//!
+//! With a Maildir it also offers that mail to the app, as JMAP and to read only
+//! (OML0101, `mail.rs`). Without one it knows no mail.
 //!
 //! It listens on this Mac only; `tailscale serve` offers it to your own devices.
 //! There is no login, so it answers only to its own address and, for the
-//! garden, only to its own page. No CORS headers are sent.
+//! garden and the mail, only to its own page. No CORS headers are sent.
+
+#[path = "../mail.rs"]
+mod mail;
 
 use std::fs;
 use std::io;
@@ -17,7 +23,7 @@ use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode, Uri};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{json, Value};
 
@@ -26,7 +32,11 @@ struct Garden {
     data: PathBuf,
     /// One write at a time.
     writing: Mutex<()>,
+    mail: Option<mail::Maildir>,
 }
+
+/// What only the app's own page may ask for.
+const PRIVATE: [&str; 3] = ["/garden", "/mail", "/.well-known/jmap"];
 
 type Shared = Arc<Garden>;
 
@@ -57,7 +67,7 @@ async fn guard(request: Request, next: Next) -> Response {
     if !host.is_some_and(known_host) {
         return (StatusCode::FORBIDDEN, "unknown address").into_response();
     }
-    if request.uri().path() == "/garden" && !own_page(request.headers()) {
+    if PRIVATE.contains(&request.uri().path()) && !own_page(request.headers()) {
         return (StatusCode::FORBIDDEN, "not from this app").into_response();
     }
     next.run(request).await
@@ -127,6 +137,24 @@ async fn write_garden(State(garden): State<Shared>, Json(wanted): Json<Value>) -
         }
         Ok(Saved::NotAGarden) => (StatusCode::BAD_REQUEST, "not a garden").into_response(),
         Err(error) => failed(error),
+    }
+}
+
+/// Where the mail is, for a device that asks. Not found when none is offered.
+async fn mail_session(State(garden): State<Shared>) -> Response {
+    match garden.mail {
+        Some(_) => ([(header::CACHE_CONTROL, "no-store")], Json(mail::session())).into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+async fn read_mail(State(garden): State<Shared>, Json(request): Json<Value>) -> Response {
+    // Reading many files would hold up everything else.
+    let answered = tokio::task::spawn_blocking(move || garden.mail.as_ref().map(|mail| mail::answer(mail, &request)));
+    match answered.await {
+        Ok(Some(answer)) => ([(header::CACHE_CONTROL, "no-store")], Json(answer)).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(error) => failed(io::Error::other(error)),
     }
 }
 
@@ -211,13 +239,16 @@ async fn page(State(garden): State<Shared>, uri: Uri, headers: HeaderMap) -> Res
 async fn main() {
     let mut args = std::env::args().skip(1);
     let (Some(site), Some(data)) = (args.next(), args.next()) else {
-        eprintln!("usage: garden <site folder> <data folder> [port]");
+        eprintln!("usage: garden <site folder> <data folder> [port] [maildir]");
         std::process::exit(2);
     };
     let port: u16 = args.next().and_then(|port| port.parse().ok()).unwrap_or(8010);
-    let shared = Arc::new(Garden { site: site.into(), data: data.into(), writing: Mutex::new(()) });
+    let mail = args.next().filter(|folder| !folder.is_empty()).map(|folder| mail::Maildir::new(folder.into()));
+    let shared = Arc::new(Garden { site: site.into(), data: data.into(), writing: Mutex::new(()), mail });
     let app = Router::new()
         .route("/garden", get(read_garden).put(write_garden))
+        .route("/.well-known/jmap", get(mail_session))
+        .route("/mail", post(read_mail))
         .fallback(get(page))
         .layer(DefaultBodyLimit::max(32 * 1024 * 1024))
         .layer(middleware::from_fn(guard))

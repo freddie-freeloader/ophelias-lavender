@@ -1,0 +1,9 @@
+Message-ID: <lamp-1@shop.example>
+From: lamps@shop.example
+To: tester@example.test
+Subject: The soft lamp
+Date: Tue, 22 Dec 2026 10:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body><p>It glows <b>warmly</b>.</p><script>document.title = 'no'</script></body></html>

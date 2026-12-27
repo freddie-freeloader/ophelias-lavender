@@ -3,6 +3,7 @@
 # OML0068). Run `release` and `garden-build` first.
 #
 #   ./serve-tailnet.sh on    start now, and again after each login
+#   ./serve-tailnet.sh on ~/Maildir    the same, and let the app read that mail
 #   ./serve-tailnet.sh off   stop, and remove both again
 #
 # The garden server (jmap-stub/src/bin/garden.rs) listens on this Mac only;
@@ -23,6 +24,11 @@ case "${1:-}" in
   on)
     [ -f site/index.html ] || { echo "site/ is missing: run release first." >&2; exit 1; }
     [ -x "$built" ] || { echo "The server is missing: run garden-build first." >&2; exit 1; }
+    # Mail is offered only when its folder is named, each time `on` is run.
+    maildir=""
+    if [ -n "${2:-}" ]; then
+      maildir=$(cd "$2" 2>/dev/null && pwd) || { echo "There is no folder $2." >&2; exit 1; }
+    fi
     mkdir -p "$(dirname "$plist")" "$home/garden"
     cp "$built" "$home/garden-server.new"
     # Use the system's libiconv, so the copy outlives a Nix clean-up.
@@ -43,6 +49,7 @@ case "${1:-}" in
     <string>$PWD/site</string>
     <string>$home/garden</string>
     <string>$port</string>
+    <string>$maildir</string>
   </array>
   <key>StandardErrorPath</key><string>$home/garden.log</string>
   <key>RunAtLoad</key><true/>
@@ -53,6 +60,11 @@ PLIST
     launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
     launchctl bootstrap "gui/$(id -u)" "$plist"
     "$tailscale" serve --bg "$port"
+    if [ -n "$maildir" ]; then
+      echo "Your devices can also read the mail in $maildir."
+    else
+      echo "No mail is offered."
+    fi
     ;;
   off)
     "$tailscale" serve --https=443 off || true
@@ -61,7 +73,7 @@ PLIST
     echo "Stopped serving."
     ;;
   *)
-    echo "usage: $0 on|off" >&2
+    echo "usage: $0 on [maildir]|off" >&2
     exit 2
     ;;
 esac

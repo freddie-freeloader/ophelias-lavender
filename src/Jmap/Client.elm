@@ -1,5 +1,6 @@
 module Jmap.Client exposing
     ( stubUrl, Session, connect, safeId, getTasks, Write(..), Fields, setTasks, SetResult, Stamped, describeError, safeForPassword
+    , connectFor, call, answer
     , listNameOf, openTaskList
     )
 
@@ -9,6 +10,7 @@ module Jmap.Client exposing
 and destroy them.
 
 @docs stubUrl, Session, connect, inTaskList, listIdOf, safeId, getTasks, getTasksByIds, Write, Fields, setTasks, SetResult, Stamped, describeError, safeForPassword
+@docs connectFor, call, answer
 
 -}
 
@@ -36,7 +38,8 @@ tasksCapability =
 {-| Where to send requests, and which account holds the tasks.
 -}
 type alias Session =
-    { accountId : String
+    { capability : String
+    , accountId : String
     , apiUrl : String
     , listId : String
     , authorization : String
@@ -162,7 +165,15 @@ when there is one, is only sent over https or to this machine, and only to the
 server it was set for.
 -}
 connect : { base : String, authorization : String } -> Task.Task Http.Error Session
-connect { base, authorization } =
+connect =
+    connectFor tasksCapability
+
+
+{-| The session for another kind of data, such as mail. An empty `base` is the server
+this page came from.
+-}
+connectFor : String -> { base : String, authorization : String } -> Task.Task Http.Error Session
+connectFor capability { base, authorization } =
     if authorization /= "" && not (safeForPassword base) then
         Task.fail (Http.BadUrl unsafe)
 
@@ -172,7 +183,7 @@ connect { base, authorization } =
             , headers = headersFor authorization
             , url = base ++ "/.well-known/jmap"
             , body = Http.emptyBody
-            , resolver = jsonResolver sessionDecoder
+            , resolver = jsonResolver (sessionDecoder capability)
             , timeout = Nothing
             }
             |> Task.andThen
@@ -250,7 +261,7 @@ getByIds session ids =
     let
         get some =
             post session
-                (request [ ( "Task/get", withAccount session [ ( "ids", Encode.list Encode.string some ) ] ) ])
+                (request session [ ( "Task/get", withAccount session [ ( "ids", Encode.list Encode.string some ) ] ) ])
                 taskGetResponse
     in
     case chunks session.maxGet ids of
@@ -445,10 +456,10 @@ withAccount session arguments =
 
 {-| A JMAP request. Each method call is numbered, from 0.
 -}
-request : List ( String, Encode.Value ) -> Encode.Value
-request methods =
+request : Session -> List ( String, Encode.Value ) -> Encode.Value
+request session methods =
     Encode.object
-        [ ( "using", Encode.list Encode.string [ "urn:ietf:params:jmap:core", tasksCapability ] )
+        [ ( "using", Encode.list Encode.string [ "urn:ietf:params:jmap:core", session.capability ] )
         , ( "methodCalls"
           , Encode.list identity
                 (List.indexedMap
@@ -461,10 +472,12 @@ request methods =
         ]
 
 
+{-| Send method calls, each with the account they are for.
+-}
 call : Session -> List ( String, List ( String, Encode.Value ) ) -> Decoder a -> Task.Task Http.Error a
 call session methods decoder =
     post session
-        (request (List.map (Tuple.mapSecond (withAccount session)) methods))
+        (request session (List.map (Tuple.mapSecond (withAccount session)) methods))
         decoder
 
 
@@ -608,8 +621,8 @@ describeError error =
             "could not read the answer: " ++ message
 
 
-sessionDecoder : Decoder Session
-sessionDecoder =
+sessionDecoder : String -> Decoder Session
+sessionDecoder capability =
     let
         limit name =
             Decode.oneOf
@@ -619,9 +632,9 @@ sessionDecoder =
     in
     Decode.map4
         (\accountId apiUrl maxGet maxSet ->
-            { accountId = accountId, apiUrl = apiUrl, listId = "", authorization = "", maxGet = maxGet, maxSet = maxSet }
+            { capability = capability, accountId = accountId, apiUrl = apiUrl, listId = "", authorization = "", maxGet = maxGet, maxSet = maxSet }
         )
-        (Decode.at [ "primaryAccounts", tasksCapability ] Decode.string)
+        (Decode.at [ "primaryAccounts", capability ] Decode.string)
         (Decode.field "apiUrl" Decode.string)
         (limit "maxObjectsInGet")
         (limit "maxObjectsInSet")

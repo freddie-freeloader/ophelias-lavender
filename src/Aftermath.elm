@@ -13,6 +13,7 @@ import FieldCursor
 import Files
 import History
 import Load
+import MailScreen
 import Model exposing (Mode(..), Model, Msg(..))
 import MsgKind
 import Outline
@@ -79,6 +80,7 @@ tidy msg model ( next, cmd ) =
         -- Every thought gets its lasting org id as soon as it exists, whatever made it.
         settledIn =
             Rooms.keepCatching { next | items = Outline.giveIds next.nowMillis next.items }
+                |> MailScreen.follow model
     in
     ( keepAppend model settledIn
     , Cmd.batch [ cmd, FieldCursor.fieldCursorFor msg model settledIn ]

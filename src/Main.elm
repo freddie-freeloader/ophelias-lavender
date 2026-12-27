@@ -33,6 +33,7 @@ import GardenRoom
 import History
 import Json.Decode as Decode
 import Keyboard
+import MailScreen
 import Model exposing (DebugPanel(..), Mode(..), Model, Msg(..), Part(..), Show(..), initialModel)
 import MsgKind
 import Notes
@@ -386,6 +387,24 @@ step msg model =
 
         ConnectNote itemId noteId ->
             ( Connecting.connectNote itemId noteId model, Cmd.none )
+
+        MailSearch query ->
+            MailScreen.search query model
+
+        MailAsk query ->
+            MailScreen.ask query model
+
+        MailFound query result ->
+            ( MailScreen.found query result model, Cmd.none )
+
+        ConnectMail itemId mail ->
+            ( MailScreen.connect itemId mail model, Cmd.none )
+
+        ReadMail link ->
+            MailScreen.open link model
+
+        MailOpened messageId result ->
+            ( MailScreen.opened messageId result model, Cmd.none )
 
         Wandering on ->
             ( { model | wandering = on, picking = False }, Cmd.none )

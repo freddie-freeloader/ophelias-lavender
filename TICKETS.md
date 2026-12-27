@@ -177,6 +177,12 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 | OML0056 | Rename, keep and delete leave dried thoughts behind |
 | OML0057 | A refiled task can come back to the old file at the next sync |
 
+### Mail 💌
+
+| ID | Title |
+| --- | --- |
+| OML0101 | Link a mail to a thought, and read it there, from a Maildir or a JMAP server |
+
 ### Capture 🫧
 
 | ID | Title |
@@ -528,3 +534,21 @@ When both sides changed a task, the two clocks are still compared: a server cloc
 far off can make the wrong side win.
 
 **Files:** `src/Sync.elm`, `src/Main.elm`
+
+## OML0101: Link a mail to a thought
+
+**Type:** Feature · **Status:** Done
+
+As in org mode with mu4e, a thought can point to a mail in the local Maildir.
+
+**Acceptance**
+- An opened thought finds a mail by subject or sender, and links it with one tap.
+- The link is plain org that mu4e opens: `[[mu4e:msgid:ID][Subject]]`. One made in Emacs shows in the app.
+- A linked mail can be read, and a mail that is gone is said softly; the link stays.
+- The app asks over JMAP (`Email/query`, `Email/get`), so a Maildir and a real server work the same way.
+- Mail is never changed. A Maildir is offered only when its folder is named, and only to the app's own page.
+
+A mail whose Message-ID holds a bracket or a space is not offered, because an org link cannot hold it.
+The search looks in the subject and the sender, not in the body, when the mail comes from a Maildir.
+
+**Files:** `jmap-stub/src/mail.rs`, `src/Jmap/Mail.elm`, `src/MailRoom.elm`, `src/MailScreen.elm`, `src/Links.elm`, `e2e/mail.spec.js`

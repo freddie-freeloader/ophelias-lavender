@@ -204,6 +204,9 @@ A new folder is shown to you first: nothing is written until *Connect the folder
 
 *Emacs folder* saves each day to `daily/YYYY-MM-DD.org` (Chromium browsers; others can download a `.zip`). Edits from Emacs are read back when you come back to the app, after a change, or on *Sync now*, matched by `:ID:`, with the Emacs version kept as `.org.bak`.
 
+== Mails
+*Link a mail…* on an opened thought finds a mail by subject or sender. Read it under *Mails*. The link is the one mu4e writes, `[[mu4e:msgid:…][Subject]]`, so Emacs opens it too. Mail is only ever read. It is off until you name the folder: `./serve-tailnet.sh on ~/Maildir`.
+
 == If something looks odd
 #table(columns: (auto, 1fr),
   [Empty page on a new device], [Expected until it joins.],
@@ -257,6 +260,7 @@ A new folder is shown to you first: nothing is written until *Connect the folder
   [`Together`, `Arrive`], [merging and applying],
   [`Incoming`, `ReadBack`], [Emacs edits],
   [`Sync`, `Jmap/`], [the task server],
+  [`MailRoom`, `Jmap/Mail`], [mails beside a thought],
   [`glue/src/store.ts`], [the DuckDB store],
 )
 
@@ -282,6 +286,7 @@ A round runs shortly after opening, a few seconds after a change, when you retur
 - The server listens on the Mac only, and there is no public address.
 - It has no login: every device in your tailnet that opens the address is trusted.
 - It answers only known host names, refuses other sites, and sends no CORS headers.
+- Mail is offered only when you name a Maildir. Then every device in your tailnet that opens the app can read it.
 - A damaged garden is never written over.
 - Large files travel packed; an unchanged file gets a short *304*.
 

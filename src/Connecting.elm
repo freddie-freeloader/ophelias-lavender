@@ -1,12 +1,13 @@
-module Connecting exposing (connectThought, connectNote, choosePick, keepPick, settleAll)
+module Connecting exposing (connectThought, connectNote, connectMail, choosePick, keepPick, settleAll)
 
 {-| Links made by hand, and the ones written as `[[a name]]`.
 
-@docs connectThought, connectNote, choosePick, keepPick, settleAll
+@docs connectThought, connectNote, connectMail, choosePick, keepPick, settleAll
 
 -}
 
 import History
+import Jmap.Mail exposing (Mail)
 import Links
 import Model exposing (Model)
 import Outline exposing (Item)
@@ -14,11 +15,16 @@ import Trail
 
 
 connect : Int -> { target | title : String } -> String -> Model -> Model
-connect itemId target orgId model =
+connect itemId target orgId =
+    link itemId (Links.connect orgId target.title)
+
+
+link : Int -> (Item -> Item) -> Model -> Model
+link itemId add model =
     let
         connected =
             { model
-                | items = onItem itemId (Links.connect orgId target.title) model
+                | items = onItem itemId add model
                 , noteQuery = Nothing
                 , status = "Connected"
             }
@@ -79,6 +85,23 @@ connectNote itemId noteId model =
 
         [] ->
             model
+
+
+{-| Link a thought to a mail, by its subject.
+-}
+connectMail : Int -> Mail -> Model -> Model
+connectMail itemId mail =
+    link itemId
+        (Links.connectMail
+            { messageId = mail.messageId
+            , label =
+                if String.trim mail.subject == "" then
+                    "a mail"
+
+                else
+                    mail.subject
+            }
+        )
 
 
 {-| Settle every thought: its `#tags` become tags, its `[[names]]` become links.

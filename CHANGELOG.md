@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Link a mail…** on an opened thought: find a mail by subject or sender, link it,
+  and read it there. The link is written as mu4e writes it, so Emacs opens it too.
+  The mail comes over JMAP, from your Maildir (`./serve-tailnet.sh on ~/Maildir`) or
+  from your task server. It is only ever read.
+- Fixed: a thought connected to a note counts as changed, so `:jmap` sends it.
 - In **Earlier pages**, a day's name opens that day: all its thoughts, with arrows
   to the day before and after. Days without a page are skipped, and
   **Keep writing here** carries on with the day's newest page.

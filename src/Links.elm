@@ -1,4 +1,4 @@
-module Links exposing (Option, Pick, applyPick, connect, display, onlyLinks, settle, takeTags, targetIds)
+module Links exposing (MailLink, Option, Pick, applyPick, connect, connectMail, display, mails, onlyLinks, settle, takeTags, targetIds)
 
 {-| Links and tags between thoughts.
 
@@ -8,7 +8,10 @@ with that title, written in org-roam's form `[[id:ID][tea shelf]]`, and `#home`
 becomes the tag `home`. A name that several thoughts share is a question: the
 pick says which options there are, and the user chooses one.
 
-@docs Option, Pick, applyPick, connect, display, onlyLinks, settle, takeTags, targetIds
+A link to a mail is written as mu4e writes it in Emacs, by the mail's Message-ID:
+`[[mu4e:msgid:ID][Subject]]`.
+
+@docs MailLink, Option, Pick, applyPick, connect, connectMail, display, mails, onlyLinks, settle, takeTags, targetIds
 
 -}
 
@@ -32,10 +35,19 @@ type alias Pick =
     }
 
 
+{-| A link to a mail: its Message-ID, and the words it is shown by.
+-}
+type alias MailLink =
+    { messageId : String
+    , label : String
+    }
+
+
 type Piece
     = Text String
     | Named String
     | Linked String String
+    | Mailed String (Maybe String)
 
 
 pieces : String -> List Piece
@@ -74,11 +86,33 @@ piece inside =
             if String.startsWith "id:" target then
                 Linked (String.dropLeft 3 target) label
 
+            else if String.startsWith mailPrefix target then
+                Mailed (String.dropLeft (String.length mailPrefix) target) (Just label)
+
+            else
+                Named inside
+
+        [ target ] ->
+            if String.startsWith mailPrefix target then
+                Mailed (String.dropLeft (String.length mailPrefix) target) Nothing
+
             else
                 Named inside
 
         _ ->
             Named inside
+
+
+mailPrefix : String
+mailPrefix =
+    "mu4e:msgid:"
+
+
+{-| A link written without words of its own says what it is.
+-}
+mailLabel : Maybe String -> String
+mailLabel =
+    Maybe.withDefault "(a mail)"
 
 
 render : List Piece -> String
@@ -98,6 +132,12 @@ pieceText p =
         Linked orgId label ->
             "[[id:" ++ orgId ++ "][" ++ label ++ "]]"
 
+        Mailed messageId (Just label) ->
+            "[[" ++ mailPrefix ++ messageId ++ "][" ++ label ++ "]]"
+
+        Mailed messageId Nothing ->
+            "[[" ++ mailPrefix ++ messageId ++ "]]"
+
 
 {-| The text as it is shown: a link shows its label, and a name still
 waiting to be linked shows its brackets, so it reads as it was written.
@@ -116,8 +156,32 @@ display text =
 
                     Linked _ label ->
                         label
+
+                    Mailed _ label ->
+                        mailLabel label
             )
         |> String.concat
+
+
+{-| The mails a text links to, each once.
+-}
+mails : String -> List MailLink
+mails text =
+    pieces text
+        |> List.foldl
+            (\p found ->
+                case p of
+                    Mailed messageId label ->
+                        if List.any (\one -> one.messageId == messageId) found then
+                            found
+
+                        else
+                            found ++ [ { messageId = messageId, label = mailLabel label } ]
+
+                    _ ->
+                        found
+            )
+            []
 
 
 {-| The org ids of the thoughts a text links to.
@@ -261,13 +325,29 @@ settle items item =
 {-| Add a link to another thought at the end of this one's description.
 -}
 connect : String -> String -> Item -> Item
-connect orgId title item =
-    let
-        label =
-            display title |> String.replace "[" "" |> String.replace "]" ""
+connect orgId title =
+    append (Linked orgId (plainLabel (display title)))
 
+
+{-| Add a link to a mail at the end of a thought's description.
+-}
+connectMail : MailLink -> Item -> Item
+connectMail mail =
+    append (Mailed mail.messageId (Just (plainLabel mail.label)))
+
+
+{-| A link ends at a bracket, so its words hold none.
+-}
+plainLabel : String -> String
+plainLabel =
+    String.replace "[" "" >> String.replace "]" "" >> String.words >> String.join " "
+
+
+append : Piece -> Item -> Item
+append p item =
+    let
         link =
-            render [ Linked orgId label ]
+            render [ p ]
     in
     { item
         | description =
@@ -291,6 +371,9 @@ onlyLinks text =
                         String.trim t == ""
 
                     Linked _ _ ->
+                        True
+
+                    Mailed _ _ ->
                         True
 
                     Named _ ->
