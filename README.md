@@ -154,7 +154,7 @@ An opened thought shows what it is **connected to**, in every file; tap a card t
 
 Tap a thought, then **Day** (or type `:due friday`). The day sits under its words, saved as an
 org `DEADLINE:` line. One that has gone by is never red: it is *still here when you're ready*.
-Days do not sync to a task server.
+`:jmap` sends it as the task's `due` (a thought needs a state to be a task).
 
 ### Files
 
@@ -391,6 +391,11 @@ Mapping between keywords and JMAP progress:
 | TODO | `needs-action` (other progress values read as TODO) |
 | DOING | `in-process` |
 | DONE | `completed` |
+
+A thought's day is the task's `due`, both ways, at the start of that day; a time the
+server has for it is kept. It is compared apart from the rest, against the day both
+sides last had (`:JMAP_DUE:` in the drawer). A time zone on the server is not
+converted: the date is read as written.
 
 A synced file keeps its links in each linked headline's property drawer:
 `:JMAP_ID:` (the server's task), `:JMAP_UPDATED:` and `:JMAP_MODIFIED:`. Save

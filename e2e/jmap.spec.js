@@ -319,3 +319,30 @@ test('the task server is set up on its own screen', async ({ page }) => {
   await page.getByRole('button', { name: 'Back to Files' }).click();
   await expect(thoughts(page)).toHaveText(['Ring the dentist']);
 });
+
+test('a day is the task’s due, both ways', async ({ page, request }) => {
+  await synced(page, 'days', 'Post the letter');
+  await command(page, 'due 2030-03-14');
+  await sync(page, '1 sent, 0 pulled, 0 removed');
+  let task = await taskNamed(request, 'Post the letter');
+  expect(task.due).toBe('2030-03-14T00:00:00');
+
+  // Moved on the server, with a time the app does not show but keeps.
+  await later(page);
+  await call(request, 'Task/set', { update: { [task.id]: { due: '2030-03-20T17:00:00' } } });
+  await sync(page, '0 sent, 1 pulled, 0 removed');
+  await expect(page.getByText('by 20 March 2030')).toBeVisible();
+
+  await later(page);
+  await command(page, 'due 2030-03-21');
+  await sync(page, '1 sent, 0 pulled, 0 removed');
+  task = await taskNamed(request, 'Post the letter');
+  expect(task.due).toBe('2030-03-21T17:00:00');
+
+  await later(page);
+  await command(page, 'due none');
+  await sync(page, '1 sent, 0 pulled, 0 removed');
+  task = await taskNamed(request, 'Post the letter');
+  expect(task.due ?? null).toBeNull();
+  await sync(page, '0 sent, 0 pulled, 0 removed');
+});

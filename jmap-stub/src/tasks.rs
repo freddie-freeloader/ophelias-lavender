@@ -87,11 +87,11 @@ pub fn apply_patch(task: &mut Task, patch: &Map<String, Value>) -> Result<(), Ve
                     true
                 } else {
                     match value.as_str() {
-                        Some(due) => {
+                        Some(due) if is_local_date_time(due) => {
                             task.due = Some(due.to_string());
                             true
                         }
-                        None => false,
+                        _ => false,
                     }
                 }
             }
@@ -106,6 +106,17 @@ pub fn apply_patch(task: &mut Task, patch: &Map<String, Value>) -> Result<(), Ve
     } else {
         Err(refused)
     }
+}
+
+/// Whether `text` is a JMAP `LocalDateTime`, as kernoid asks of `due`.
+fn is_local_date_time(text: &str) -> bool {
+    let shape = "0000-00-00T00:00:00";
+    text.len() == shape.len()
+        && !text.starts_with("0000")
+        && text.bytes().zip(shape.bytes()).all(|(found, wanted)| match wanted {
+            b'0' => found.is_ascii_digit(),
+            _ => found == wanted,
+        })
 }
 
 /// The JMAP error for a set that was refused.

@@ -116,12 +116,14 @@ toHex number =
         toHex (number // 16) ++ toHex (modBy 16 number)
 
 
-{-| The properties of a task that the app writes.
+{-| The properties of a task that the app writes. `due` is left alone when it is
+Nothing, and taken away when it is Just Nothing.
 -}
 type alias Fields =
     { title : String
     , description : String
     , progress : String
+    , due : Maybe (Maybe String)
     }
 
 
@@ -427,6 +429,13 @@ fieldsList fields =
     , ( "description", Encode.string fields.description )
     , ( "progress", Encode.string fields.progress )
     ]
+        ++ (case fields.due of
+                Just due ->
+                    [ ( "due", Maybe.withDefault Encode.null (Maybe.map Encode.string due) ) ]
+
+                Nothing ->
+                    []
+           )
 
 
 withAccount : Session -> List ( String, Encode.Value ) -> Encode.Value

@@ -1,7 +1,7 @@
 module Sync exposing
     ( Link, Plan, touch, plan, applyResult, progressOf, keywordOfProgress
     , fileItems, linksOf, filePreamble, tombstonesOf, movedAway, appendLinks
-    , accountName, linksFor, recordAccount, carried
+    , accountName, linksFor, recordAccount, carried, confirmDue
     , clientIdOf
     )
 
@@ -15,17 +15,24 @@ compare in time order.
 When both sides change the same task, the newer change wins: the local item
 when its `modified` is later than the server's `updated`, the server's task
 otherwise. A side that did not change since the last sync is never written
-over. Tasks removed here are destroyed on the server; tasks removed on the
+over.
+
+A thought's day is the task's `due`, and is compared on its own: the drawer's
+`:JMAP_DUE:` is the day both sides last had, so whichever side differs from it is
+the one that changed. A time the server has for the day is kept.
+
+Tasks removed here are destroyed on the server; tasks removed on the
 server are removed here, unless they were changed here since, in which case
 the local item is sent again as a new task.
 
 @docs Link, Plan, touch, plan, applyResult, progressOf, keywordOfProgress
 @docs fileItems, linksOf, filePreamble, tombstonesOf, movedAway, appendLinks
-@docs accountName, linksFor, recordAccount, carried
+@docs accountName, linksFor, recordAccount, carried, confirmDue
 
 -}
 
 import Dict exposing (Dict)
+import Due
 import Jmap.Client as Client exposing (SetResult, Write(..))
 import Jmap.Task exposing (Task)
 import Org
@@ -473,8 +480,16 @@ plan config items links remote =
                 start.links
                 items
 
+        -- A thought with no task has no day in common with one, whatever its drawer says.
+        unbased item =
+            if Maybe.andThen .remoteId (Dict.get item.id links) == Nothing then
+                basedOn Nothing item
+
+            else
+                item
+
         local =
-            List.foldl (syncItem remoteById config.listId) { start | links = relinked } items
+            List.foldl (syncItem remoteById config.listId) { start | links = relinked } (List.map unbased items)
 
         linked =
             Dict.values local.links |> List.filterMap .remoteId |> Set.fromList
@@ -498,6 +513,7 @@ plan config items links remote =
                     , word = ""
                     , orgId = ""
                     }
+                        |> givenDay (Maybe.withDefault Nothing (dayOf task))
                 )
                 fresh
 
@@ -537,7 +553,11 @@ syncItem remoteById listId item acc =
                 Dict.get item.id acc.links |> Maybe.withDefault unlinked
 
             fields =
-                { title = item.title, description = item.description, progress = progressOf item.keyword }
+                { title = item.title
+                , description = item.description
+                , progress = progressOf item.keyword
+                , due = Maybe.map (\day -> Just (dueOn Nothing day)) (Due.of_ item.keep)
+                }
 
             clientId =
                 clientIdOf listId item.id
@@ -583,30 +603,200 @@ syncItem remoteById listId item acc =
 
                                 else
                                     acc.writes
+
+                            sends =
+                                localChanged link && (not (remoteChanged link task) || link.modified > task.updated)
+
+                            pulls =
+                                not sends && remoteChanged link task
+
+                            words =
+                                if pulls then
+                                    pulledItem item task
+
+                                else
+                                    item
+
+                            day =
+                                dayMove link item task
+
+                            result =
+                                case day of
+                                    SendDay _ ->
+                                        words
+
+                                    PullDay theirs ->
+                                        givenDay theirs words
+
+                                    SameDay theirs ->
+                                        basedOn theirs words
+
+                            sentDay =
+                                case day of
+                                    SendDay mine ->
+                                        Just (Maybe.map (dueOn task.due) mine)
+
+                                    _ ->
+                                        Nothing
+
+                            -- When only the day is sent, the rest goes as the server has it.
+                            written =
+                                if sends then
+                                    Just { fields | due = sentDay }
+
+                                else if sentDay /= Nothing then
+                                    Just
+                                        { title = task.title
+                                        , description = task.description
+                                        , progress =
+                                            if task.progress == "" then
+                                                "needs-action"
+
+                                            else
+                                                task.progress
+                                        , due = sentDay
+                                        }
+
+                                else
+                                    Nothing
+
+                            writes =
+                                case written of
+                                    Just changes ->
+                                        (if elsewhere then
+                                            Move remoteId (Just changes)
+
+                                         else
+                                            Update remoteId changes
+                                        )
+                                            :: acc.writes
+
+                                    Nothing ->
+                                        moving
+
+                            pulledDay =
+                                case day of
+                                    PullDay _ ->
+                                        True
+
+                                    _ ->
+                                        False
                         in
-                        if localChanged link && (not (remoteChanged link task) || link.modified > task.updated) then
-                            { acc
-                                | items = item :: acc.items
-                                , writes =
-                                    (if elsewhere then
-                                        Move remoteId (Just fields)
+                        { acc
+                            | items = result :: acc.items
+                            , writes = writes
+                            , pulled =
+                                if pulls || pulledDay then
+                                    acc.pulled + 1
 
-                                     else
-                                        Update remoteId fields
-                                    )
-                                        :: acc.writes
-                            }
+                                else
+                                    acc.pulled
+                            , links =
+                                if pulls then
+                                    Dict.insert item.id { modified = task.updated, remoteId = Just remoteId, remoteUpdated = task.updated } acc.links
 
-                        else if remoteChanged link task then
-                            { acc
-                                | items = pulledItem item task :: acc.items
-                                , writes = moving
-                                , pulled = acc.pulled + 1
-                                , links = Dict.insert item.id { modified = task.updated, remoteId = Just remoteId, remoteUpdated = task.updated } acc.links
-                            }
+                                else
+                                    acc.links
+                        }
 
-                        else
-                            { acc | items = item :: acc.items, writes = moving }
+
+{-| What happens to a day: this side's is sent, the server's is taken, or both
+have the same.
+-}
+type DayMove
+    = SendDay (Maybe String)
+    | PullDay (Maybe String)
+    | SameDay (Maybe String)
+
+
+dayMove : Link -> Item -> Task -> DayMove
+dayMove link item task =
+    let
+        mine =
+            Due.of_ item.keep
+
+        base =
+            Org.propertyOf "JMAP_DUE" item.keep
+    in
+    case dayOf task of
+        -- A date the app cannot read is left as it is, on both sides.
+        Nothing ->
+            SameDay base
+
+        Just theirs ->
+            if mine == theirs then
+                SameDay theirs
+
+            else if theirs == base || (mine /= base && link.modified > task.updated) then
+                SendDay mine
+
+            else
+                PullDay theirs
+
+
+{-| The day of a task: Just Nothing when it has none, Nothing when it cannot be read.
+-}
+dayOf : Task -> Maybe (Maybe String)
+dayOf task =
+    case task.due of
+        Nothing ->
+            Just Nothing
+
+        Just due ->
+            Due.parse "" (String.left 10 due) |> Maybe.andThen (Maybe.map Just)
+
+
+{-| A day as a `due`, at the time the server had, or at the start of the day.
+-}
+dueOn : Maybe String -> String -> String
+dueOn before day =
+    day
+        ++ "T"
+        ++ (case Maybe.map (String.dropLeft 11) before of
+                Just time ->
+                    if time == "" then
+                        "00:00:00"
+
+                    else
+                        time
+
+                Nothing ->
+                    "00:00:00"
+           )
+
+
+basedOn : Maybe String -> Item -> Item
+basedOn day item =
+    { item | keep = Org.setProperties [ ( "JMAP_DUE", Maybe.withDefault "" day ) ] item.keep }
+
+
+givenDay : Maybe String -> Item -> Item
+givenDay day item =
+    basedOn day { item | keep = Due.set day item.keep }
+
+
+{-| After the server took the writes: the days of the tasks it stored are now the
+same on both sides.
+-}
+confirmDue : SetResult -> Dict Int Link -> List Item -> List Item
+confirmDue result links items =
+    let
+        stored =
+            Set.fromList (Dict.keys result.updated ++ List.map .id (Dict.values result.created))
+
+        confirm item =
+            case Maybe.andThen .remoteId (Dict.get item.id links) of
+                Just remoteId ->
+                    if Set.member remoteId stored && not (Outline.isNote item) then
+                        basedOn (Due.of_ item.keep) item
+
+                    else
+                        item
+
+                Nothing ->
+                    item
+    in
+    List.map confirm items
 
 
 serverChangedAfter : Link -> Maybe Task -> Bool

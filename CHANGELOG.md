@@ -3,6 +3,7 @@
 ## 0.42.13 · 2026-12-27
 
 - `:find` and `:tag` say they are looking until the files have answered, and no longer say "Nothing matches" too early.
+- `:jmap` syncs a thought's day with its task's `due`, both ways.
 
 ## 0.42.12 · 2026-12-27
 

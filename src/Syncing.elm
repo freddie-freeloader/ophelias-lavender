@@ -153,6 +153,14 @@ finishSync plan answer model =
                 Nothing ->
                     plan.links
 
+        items =
+            case answer of
+                Just result ->
+                    Sync.confirmDue result links plan.items
+
+                Nothing ->
+                    plan.items
+
         sent =
             List.length plan.writes
 
@@ -168,7 +176,7 @@ finishSync plan answer model =
     in
     (Selection.moveCursor 0 >> answered ServerRoom.Connected)
         { model
-            | items = plan.items
+            | items = items
             , links = links
             , preamble = Sync.recordAccount plan.account model.preamble
             , nextId = plan.nextId

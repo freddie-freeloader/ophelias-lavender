@@ -1,9 +1,11 @@
 module SyncTest exposing (suite)
 
 import Dict
+import Due
 import Expect
 import Jmap.Client exposing (SetResult, Stamped, Write(..))
 import Jmap.Task exposing (Task)
+import Org
 import Outline exposing (Item, Keyword(..))
 import Set
 import Sync exposing (Link, plan)
@@ -39,10 +41,92 @@ run items links tasks =
     plan { nextId = 1, listId = "list-a", kept = Set.empty } items (Dict.fromList links) tasks
 
 
+dated : String -> String -> Item
+dated day base =
+    let
+        plain =
+            item 1 "Tea" Todo
+    in
+    { plain | keep = Org.setProperties [ ( "JMAP_DUE", base ) ] (Due.set (Just day |> Maybe.andThen nonEmpty) "") }
+
+
+nonEmpty : String -> Maybe String
+nonEmpty text =
+    if text == "" then
+        Nothing
+
+    else
+        Just text
+
+
+withDue : String -> Task -> Task
+withDue due task =
+    { task | due = nonEmpty due }
+
+
+{-| One thought synced at `updated`, against its task with this `due`.
+-}
+days : Item -> String -> Sync.Plan
+days thought due =
+    run [ thought ]
+        [ ( 1, link "2026-01-01" "2026-01-01" (Just "t1") ) ]
+        [ remote "t1" "Tea" "needs-action" "2026-01-01" |> withDue due ]
+
+
+sentDue : Sync.Plan -> List (Maybe (Maybe String))
+sentDue made =
+    List.filterMap
+        (\write ->
+            case write of
+                Update _ fields ->
+                    Just fields.due
+
+                _ ->
+                    Nothing
+        )
+        made.writes
+
+
+shownDay : Sync.Plan -> List (Maybe String)
+shownDay made =
+    List.map (.keep >> Due.of_) made.items
+
+
+daySuite : Test
+daySuite =
+    describe "a thought's day"
+        [ test "a day the server has never had is sent" <|
+            \_ -> days (dated "2026-12-31" "") "" |> sentDue |> Expect.equal [ Just (Just "2026-12-31T00:00:00") ]
+        , test "a day changed here keeps the server's time" <|
+            \_ ->
+                days (dated "2026-12-31" "2026-12-30") "2026-12-30T17:00:00"
+                    |> sentDue
+                    |> Expect.equal [ Just (Just "2026-12-31T17:00:00") ]
+        , test "a day taken away here is taken away there" <|
+            \_ -> days (dated "" "2026-12-30") "2026-12-30T00:00:00" |> sentDue |> Expect.equal [ Just Nothing ]
+        , test "a day set there arrives here, and nothing is sent" <|
+            \_ ->
+                days (item 1 "Tea" Todo) "2026-12-30T09:00:00"
+                    |> Expect.all [ shownDay >> Expect.equal [ Just "2026-12-30" ], .writes >> Expect.equal [] ]
+        , test "a day taken away there is taken away here" <|
+            \_ -> days (dated "2026-12-30" "2026-12-30") "" |> shownDay |> Expect.equal [ Nothing ]
+        , test "the same day on both sides sends nothing" <|
+            \_ -> days (dated "2026-12-30" "2026-12-30") "2026-12-30T00:00:00" |> .writes |> Expect.equal []
+        , test "a day is remembered once the server has stored it" <|
+            \_ ->
+                Sync.confirmDue { created = Dict.empty, updated = Dict.singleton "t1" "later", destroyed = [], refused = 0 }
+                    (Dict.fromList [ ( 1, link "" "" (Just "t1") ) ])
+                    [ dated "2026-12-31" "" ]
+                    |> List.map (.keep >> Org.propertyOf "JMAP_DUE")
+                    |> Expect.equal [ Just "2026-12-31" ]
+        ]
+
+
 suite : Test
 suite =
     describe "Sync"
-        [ describe "touch"
+        [ daySuite
+        , describe "touch"
             [ test "stamps the items that changed or are new, and no others" <|
                 \_ ->
                     let
@@ -91,11 +175,11 @@ suite =
             [ test "an item never sent is created, under a client id" <|
                 \_ ->
                     (run [ item 1 "Local" Todo ] [] []).writes
-                        |> Expect.equal [ Create (Sync.clientIdOf "list-a" 1) (Sync.clientIdOf "list-a" 1) { title = "Local", description = "", progress = "needs-action" } ]
+                        |> Expect.equal [ Create (Sync.clientIdOf "list-a" 1) (Sync.clientIdOf "list-a" 1) { title = "Local", description = "", progress = "needs-action", due = Nothing } ]
             , test "a local change newer than the server's copy is sent as an update" <|
                 \_ ->
                     (run [ item 1 "Changed here" Todo ] [ ( 1, link "2026-02-01T00:00:00.000Z" "2026-01-01T00:00:00.000Z" (Just "t1") ) ] [ remote "t1" "Old" "needs-action" "2026-01-01T00:00:00.000Z" ]).writes
-                        |> Expect.equal [ Update "t1" { title = "Changed here", description = "", progress = "needs-action" } ]
+                        |> Expect.equal [ Update "t1" { title = "Changed here", description = "", progress = "needs-action", due = Nothing } ]
             , test "a server change newer than the local one replaces the item" <|
                 \_ ->
                     let
@@ -114,7 +198,7 @@ suite =
             , test "when both changed, the newer change wins: the local one" <|
                 \_ ->
                     (run [ item 1 "Local" Todo ] [ ( 1, link "2026-04-01T00:00:00.000Z" "2026-01-01T00:00:00.000Z" (Just "t1") ) ] [ remote "t1" "Server" "completed" "2026-03-01T00:00:00.000Z" ]).writes
-                        |> Expect.equal [ Update "t1" { title = "Local", description = "", progress = "needs-action" } ]
+                        |> Expect.equal [ Update "t1" { title = "Local", description = "", progress = "needs-action", due = Nothing } ]
             , test "an unchanged pair is left alone" <|
                 \_ ->
                     let
@@ -146,7 +230,7 @@ suite =
             , test "a server task removed on the server but changed here is sent again as new" <|
                 \_ ->
                     (run [ item 1 "Changed" Todo ] [ ( 1, link "2026-02-01T00:00:00.000Z" "2026-01-01T00:00:00.000Z" (Just "t1") ) ] []).writes
-                        |> Expect.equal [ Create (Sync.clientIdOf "list-a" 1) (Sync.clientIdOf "list-a" 1) { title = "Changed", description = "", progress = "needs-action" } ]
+                        |> Expect.equal [ Create (Sync.clientIdOf "list-a" 1) (Sync.clientIdOf "list-a" 1) { title = "Changed", description = "", progress = "needs-action", due = Nothing } ]
             ]
         , describe "another server"
             [ test "links are kept for the account they were made with, and for the stub before accounts" <|
@@ -187,7 +271,7 @@ suite =
                             item 1 "Named" Todo
                     in
                     (run [ { thought | orgId = "abc" } ] [] []).writes
-                        |> Expect.equal [ Create (Sync.clientIdOf "list-a" 1) "abc" { title = "Named", description = "", progress = "needs-action" } ]
+                        |> Expect.equal [ Create (Sync.clientIdOf "list-a" 1) "abc" { title = "Named", description = "", progress = "needs-action", due = Nothing } ]
             , test "a change the server already had is not sent again" <|
                 \_ ->
                     let
