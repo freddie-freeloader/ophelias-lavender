@@ -1,5 +1,13 @@
 # Changelog 🌷
 
+## 0.42.11 · 2026-12-27
+
+- A dried thought in the book shows what it links to in every file; tap a card
+  to go there.
+- Fixed: `:new` copied the dried thoughts of the file you were in into the new
+  one, and opening an `.org` file from disk could keep them too.
+- A tag's thread shows links as names, not as ids.
+
 ## 0.42.10 · 2026-12-27
 
 - Tap a `#tag` to see its thoughts from every page, dried ones too, and bring

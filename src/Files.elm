@@ -11,6 +11,7 @@ import Dict
 import History
 import Load
 import Model exposing (Model)
+import Set
 import Time
 import Timestamp
 
@@ -93,6 +94,10 @@ create raw model =
                 , nextId = 1
                 , cursor = 0
                 , preamble = ""
+
+                -- A new file starts with its own empty book.
+                , dried = []
+                , folded = Set.empty
                 , capturing = False
                 , pendingOpen = Nothing
                 , files = Load.addFile name model.files

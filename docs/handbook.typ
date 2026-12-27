@@ -105,7 +105,7 @@ Both appear only when you ask.
 
 == Tend it, if you like
 - *Put it somewhere* moves thoughts into a file you name.
-- *Dry* a thought to press it into the book. `u` brings it back.
+- *Dry* a thought to press it into the book. `u` brings it back. Its links still lead to their thoughts.
 - `[[tea shelf]]` links to a thought of that name. `#home` tags one. Typing `[[` offers names to choose from.
 - *Tap a tag* to open its thread: its thoughts from every page, dried ones too.
 

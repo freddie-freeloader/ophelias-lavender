@@ -11,6 +11,7 @@ import Flora
 import Html exposing (Html, button, div, h2, h3, li, p, section, span, text, ul)
 import Html.Attributes as Attr
 import Html.Events as Events
+import Links
 import Model exposing (Model, Msg(..))
 import Outline
 import Quiet
@@ -104,7 +105,7 @@ bead hit =
             ]
         ]
         [ button [ Attr.type_ "button", Events.onClick (ChooseInThread (Just ( hit.file, hit.id ))) ]
-            [ Flora.state hit.keyword, span [] [ text hit.title ] ]
+            [ Flora.state hit.keyword, span [] [ text (Links.display hit.title) ] ]
         ]
 
 
@@ -124,7 +125,7 @@ sheet model here thread =
 
         Just hit ->
             div [ Attr.class "thread-sheet", Attr.attribute "role" "dialog", Attr.attribute "aria-label" "This thought" ]
-                [ p [] [ text (hit.title ++ " · " ++ pageName hit.file) ]
+                [ p [] [ text (Links.display hit.title ++ " · " ++ pageName hit.file) ]
                 , choice
                     (if hit.dried then
                         "Open it in the book"

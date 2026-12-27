@@ -148,6 +148,7 @@ The dried thoughts of every file, a month to a pair of paper pages; the buttons
 below turn to the months before and after. Open one to plant it again (in the
 file it came from), fold it shut, or delete it for good, which asks first. A folded thought's
 words are hidden, not encrypted: they are still in the file's archive.
+An opened thought shows what it is **connected to**, in every file; tap a card to go there.
 
 ### Files
 

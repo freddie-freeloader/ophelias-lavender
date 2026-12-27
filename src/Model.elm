@@ -286,7 +286,7 @@ type Msg
     | ShowMenu Bool
     | ClickedNewFile
     | FileChosen File
-    | FileRead String
+    | FileRead (List Store.DriedBatch) String
     | ItemsLoaded Decode.Value
     | DebugLoaded Decode.Value
     | DebugRefresh

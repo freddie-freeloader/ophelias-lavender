@@ -30,6 +30,7 @@ the outline is saved whenever its items change.
 import Actions
 import Archive
 import Arrive
+import Book
 import Browser
 import Browser.Events
 import Buffer
@@ -617,11 +618,44 @@ updateNow msg model =
         named =
             { unstamped | items = Outline.giveIds unstamped.nowMillis unstamped.items }
     in
-    if needsSave msg model named then
-        ( named, Cmd.batch [ cmd, Ports.saveItems (Store.encodeSave named.fileName named.preamble named.folded named.dried named.items named.links) ] )
+    askForBookLinks model
+        (if needsSave msg model named then
+            ( named, Cmd.batch [ cmd, Ports.saveItems (Store.encodeSave named.fileName named.preamble named.folded named.dried named.items named.links) ] )
 
-    else
-        ( named, cmd )
+         else
+            ( named, cmd )
+        )
+
+
+{-| When a dried thought is opened in the book, ask where the thoughts it links to are.
+-}
+askForBookLinks : Model -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+askForBookLinks before ( after, cmd ) =
+    let
+        onShow model =
+            if model.book then
+                Book.opened model |> Maybe.map (\batch -> ( model.fileName, batch.driedAt ))
+
+            else
+                Nothing
+    in
+    case ( onShow before == onShow after, Book.opened after ) of
+        ( False, Just batch ) ->
+            if after.book then
+                ( { after | linkedAway = [] }
+                , case Book.targets batch of
+                    [] ->
+                        cmd
+
+                    ids ->
+                        Cmd.batch [ cmd, Ports.linkedTo ids ]
+                )
+
+            else
+                ( after, cmd )
+
+        _ ->
+            ( after, cmd )
 
 
 {-| A change to the outline, or to the file name, is saved. A saved copy that
@@ -748,7 +782,7 @@ track msg before after =
         ItemsLoaded _ ->
             History.clear after
 
-        FileRead _ ->
+        FileRead _ _ ->
             History.clear after
 
         KeyPressed key ->
@@ -1177,7 +1211,8 @@ step msg model =
                             ( opened, Cmd.none )
 
                         Nothing ->
-                            Trail.openFlower id model
+                            -- A card in the book leads out of it, to the thought on its page.
+                            Trail.openFlower id { model | book = False, bookOpen = Nothing, forgetting = Nothing }
 
                 else
                     ( { model | pendingShow = Just (ShowOnTrail id (Trail.trailFrom model)) }, Ports.loadStored file )
@@ -1424,10 +1459,16 @@ step msg model =
             , Ports.loadStored name
             )
 
-        FileRead contents ->
+        FileRead dried contents ->
             let
+                -- The book is the opened file's own, never that of the page on screen.
                 loaded =
-                    Load.fromOrgText contents model
+                    Load.fromOrgText contents
+                        { model
+                            | dried = dried
+                            , folded = Set.empty
+                            , nextId = max model.nextId (Store.nextIdAfter (Store.driedItems dried))
+                        }
             in
             ( { loaded | fileName = openedName model, pendingOpen = Nothing }, Cmd.none )
 
@@ -1926,11 +1967,11 @@ loadedSaved value model =
                 )
 
             else
-                ( model, Task.perform FileRead (File.toString opening.file) )
+                ( model, Task.perform (FileRead stored.dried) (File.toString opening.file) )
 
         ( Just opening, Err _ ) ->
             ( { model | status = "Could not read the saved copy, opening the file" }
-            , Task.perform FileRead (File.toString opening.file)
+            , Task.perform (FileRead []) (File.toString opening.file)
             )
 
         ( Nothing, _ ) ->

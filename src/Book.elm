@@ -1,9 +1,9 @@
-module Book exposing (bookView, months, turnTo)
+module Book exposing (bookView, months, turnTo, opened, targets)
 
 {-| The pressed-flower book: the thoughts dried in every file, a month to a pair of
 paper pages, after mockup 11. It opens only when asked, and shows no counts or reminders.
 
-@docs bookView, months, turnTo
+@docs bookView, months, turnTo, opened, targets
 
 -}
 
@@ -276,15 +276,8 @@ batchView model batch =
             else
                 [ p [ Attr.class "flower-words" ] [ text (Links.display item.description) ] ]
 
-        linkedTo =
-            batch.items
-                |> List.concatMap (\item -> Links.targetIds (item.title ++ " " ++ item.description))
-                |> List.filterMap
-                    (\orgId ->
-                        model.items
-                            |> List.filter (\item -> item.orgId == orgId)
-                            |> List.head
-                    )
+        connected =
+            connections model batch
     in
     div [ Attr.class "book-open" ]
         [ div [ Attr.class "flower-nav" ]
@@ -303,12 +296,11 @@ batchView model batch =
                 )
         , section []
             [ h3 [] [ text "Connected to" ]
-            , if List.isEmpty linkedTo then
+            , if List.isEmpty connected then
                 p [ Attr.class "empty" ] [ text "Nothing yet." ]
 
               else
-                ul [ Attr.class "flower-list" ]
-                    (List.map (\item -> li [] [ text (Links.display item.title) ]) linkedTo)
+                ul [ Attr.class "flower-list" ] connected
             ]
         , case model.forgetting of
             Just stamp ->
@@ -325,6 +317,42 @@ batchView model batch =
             Nothing ->
                 actions batch
         ]
+
+
+{-| The org ids a dried thought links to.
+-}
+targets : DriedBatch -> List String
+targets batch =
+    List.concatMap (\item -> Links.targetIds (item.title ++ " " ++ item.description)) batch.items
+
+
+{-| A card for each thought it links to: on its page, in its book, or in another file.
+-}
+connections : Model -> DriedBatch -> List (Html Msg)
+connections model batch =
+    let
+        ids =
+            targets batch
+
+        linked item =
+            List.member item.orgId ids
+
+        planted item =
+            Garden.card (Garden.flowerOf item.orgId)
+                (Links.display item.title)
+                (String.replace ".org" "" model.fileName)
+                (OpenHit model.fileName item.id)
+
+        dried =
+            model.dried
+                |> List.filter (\other -> other.driedAt /= batch.driedAt)
+                |> List.concatMap (\other -> List.map (Tuple.pair other.folded) other.items)
+                |> List.filter (Tuple.second >> linked)
+    in
+    List.map planted (List.filter linked model.items)
+        ++ List.map (Garden.driedCard model) dried
+        -- The open file is read as it is now; the store answers for the others.
+        ++ List.map Garden.awayCard (List.filter (\hit -> hit.file /= model.fileName) model.linkedAway)
 
 
 actions : DriedBatch -> Html Msg
@@ -345,17 +373,20 @@ actions batch =
         ]
 
 
+{-| The dried thought that is open in the book.
+-}
+opened : Model -> Maybe DriedBatch
+opened model =
+    model.bookOpen
+        |> Maybe.andThen (\stamp -> List.filter (\batch -> batch.driedAt == stamp) model.dried |> List.head)
+
+
 {-| The book: a month's two pages, or one dried thought open.
 -}
 bookView : Model -> Html Msg
 bookView model =
-    let
-        opened =
-            model.bookOpen
-                |> Maybe.andThen (\stamp -> List.filter (\batch -> batch.driedAt == stamp) model.dried |> List.head)
-    in
     div [ Attr.class "book" ]
-        (case opened of
+        (case opened model of
             Just batch ->
                 [ batchView model batch ]
 

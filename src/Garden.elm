@@ -1,4 +1,4 @@
-module Garden exposing (tagButton, placeView, clusters, flowerOf, gardenView, flowerView, pairKey, suggest)
+module Garden exposing (tagButton, card, awayCard, driedCard, placeView, clusters, flowerOf, gardenView, flowerView, pairKey, suggest)
 
 {-| The garden: the page's thoughts after Esc, as flowers. Each thought keeps the
 same flower, because the flower comes from its org id. Thoughts that link to each
@@ -8,7 +8,7 @@ A thought opened from the garden shows its words in large letters, what it is
 connected to, and what mentions it across all files. One similar thought may be
 suggested, gently; "Not now" leaves that pair alone.
 
-@docs tagButton, placeView, clusters, flowerOf, gardenView, flowerView, pairKey, suggest
+@docs tagButton, card, awayCard, driedCard, placeView, clusters, flowerOf, gardenView, flowerView, pairKey, suggest
 
 -}
 

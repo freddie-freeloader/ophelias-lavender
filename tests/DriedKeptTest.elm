@@ -5,6 +5,7 @@ under a name of their own, and `:append` takes them to the file.
 -}
 
 import Expect
+import Files
 import Fixtures exposing (item, modelWith)
 import Json.Encode as Encode
 import Main
@@ -49,7 +50,16 @@ titles model =
 suite : Test
 suite =
     describe "dried thoughts whose file goes away"
-        [ test "delete keeps them under a name of their own" <|
+        [ test "a new file starts with an empty book" <|
+            \_ -> Files.create "desk" home |> titles |> Expect.equal []
+        , test "a file read from disk keeps its own book, not the open one" <|
+            \_ ->
+                run (FileRead [ { driedAt = 2000, folded = False, items = [ item 7 1 "old lamp" ] } ] "* a chair\n") home
+                    |> Expect.all
+                        [ titles >> Expect.equal [ "old lamp" ]
+                        , \model -> List.all (\thought -> thought.id > 7) model.items |> Expect.equal True
+                        ]
+        , test "delete keeps them under a name of their own" <|
             \_ ->
                 List.filter ((/=) "") (deleted home).files
                     |> Expect.equal [ "home (deleted).org" ]

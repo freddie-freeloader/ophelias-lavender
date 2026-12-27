@@ -55,7 +55,6 @@ IDs are never reused. Details are [below](#tickets).
 
 | ID | Type | Title |
 | --- | --- | --- |
-| OML0048 | Feature | The pressed-flower book |
 | OML0036 | Feature | Dailies: look back by day |
 
 ### Next: org-roam 🌿
@@ -119,6 +118,12 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 | OML0097 | A phone keeps files and the rest behind the file's name, in one calm menu |
 | OML0088 | Tap a tag to open its thread: its thoughts from every page, dried ones too |
 | OML0098 | Move a thought by touch: hold and drag, or up, down and to a file under More |
+
+### Book 📖
+
+| ID | Title |
+| --- | --- |
+| OML0048 | The pressed-flower book, with what a dried thought links to in every file |
 
 ### Safe ground 🛟
 
@@ -233,23 +238,6 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 ---
 
 ## Tickets
-
-## OML0048: The pressed-flower book
-
-**Type:** Feature · **Status:** Part done · **Depends on:** OML0047 (done)
-
-Mockup: screen 7, "The pressed-flower book".
-
-**Left:** The book works, and an opened dried thought shows its words. Its **Connected to** covers only the open file.
-
-**Acceptance**
-- Dried thoughts are kept by the month they were dried, on paper pages, as the same flower in softer colours.
-- Months without flowers are skipped.
-- The book opens only when you open it. No memories, reminders or counts.
-- Choosing a flower shows its thought and connections, and lets you plant it again.
-- Screen readers get each month as a list.
-
-**Files:** new `src/Book.elm`, `src/View.elm`, `src/Main.elm`, `src/Store.elm`, `glue/src/store.ts`, `app.css`
 
 ## OML0036: Dailies: look back by day
 
