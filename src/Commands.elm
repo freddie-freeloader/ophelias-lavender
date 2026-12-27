@@ -37,6 +37,7 @@ type Command
     | Server
     | Suggest String
     | Tag String
+    | Soon
     | Refile String
     | Quit
     | Unknown String
@@ -122,6 +123,9 @@ parse line =
             else if String.startsWith "suggest " other then
                 Suggest (String.dropLeft 8 other |> String.trim)
 
+            else if other == "soon" then
+                Soon
+
             else if String.startsWith "tag " other then
                 Tag (String.dropLeft 4 other |> String.trim)
 
@@ -197,6 +201,10 @@ run command model =
 
         Suggest _ ->
             -- Changes whether suggestions show, so the app does it.
+            model
+
+        Soon ->
+            -- Gathers the days from every file, so the app does it (see Main.openSoon).
             model
 
         Tag _ ->

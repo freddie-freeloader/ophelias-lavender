@@ -1,5 +1,5 @@
 module Store exposing
-    ( ThreadHit, Thread, threadDecoder, encodeStored, noLinks, PagePreview, Preview, previewsDecoder, Shelf, shelfDecoder, encodeItems, encodeSave, foldedIn, itemsDecoder, storedDecoder, filesDecoder, nextIdAfter, debugDecoder
+    ( SoonHit, soonDecoder, ThreadHit, Thread, threadDecoder, encodeStored, noLinks, PagePreview, Preview, previewsDecoder, Shelf, shelfDecoder, encodeItems, encodeSave, foldedIn, itemsDecoder, storedDecoder, filesDecoder, nextIdAfter, debugDecoder
     , DebugInfo, Stored, TableRow, StoredFile
     , DriedBatch, Hit, Results, driedItems, hitsDecoder, linksDecoder
     )
@@ -9,7 +9,7 @@ module Store exposing
 The browser side (glue/src/store.ts) keeps the rows in DuckDB-WASM, which is
 persisted in OPFS. Elm only needs the JSON shape.
 
-@docs ThreadHit, Thread, threadDecoder, encodeStored, noLinks, PagePreview, Preview, previewsDecoder, Shelf, shelfDecoder, encodeItems, encodeSave, foldedIn, itemsDecoder, storedDecoder, filesDecoder, nextIdAfter, debugDecoder
+@docs SoonHit, soonDecoder, ThreadHit, Thread, threadDecoder, encodeStored, noLinks, PagePreview, Preview, previewsDecoder, Shelf, shelfDecoder, encodeItems, encodeSave, foldedIn, itemsDecoder, storedDecoder, filesDecoder, nextIdAfter, debugDecoder
 @docs DebugInfo, Stored, TableRow, StoredFile
 
 -}
@@ -249,6 +249,29 @@ type alias Hit =
     , folded : Bool
     , dried : Bool
     }
+
+
+{-| A thought that may have a day; its kept lines say which.
+-}
+type alias SoonHit =
+    { file : String
+    , id : Int
+    , title : String
+    , keyword : Keyword
+    , keep : String
+    }
+
+
+soonDecoder : Decoder (List SoonHit)
+soonDecoder =
+    Decode.list
+        (Decode.map5 SoonHit
+            (Decode.field "file" Decode.string)
+            (Decode.field "id" Decode.int)
+            (Decode.field "title" Decode.string)
+            (Decode.field "keyword" keywordDecoder)
+            (Decode.field "keep" Decode.string)
+        )
 
 
 {-| A thought on a tag's thread.

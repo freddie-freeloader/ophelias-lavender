@@ -191,6 +191,9 @@ type alias Model =
 
     -- The page of one tag, and a thought on its way from there to this page.
     , thread : Maybe Store.Thread
+
+    -- The Soon page, when open. Its thoughts are Nothing while they are gathered.
+    , soon : Maybe (Maybe (List Store.SoonHit))
     , pendingBring : Maybe ( String, Int )
     , pendingSelect : Maybe Int
     , draftFile : String
@@ -355,6 +358,9 @@ type Msg
     | BringThought String Int
     | UndoBring
     | CloseThread
+    | OpenSoon
+    | SoonFound Decode.Value
+    | CloseSoon
     | CloseResults
     | ClickedDone
     | KeepWriting
@@ -437,6 +443,7 @@ initialModel =
     , zoomed = Nothing
     , results = Nothing
     , thread = Nothing
+    , soon = Nothing
     , pendingBring = Nothing
     , pendingSelect = Nothing
     , draftFile = ""

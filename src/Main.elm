@@ -122,6 +122,7 @@ subscriptions _ =
         , Ports.debugLoaded DebugLoaded
         , Ports.searchResults SearchResults
         , Ports.threadFound ThreadFound
+        , Ports.soonFound SoonFound
         , Ports.backlinksFound BacklinksFound
         , Ports.linkedFound LinkedFound
         , Ports.bookLoaded BookLoaded
@@ -161,6 +162,11 @@ selectPending model =
 
         Nothing ->
             model
+
+
+openSoon : Model -> ( Model, Cmd Msg )
+openSoon model =
+    ( { model | soon = Just Nothing, thumb = Nothing, thumbDone = Nothing }, Ports.findSoon () )
 
 
 {-| From a thread to the thought itself. A dried one opens in the book.
@@ -358,6 +364,15 @@ update msg model =
         , Cmd.none
         )
 
+    else if model.soon /= Nothing && isKey msg then
+        ( if msg == KeyPressed "Escape" then
+            { model | soon = Nothing }
+
+          else
+            model
+        , Cmd.none
+        )
+
     else if model.menuOpen && isKey msg then
         -- The keys wait while the menu is open; only Esc closes it.
         ( { model | menuOpen = msg /= KeyPressed "Escape" }, Cmd.none )
@@ -400,6 +415,9 @@ leavesMenu msg =
             True
 
         OpenServer ->
+            True
+
+        OpenSoon ->
             True
 
         OpenFolder ->
@@ -1250,8 +1268,22 @@ step msg model =
         CloseThread ->
             ( { model | thread = Nothing }, Cmd.none )
 
+        OpenSoon ->
+            openSoon model
+
+        SoonFound value ->
+            case Decode.decodeValue Store.soonDecoder value of
+                Ok hits ->
+                    ( { model | soon = Maybe.map (\_ -> Just hits) model.soon }, Cmd.none )
+
+                Err _ ->
+                    ( { model | soon = Nothing, status = "Could not gather the days" }, Cmd.none )
+
+        CloseSoon ->
+            ( { model | soon = Nothing }, Cmd.none )
+
         GoToThought hit ->
-            goToThought hit { model | thread = Nothing }
+            goToThought hit { model | thread = Nothing, soon = Nothing }
 
         BringThought file id ->
             ( { model
@@ -1914,6 +1946,9 @@ commandKey key line model =
 
                     else
                         ( { left | status = "Say :suggest on or :suggest off" }, Cmd.none )
+
+                Commands.Soon ->
+                    openSoon left
 
                 Commands.Tag tag ->
                     if tag == "" then

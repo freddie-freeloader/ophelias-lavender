@@ -155,6 +155,7 @@ An opened thought shows what it is **connected to**, in every file; tap a card t
 Tap a thought, then **Day** (or type `:due friday`). The day sits under its words, saved as an
 org `DEADLINE:` line. One that has gone by is never red: it is *still here when you're ready*.
 `:jmap` sends it as the task's `due` (a thought needs a state to be a task).
+**Soon** (or `:soon`) gathers the thoughts with a day from every file; done ones are left out.
 
 ### Files
 
@@ -242,6 +243,7 @@ Type `:` then one of:
 | `:book` | open the pressed-flower book |
 | `:archive` | download this file's dried thoughts as an org archive |
 | `:tag name` | list the thoughts with that tag, from every file |
+| `:soon` | the thoughts with a day, from every file |
 | `:garden flowers` / `:garden list` | show the garden as flowers or as a plain list |
 | `:suggest on` / `:suggest off` | turn the "This sounds like" suggestion on or off |
 | `:debug` | show the state of the DuckDB store |
@@ -439,6 +441,7 @@ The app and the stub must be of the same version: after an update, restart
 ## Project layout
 
 - `src/Main.elm`: wires keys, messages and saving together.
+- `src/Soon.elm`: the thoughts with a day, gathered.
 - `src/Syncing.elm`: talking to the JMAP server.
 - `src/ServerRoom.elm`, `src/ServerScreen.elm`: the task server's screen, and what happens on it.
 - `src/FileActions.elm`, `src/Refile.elm`: what is done to whole files, and moving a thought to another.

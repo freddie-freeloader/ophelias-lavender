@@ -56,6 +56,7 @@ commands =
     , ( ":server", "your task server" )
     , ( ":suggest on", "or off" )
     , ( ":tag name", "thoughts with a tag" )
+    , ( ":soon", "thoughts with a day" )
     , ( ":refile name", "move this thought to a file" )
     , ( ":rename name", "rename this file" )
     , ( ":delete", "delete this file, after asking" )

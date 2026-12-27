@@ -130,6 +130,7 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 | --- | --- |
 | OML0011 | A day for a thought, stored as org `DEADLINE` |
 | OML0099 | `:jmap` syncs a day with the task's `due`, both ways |
+| OML0100 | **Soon**: every thought with a day, gathered from every file |
 
 ### Safe ground 🛟
 

@@ -38,6 +38,7 @@ import Rooms
 import Selection exposing (fullIndexOf, visible)
 import ServerRoom
 import Set
+import Soon
 import Starters
 import Store
 import Thread
@@ -49,7 +50,7 @@ import WhereWasI
 
 view : Model -> Html Msg
 view model =
-    div [ Attr.classList [ ( "app", True ), ( "app-files", model.tending && not model.resting && not model.folderOpen && not model.gardenOpen && not model.serverOpen && model.thread == Nothing ), ( "app-book", model.resting && model.book ) ] ]
+    div [ Attr.classList [ ( "app", True ), ( "app-files", model.tending && not model.resting && not model.folderOpen && not model.gardenOpen && not model.serverOpen && model.thread == Nothing && model.soon == Nothing ), ( "app-book", model.resting && model.book ) ] ]
         [ TopBar.view []
             [ div [ Attr.class "brand" ]
                 [ div [ Attr.class "brand-copy" ]
@@ -77,6 +78,10 @@ view model =
                     }
                     { form = model.serverForm, passwordKept = model.jmapAuth /= "", answer = model.serverAnswer }
                 ]
+
+          else if model.soon /= Nothing && not model.folderOpen && not model.gardenOpen then
+            Html.main_ [ Attr.class "todo-panel" ]
+                [ model.soon |> Maybe.map (Soon.view model) |> Maybe.withDefault (text "") ]
 
           else if model.thread /= Nothing && not model.folderOpen && not model.gardenOpen then
             Html.main_ [ Attr.class "todo-panel" ]
@@ -488,6 +493,7 @@ restView model =
                     , p [ Attr.class "rest-saved" ] [ text "Or close the tab. This page is already saved." ]
                     , Html.nav [ Attr.class "doors", Attr.attribute "aria-label" "Other rooms" ]
                         [ door LookBack "M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M9 3v4M15 3v4" "Earlier pages"
+                        , door OpenSoon "M19 14.5A8 8 0 0 1 9.5 5a7.5 7.5 0 1 0 9.500 9.500z" "Soon"
                         , door OpenBook "M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13" "Book"
                         , door GoToFiles "M4 8h16l-2 11H6zM8 8l3-4M16 8l-3-4" "Files"
                         ]

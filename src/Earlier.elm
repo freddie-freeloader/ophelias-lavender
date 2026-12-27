@@ -140,7 +140,8 @@ earlierView model =
                        )
                 )
         , Html.nav [ Attr.class "doors", Attr.attribute "aria-label" "Other rooms" ]
-            [ Button.view Button.Plain [ Events.onClick OpenBook ] [ Flora.icon "M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13", text "Book" ]
+            [ Button.view Button.Plain [ Events.onClick OpenSoon ] [ Flora.icon "M19 14.5A8 8 0 0 1 9.5 5a7.5 7.5 0 1 0 9.500 9.500z", text "Soon" ]
+            , Button.view Button.Plain [ Events.onClick OpenBook ] [ Flora.icon "M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13", text "Book" ]
             , Button.view Button.Plain [ Events.onClick GoToFiles ] [ Flora.icon "M4 8h16l-2 11H6zM8 8l3-4M16 8l-3-4", text "Files" ]
             ]
         ]

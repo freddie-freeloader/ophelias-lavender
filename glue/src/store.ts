@@ -722,6 +722,36 @@ export async function threadOf(tag: string): Promise<ThreadHit[]> {
   }
 }
 
+/** A thought that may have a day, as `soonThoughts` finds them. */
+export interface SoonHit {
+  file: string;
+  id: number;
+  title: string;
+  keyword: string;
+  keep: string;
+}
+
+/**
+ * The thoughts of every file that have a planning deadline; the app reads the day.
+ * Waits for the saves already queued. Call after `openStore`.
+ */
+export async function soonThoughts(): Promise<SoonHit[]> {
+  await writes;
+  const conn = requireConnection();
+  const rows = (
+    await conn.query(
+      "SELECT file, id, title, keyword, keep FROM outlines WHERE contains(keep, 'DEADLINE: <') ORDER BY file, pos",
+    )
+  ).toArray();
+  return rows.map((row) => ({
+    file: String(row.file),
+    id: Number(row.id),
+    title: String(row.title),
+    keyword: String(row.keyword),
+    keep: String(row.keep),
+  }));
+}
+
 /** A thought that links to the one with this org id, and whether it is folded shut. */
 export interface BacklinkHit {
   file: string;

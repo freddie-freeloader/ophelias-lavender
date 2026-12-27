@@ -158,6 +158,7 @@ side model =
         , Html.div [ Attr.class "side-foot" ]
             [ tile ClickedNewFile "M12 5v14M5 12h14" "New file"
             , fileTile "M4 7h6l2 2h8v10H4z" "Open .org" ".org" FileChosen
+            , tile OpenSoon "M19 14.5A8 8 0 0 1 9.5 5a7.5 7.5 0 1 0 9.500 9.500z" "Soon"
             , tile OpenGarden "M12 21v-9M12 12c0-4 3-6 7-6 0 4-3 6-7 6M12 15c0-3-3-5-7-5 0 3 3 5 7 5" "Shared garden"
             , tile OpenServer "M5 5h14v5H5zM5 14h14v5H5zM8 7.5h.01M8 16.5h.01" "Task server"
             , tile OpenFolder "M5 5h14v14H5zM9 9h6M9 12h6M9 15h3" "Emacs folder"
@@ -248,6 +249,7 @@ menu model =
                 (heading "Your files"
                     :: List.map file (List.filter ((/=) "") model.files)
                     ++ [ line ClickedNewFile "M12 5v14M5 12h14" "New file" "" []
+                       , line OpenSoon "M19 14.5A8 8 0 0 1 9.5 5a7.5 7.5 0 1 0 9.500 9.500z" "Soon" "" []
                        , heading "Your garden elsewhere"
                        , line OpenGarden "M12 21v-9M12 12c0-4 3-6 7-6 0 4-3 6-7 6M12 15c0-3-3-5-7-5 0 3 3 5 7 5" "Shared garden" (gardenWord model) []
                        , line OpenServer "M5 5h14v5H5zM5 14h14v5H5zM8 7.5h.01M8 16.5h.01" "Task server" (serverWord model) []

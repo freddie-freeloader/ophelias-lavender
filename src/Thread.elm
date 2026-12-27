@@ -1,9 +1,9 @@
-module Thread exposing (view)
+module Thread exposing (view, pageName)
 
 {-| The page of one tag (OML0088, mockups 48 and 50): its thoughts from every page,
 strung on a thread, with the dried ones resting at the end.
 
-@docs view
+@docs view, pageName
 
 -}
 

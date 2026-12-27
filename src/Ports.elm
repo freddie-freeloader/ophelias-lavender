@@ -1,7 +1,7 @@
 port module Ports exposing
     ( saveBackup, gatherFiles, filesGathered, incomingWanted, incomingDone, gardenDo, gardenState, gardenGathered, joinGarden, syncGathered, syncPlanned, syncApply, syncApplied, folderDo, folderState, composeWanted, composed, bookLoaded, requestBook, pagesLoaded, requestPages, download, saveItems, loadStored, itemsLoaded, filesLoaded, requestDebug, debugLoaded
     , saveDraft, loadDraft, draftLoaded, fieldCursor, linkedTo, linkedFound
-    , backlinksFound, backlinksOf, deleteFile, findTag, findThread, forgetServer, notesRead, saveServer, saveSetting, searchAll, searchResults, serverStored, threadFound
+    , backlinksFound, backlinksOf, deleteFile, findSoon, findTag, findThread, forgetServer, notesRead, saveServer, saveSetting, searchAll, searchResults, serverStored, soonFound, threadFound
     )
 
 {-| Everything the app sends to or receives from the page's JavaScript.
@@ -254,3 +254,11 @@ port requestPages : () -> Cmd msg
 {-| The thoughts of every file, as `[{ file, thoughts }]`.
 -}
 port pagesLoaded : (Decode.Value -> msg) -> Sub msg
+
+
+{-| The thoughts with a day, from every file, answered on `soonFound`.
+-}
+port findSoon : () -> Cmd msg
+
+
+port soonFound : (Decode.Value -> msg) -> Sub msg

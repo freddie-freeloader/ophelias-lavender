@@ -805,6 +805,38 @@
   margin-bottom: 4px;
 }
 
+.soon-thought button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.soon-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.soon-when {
+  color: var(--color-ink-soft);
+  font-size: 0.85rem;
+}
+
+.soon > .thread-back {
+  margin-top: 24px;
+}
+
 .thread-back,
 .thread-done button,
 .thread-sheet button {
@@ -1000,7 +1032,8 @@
 
   .doors .btn {
     min-width: 0;
-    padding: 0 0.45rem;
+    gap: 0.3rem;
+    padding: 0 0.4rem;
     font-size: 0.9rem;
   }
 }

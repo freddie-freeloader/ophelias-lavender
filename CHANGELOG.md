@@ -1,5 +1,10 @@
 # Changelog 🌷
 
+## 0.42.14 · 2026-12-27
+
+- **Soon**: every thought with a day, from every file, under *Still here*, *Today*,
+  *This week* and *Later*. Behind the **Soon** door, the menu, or `:soon`.
+
 ## 0.42.13 · 2026-12-27
 
 - `:find` and `:tag` say they are looking until the files have answered, and no longer say "Nothing matches" too early.
