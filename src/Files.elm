@@ -1,9 +1,9 @@
-module Files exposing (create, normalizeName, nameNewPage, nameUnnamedPage)
+module Files exposing (create, normalizeName, nameNewPage, nameUnnamedPage, pageOf)
 
 {-| Starting a new, empty file. The name is kept with `.org` at the end, and
 a name that is already in the list is refused rather than replaced.
 
-@docs create, normalizeName, nameNewPage, nameUnnamedPage
+@docs create, normalizeName, nameNewPage, nameUnnamedPage, pageOf
 
 -}
 
@@ -27,12 +27,19 @@ nameNewPage zone posix names =
             Timestamp.localDate zone posix
 
         candidates =
-            (date ++ " thoughts.org") :: List.map (\n -> date ++ " thoughts " ++ String.fromInt n ++ ".org") (List.range 2 1000)
+            pageOf date :: List.map (\n -> date ++ " thoughts " ++ String.fromInt n ++ ".org") (List.range 2 1000)
     in
     candidates
         |> List.filter (\name -> not (List.member name names))
         |> List.head
-        |> Maybe.withDefault (date ++ " thoughts.org")
+        |> Maybe.withDefault (pageOf date)
+
+
+{-| The first page of a day.
+-}
+pageOf : String -> String
+pageOf date =
+    date ++ " thoughts.org"
 
 
 {-| An unnamed page that has its first thought gets a name, and is added to the

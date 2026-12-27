@@ -1,8 +1,8 @@
-module MailScreen exposing (search, ask, found, connect, open, opened, toggle, toggleAll, unfolded, showAll, follow, withSession, why)
+module MailScreen exposing (search, ask, found, connect, open, opened, toggle, toggleAll, unfolded, showAll, follow, withSession, why, toggleSearch, older, searched, keepSearch, isBeside, closeUnfolded)
 
 {-| What happens with the mails beside a thought. The screen is `MailRoom`.
 
-@docs search, ask, found, connect, open, opened, toggle, toggleAll, unfolded, showAll, follow, withSession, why
+@docs search, ask, found, connect, open, opened, toggle, toggleAll, unfolded, showAll, follow, withSession, why, toggleSearch, older, searched, keepSearch, isBeside, closeUnfolded
 
 -}
 
@@ -10,10 +10,9 @@ import Connecting
 import Http
 import Jmap.Client exposing (Session)
 import Jmap.Mail as Mail exposing (Letter, Mail)
-import Links exposing (MailLink)
+import Links exposing (MailLink, SearchLink)
 import MailRoom exposing (Found(..), State)
 import Model exposing (Model, Msg(..))
-import Outline exposing (Item)
 import Process
 import Selection
 import Task exposing (Task)
@@ -81,15 +80,7 @@ found words result model =
     else
         setMail
             (\mail ->
-                case result of
-                    Ok ( session, mails ) ->
-                        { mail | found = These mails, session = Just session }
-
-                    Err Nothing ->
-                        { mail | found = NoMail, session = Nothing }
-
-                    Err (Just error) ->
-                        { mail | found = NotThisTime (describe error), session = Nothing }
+                { mail | found = outcome result, session = Result.toMaybe result |> Maybe.map Tuple.first }
             )
             model
 
@@ -170,7 +161,16 @@ toggle orgId link model =
         ( setMail (\mail -> { mail | unfolded = others }) model, Cmd.none )
 
     else
-        ( setMail (\mail -> { mail | unfolded = { orgId = orgId, messageId = link.messageId, letter = Nothing, all = False } :: others }) model
+        let
+            kept =
+                -- There is room for one beside the file.
+                if isBeside model then
+                    []
+
+                else
+                    others
+        in
+        ( setMail (\mail -> { mail | unfolded = { orgId = orgId, messageId = link.messageId, letter = Nothing, all = False } :: kept }) model
         , withSession model (Mail.read link.messageId) |> Task.attempt (MailUnfolded orgId link.messageId)
         )
 
@@ -180,39 +180,52 @@ isIt orgId messageId mail =
     mail.orgId == orgId && mail.messageId == messageId
 
 
-{-| The `m` key: every mail of the chosen thought, all unfolded or all folded.
+{-| The `m` key: every mail and search of the chosen thought, all unfolded or all folded.
+Beside the file there is room for the first mail only.
 -}
 toggleAll : Model -> ( Model, Cmd Msg )
 toggleAll model =
-    let
-        linked item =
-            Links.mails (item.title ++ "\n" ++ item.description)
-
-        isOpen item link =
-            List.any (isIt item.orgId link.messageId) model.mail.unfolded
-
-        go : Item -> ( Model, Cmd Msg )
-        go item =
+    case Selection.selectedItem model of
+        Just item ->
             let
-                some =
-                    List.filter (isOpen item) (linked item)
+                words =
+                    item.title ++ "\n" ++ item.description
+
+                every =
+                    List.map (\link -> ( List.any (isIt item.orgId link.messageId) model.mail.unfolded, toggle item.orgId link ))
+                        (if isBeside model then
+                            List.take 1 (Links.mails words)
+
+                         else
+                            Links.mails words
+                        )
+                        ++ List.map (\link -> ( List.any (isSearch item.orgId link.query) model.mail.searches, toggleSearch item.orgId link ))
+                            (Links.searches words)
+
+                open_ =
+                    List.filter Tuple.first every
             in
-            List.foldl
-                (\link ( now, cmds ) -> toggle item.orgId link now |> Tuple.mapSecond (\cmd -> Cmd.batch [ cmds, cmd ]))
-                ( model, Cmd.none )
-                (if List.isEmpty some then
-                    linked item
+            if List.isEmpty every then
+                none model
 
-                 else
-                    some
-                )
-    in
-    case Selection.selectedItem model |> Maybe.map (\item -> ( item, linked item )) of
-        Just ( item, _ :: _ ) ->
-            go item
+            else
+                List.foldl
+                    (\( _, turn ) ( now, cmds ) -> turn now |> Tuple.mapSecond (\cmd -> Cmd.batch [ cmds, cmd ]))
+                    ( model, Cmd.none )
+                    (if List.isEmpty open_ then
+                        every
 
-        _ ->
-            ( { model | status = "No mail is linked here" }, Cmd.none )
+                     else
+                        open_
+                    )
+
+        Nothing ->
+            none model
+
+
+none : Model -> ( Model, Cmd Msg )
+none model =
+    ( { model | status = "No mail is linked here" }, Cmd.none )
 
 
 unfolded : String -> String -> Result (Maybe Http.Error) ( Session, Maybe Letter ) -> Model -> Model
@@ -302,6 +315,110 @@ follow before after =
         { after | mail = kept }
 
 
+{-| Fold every mail and search away.
+-}
 closeUnfolded : State -> State
 closeUnfolded mail =
-    { mail | unfolded = [] }
+    { mail | unfolded = [], searches = [] }
+
+
+{-| Whether a mail opens beside the file: on a wide screen, in Files.
+-}
+isBeside : Model -> Bool
+isBeside model =
+    model.wide && model.tending && not model.resting
+
+
+{-| Unfold a search under its thought, or fold it away. It looks anew each time.
+-}
+toggleSearch : String -> SearchLink -> Model -> ( Model, Cmd Msg )
+toggleSearch orgId link model =
+    if List.any (isSearch orgId link.query) model.mail.searches then
+        ( setMail (\mail -> { mail | searches = List.filter (not << isSearch orgId link.query) mail.searches }) model, Cmd.none )
+
+    else
+        lookFor 3 orgId link model
+
+
+{-| Ten more of a search.
+-}
+older : String -> SearchLink -> Model -> ( Model, Cmd Msg )
+older orgId link model =
+    case List.filter (isSearch orgId link.query) model.mail.searches of
+        one :: _ ->
+            lookFor (one.limit + 10) orgId link model
+
+        [] ->
+            ( model, Cmd.none )
+
+
+lookFor : Int -> String -> SearchLink -> Model -> ( Model, Cmd Msg )
+lookFor limit orgId link model =
+    let
+        show found_ =
+            setMail
+                (\mail ->
+                    { mail
+                        | searches =
+                            { orgId = orgId, query = link.query, limit = limit, found = found_ }
+                                :: List.filter (not << isSearch orgId link.query) mail.searches
+                    }
+                )
+                model
+    in
+    case Mail.understood link.query of
+        Just filter ->
+            ( show Looking
+            , withSession model (Mail.matching filter limit) |> Task.attempt (SearchCame orgId link.query limit)
+            )
+
+        Nothing ->
+            ( show OnlyEmacs, Cmd.none )
+
+
+{-| What a search found, unless it has been folded or asked for more since.
+-}
+searched : String -> String -> Int -> Result (Maybe Http.Error) ( Session, List Mail ) -> Model -> Model
+searched orgId query limit result =
+    setMail
+        (\mail ->
+            { mail
+                | searches =
+                    List.map
+                        (\one ->
+                            if isSearch orgId query one && one.limit == limit then
+                                { one | found = outcome result }
+
+                            else
+                                one
+                        )
+                        mail.searches
+                , session = Result.toMaybe result |> Maybe.map Tuple.first
+            }
+        )
+
+
+isSearch : String -> String -> MailRoom.Search -> Bool
+isSearch orgId query one =
+    one.orgId == orgId && one.query == query
+
+
+outcome : Result (Maybe Http.Error) ( Session, List Mail ) -> Found
+outcome result =
+    case result of
+        Ok ( _, mails ) ->
+            These mails
+
+        Err Nothing ->
+            NoMail
+
+        Err (Just error) ->
+            NotThisTime (describe error)
+
+
+{-| Link what was typed as a search, to look again later.
+-}
+keepSearch : Int -> String -> Model -> Model
+keepSearch itemId query model =
+    Connecting.connectSearch itemId (String.trim query) model
+        |> setMail (\state -> { state | query = Nothing, found = Quiet })

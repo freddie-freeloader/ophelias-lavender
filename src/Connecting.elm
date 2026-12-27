@@ -1,8 +1,8 @@
-module Connecting exposing (connectThought, connectNote, connectMail, choosePick, keepPick, settleAll)
+module Connecting exposing (connectThought, connectNote, connectMail, connectSearch, choosePick, keepPick, settleAll)
 
 {-| Links made by hand, and the ones written as `[[a name]]`.
 
-@docs connectThought, connectNote, connectMail, choosePick, keepPick, settleAll
+@docs connectThought, connectNote, connectMail, connectSearch, choosePick, keepPick, settleAll
 
 -}
 
@@ -102,6 +102,13 @@ connectMail itemId mail =
                     mail.subject
             }
         )
+
+
+{-| Link a thought to a search in your mail.
+-}
+connectSearch : Int -> String -> Model -> Model
+connectSearch itemId query =
+    link itemId (Links.connectSearch { query = query, label = "Mails: " ++ query })
 
 
 {-| Settle every thought: its `#tags` become tags, its `[[names]]` become links.

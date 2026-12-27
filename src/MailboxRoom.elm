@@ -1,17 +1,16 @@
-module MailboxRoom exposing (Action(..), Change(..), Folders(..), Letters, Reading(..), Shown, State, closed, shelves, view, whoWrote)
+module MailboxRoom exposing (Action(..), Change(..), Choice, Folders(..), Letters, Reading(..), Shown, State, closed, shelves, view, whoWrote)
 
 {-| Your mailbox as an outline (OML0103, mockup 66): folders, their mails, and the
 answers under a mail, each unfolding in place. No counts, and nothing marked as unread.
 
-@docs Action, Change, Folders, Letters, Reading, Shown, State, closed, shelves, view, whoWrote
+@docs Action, Change, Choice, Folders, Letters, Reading, Shown, State, closed, shelves, view, whoWrote
 
 -}
 
 import Dict exposing (Dict)
-import Due
 import Flora
 import Flowers.Button as Button
-import Html exposing (Html, button, div, h2, h3, li, p, section, span, text, ul)
+import Html exposing (Html, button, div, h2, h3, input, label, li, p, section, span, text, ul)
 import Html.Attributes as Attr
 import Html.Events as Events
 import Http
@@ -30,9 +29,19 @@ type alias State =
     , folders : Folders
     , shown : Dict String Shown
     , letters : Dict String Letters
-    , choosing : Maybe ( String, MailLink )
+    , choosing : Maybe Choice
     , pending : Maybe { file : String, place : String, change : Change }
     , put : Maybe { file : String, place : String, orgId : String }
+    }
+
+
+{-| A mail on its way to a file: something to do or not, and with its words or not.
+-}
+type alias Choice =
+    { place : String
+    , link : MailLink
+    , todo : Bool
+    , words : Bool
     }
 
 
@@ -69,10 +78,11 @@ type alias Letters =
     }
 
 
-{-| What is on its way to a file: a link to a mail, or taking that thought out again.
+{-| What is on its way to a file: a thought with a link to a mail and what stands under
+it, or taking that thought out again.
 -}
 type Change
-    = Adding MailLink
+    = Adding { link : MailLink, todo : Bool, words : String }
     | Removing String
 
 
@@ -86,7 +96,9 @@ type Action
     | ToggleLetter String Mail
     | LetterCame String (Result (Maybe Http.Error) ( Session, Maybe ( Letter, List ( Mail, List String ) ) ))
     | ShowAll String
-    | ChooseFile (Maybe ( String, MailLink ))
+    | ChooseFile String MailLink
+    | SetToDo Bool
+    | SetWords Bool
     | PutIn String
     | TakeBack
 
@@ -249,7 +261,7 @@ folderView on today sent state folder =
 
                     Just { mails, more, reading } ->
                         [ ul [ Attr.class "mailbox-list mailbox-inner" ]
-                            (List.map (\mail -> mailView on today sent state folder.id MailRoom.envelope (dated today (who mail) mail) mail) mails)
+                            (List.map (\mail -> mailView on today sent state folder.id MailRoom.envelope (MailRoom.dated today (who mail) mail) mail) mails)
                         , case reading of
                             Looks ->
                                 quietly "Looking in your mail…"
@@ -300,7 +312,7 @@ mailView on today sent state above drawing sub mail =
                         []
 
                     Just letters ->
-                        [ letterView on state place mail letters
+                        [ letterView on today state place mail letters
                         , if List.isEmpty letters.answers then
                             text ""
 
@@ -322,7 +334,7 @@ sent mail are your own.
 -}
 whoWrote : String -> List String -> Mail -> List String -> String
 whoWrote today sent answer folders =
-    dated today
+    MailRoom.dated today
         (if List.any (\folder -> List.member folder sent) folders then
             "your answer"
 
@@ -330,15 +342,6 @@ whoWrote today sent answer folders =
             "answer from " ++ orSomeone answer.from
         )
         answer
-
-
-dated : String -> String -> Mail -> String
-dated today who mail =
-    if mail.day == "" then
-        who
-
-    else
-        who ++ ", " ++ Due.dayMonth today mail.day
 
 
 orSomeone : String -> String
@@ -375,8 +378,43 @@ fold open class msg inner =
         )
 
 
-letterView : { act : Action -> msg, place : Html msg } -> State -> String -> Mail -> Letters -> Html msg
-letterView on state place mail letters =
+whereItIs : String -> String -> String
+whereItIs today file =
+    if String.startsWith (today ++ " thoughts") file then
+        "It is on today's page now."
+
+    else
+        "It is in " ++ String.replace ".org" "" file ++ " now."
+
+
+choiceView : { act : Action -> msg, place : Html msg } -> Choice -> List (Html msg)
+choiceView on choice =
+    let
+        tick words on_ change =
+            label [ Attr.class "mailbox-tick" ]
+                [ input [ Attr.type_ "checkbox", Attr.checked on_, Events.onCheck (change >> on.act) ] []
+                , span [] [ text words ]
+                ]
+    in
+    [ div [ Attr.class "mailbox-ticks" ]
+        [ tick "Make it something to do" choice.todo SetToDo
+        , tick "Keep its words too" choice.words SetWords
+        ]
+    , p [ Attr.class "flower-meta" ]
+        [ text
+            (if choice.words then
+                "A link and a copy of the words go into the file. The mail itself stays where it is."
+
+             else
+                "A link goes into the file. The mail itself stays where it is."
+            )
+        ]
+    , on.place
+    ]
+
+
+letterView : { act : Action -> msg, place : Html msg } -> String -> State -> String -> Mail -> Letters -> Html msg
+letterView on today state place mail letters =
     let
         quietly words =
             p [ Attr.class "flower-meta", Attr.attribute "role" "status" ] [ text words ]
@@ -385,8 +423,8 @@ letterView on state place mail letters =
             if not (Jmap.Mail.isLinkable mail) then
                 []
 
-            else if Maybe.map Tuple.first state.choosing == Just place then
-                [ on.place ]
+            else if Maybe.map .place state.choosing == Just place then
+                state.choosing |> Maybe.map (choiceView on) |> Maybe.withDefault []
 
             else if Maybe.map .place state.pending == Just place then
                 [ quietly "One moment…" ]
@@ -396,7 +434,7 @@ letterView on state place mail letters =
                     Just done ->
                         if done.place == place then
                             [ div [ Attr.class "mailbox-put" ]
-                                [ quietly ("It is in " ++ String.replace ".org" "" done.file ++ " now.")
+                                [ quietly (whereItIs today done.file)
                                 , Button.view Button.Ghost [ Events.onClick (on.act TakeBack) ] [ text "Undo" ]
                                 ]
                             ]
@@ -409,7 +447,7 @@ letterView on state place mail letters =
 
         putButton =
             Button.view Button.Ghost
-                [ Events.onClick (on.act (ChooseFile (Just ( place, { messageId = mail.messageId, label = MailRoom.titleOf mail } )))) ]
+                [ Events.onClick (on.act (ChooseFile place { messageId = mail.messageId, label = MailRoom.titleOf mail })) ]
                 [ text "Put it in a file" ]
     in
     div [ Attr.class "mail-letter" ]

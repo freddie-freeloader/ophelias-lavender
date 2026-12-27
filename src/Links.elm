@@ -1,4 +1,4 @@
-module Links exposing (MailLink, Option, Pick, applyPick, connect, connectMail, display, mailText, mails, onlyLinks, settle, takeTags, targetIds, withoutMails)
+module Links exposing (MailLink, SearchLink, Option, Pick, applyPick, connect, connectMail, connectSearch, display, mailText, mails, onlyLinks, quoteOf, searches, settle, shown, takeTags, targetIds, withoutMails)
 
 {-| Links and tags between thoughts.
 
@@ -9,9 +9,10 @@ becomes the tag `home`. A name that several thoughts share is a question: the
 pick says which options there are, and the user chooses one.
 
 A link to a mail is written as mu4e writes it in Emacs, by the mail's Message-ID:
-`[[mu4e:msgid:ID][Subject]]`.
+`[[mu4e:msgid:ID][Subject]]`. A search in your mail is a link too:
+`[[mu4e:query:from:clinic][Mails from the clinic]]`.
 
-@docs MailLink, Option, Pick, applyPick, connect, connectMail, display, mailText, mails, onlyLinks, settle, takeTags, targetIds, withoutMails
+@docs MailLink, SearchLink, Option, Pick, applyPick, connect, connectMail, connectSearch, display, mailText, mails, onlyLinks, quoteOf, searches, settle, shown, takeTags, targetIds, withoutMails
 
 -}
 
@@ -43,11 +44,20 @@ type alias MailLink =
     }
 
 
+{-| A link to a search: what mu4e looks for, and the words it is shown by.
+-}
+type alias SearchLink =
+    { query : String
+    , label : String
+    }
+
+
 type Piece
     = Text String
     | Named String
     | Linked String String
     | Mailed String (Maybe String)
+    | Searched String (Maybe String)
 
 
 pieces : String -> List Piece
@@ -89,12 +99,18 @@ piece inside =
             else if String.startsWith mailPrefix target then
                 Mailed (String.dropLeft (String.length mailPrefix) target) (Just label)
 
+            else if String.startsWith searchPrefix target then
+                Searched (String.dropLeft (String.length searchPrefix) target) (Just label)
+
             else
                 Named inside
 
         [ target ] ->
             if String.startsWith mailPrefix target then
                 Mailed (String.dropLeft (String.length mailPrefix) target) Nothing
+
+            else if String.startsWith searchPrefix target then
+                Searched (String.dropLeft (String.length searchPrefix) target) Nothing
 
             else
                 Named inside
@@ -106,6 +122,11 @@ piece inside =
 mailPrefix : String
 mailPrefix =
     "mu4e:msgid:"
+
+
+searchPrefix : String
+searchPrefix =
+    "mu4e:query:"
 
 
 {-| A link written without words of its own says what it is.
@@ -138,6 +159,12 @@ pieceText p =
         Mailed messageId Nothing ->
             "[[" ++ mailPrefix ++ messageId ++ "]]"
 
+        Searched query (Just label) ->
+            "[[" ++ searchPrefix ++ query ++ "][" ++ label ++ "]]"
+
+        Searched query Nothing ->
+            "[[" ++ searchPrefix ++ query ++ "]]"
+
 
 {-| The text as it is shown: a link shows its label, and a name still
 waiting to be linked shows its brackets, so it reads as it was written.
@@ -159,8 +186,52 @@ display text =
 
                     Mailed _ label ->
                         mailLabel label
+
+                    Searched query label ->
+                        Maybe.withDefault query label
             )
         |> String.concat
+
+
+{-| The text under a thought as it is shown: like `display`, and without the lines that
+mark a quote in org.
+-}
+shown : String -> String
+shown text =
+    let
+        marks line =
+            List.member (String.toLower (String.trim line)) [ "#+begin_quote", "#+end_quote" ]
+    in
+    String.lines (display text) |> List.filter (not << marks) |> String.join "\n"
+
+
+{-| Words from elsewhere as a quote in org. A line that org would read as a heading, a
+drawer, a date or a link of its own is changed a little, so that it stays words.
+-}
+quoteOf : String -> String
+quoteOf words =
+    let
+        tame line =
+            let
+                trimmed =
+                    String.trim line
+
+                bare =
+                    String.replace "[[" "[ [" line
+            in
+            if String.startsWith "*" line then
+                " " ++ bare
+
+            else if String.startsWith "#+" trimmed then
+                "," ++ bare
+
+            else if String.startsWith ":" trimmed || List.any (\word -> String.startsWith word trimmed) [ "SCHEDULED:", "DEADLINE:", "CLOSED:" ] then
+                "> " ++ bare
+
+            else
+                bare
+    in
+    String.join "\n" ("#+begin_quote" :: List.map tame (String.lines (String.trim (String.replace "\u{000D}" "" words))) ++ [ "#+end_quote" ])
 
 
 {-| The mails a text links to, each once.
@@ -184,6 +255,27 @@ mails text =
             []
 
 
+{-| The searches a text links to, each once.
+-}
+searches : String -> List SearchLink
+searches text =
+    pieces text
+        |> List.foldl
+            (\p found ->
+                case p of
+                    Searched query label ->
+                        if List.any (.query >> (==) query) found then
+                            found
+
+                        else
+                            found ++ [ { query = query, label = Maybe.withDefault query label } ]
+
+                    _ ->
+                        found
+            )
+            []
+
+
 {-| The text without the lines that only link to mails, for where the mails have
 rows of their own. A mail named inside a sentence stays.
 -}
@@ -191,7 +283,7 @@ withoutMails : String -> String
 withoutMails text =
     let
         isMails line =
-            not (List.isEmpty (mails line))
+            not (List.isEmpty (mails line) && List.isEmpty (searches line))
                 && List.all
                     (\p ->
                         case p of
@@ -199,6 +291,9 @@ withoutMails text =
                                 String.trim t == ""
 
                             Mailed _ _ ->
+                                True
+
+                            Searched _ _ ->
                                 True
 
                             _ ->
@@ -363,6 +458,13 @@ connectMail mail =
     append (mailed mail)
 
 
+{-| Add a link to a search in your mail at the end of a thought's description.
+-}
+connectSearch : SearchLink -> Item -> Item
+connectSearch search =
+    append (Searched (plainLabel search.query) (Just (plainLabel search.label)))
+
+
 {-| A link to a mail, as it is written in a file.
 -}
 mailText : MailLink -> String
@@ -413,6 +515,9 @@ onlyLinks text =
                         True
 
                     Mailed _ _ ->
+                        True
+
+                    Searched _ _ ->
                         True
 
                     Named _ ->

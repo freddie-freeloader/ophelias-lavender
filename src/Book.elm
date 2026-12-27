@@ -274,7 +274,7 @@ batchView model batch =
                 []
 
             else
-                [ p [ Attr.class "flower-words" ] [ text (Links.display item.description) ] ]
+                [ p [ Attr.class "flower-words" ] [ text (Links.shown item.description) ] ]
 
         connected =
             connections model batch

@@ -2,6 +2,9 @@
 const { test, expect } = require('@playwright/test');
 const { command, newFile, saved, thoughts } = require('./helpers');
 
+// Narrow enough that a mail unfolds under its line, and not beside the file.
+test.use({ viewport: { width: 1000, height: 800 } });
+
 async function openThought(page, text) {
   await page.goto('/');
   const field = page.getByRole('textbox');
@@ -79,7 +82,7 @@ test('a mail unfolds under its thought in a file, and folds again', async ({ pag
   await tea.click();
   await expect(tea).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('.mail-letter')).toContainText('the Kännchen is packed too.');
-  await expect(page.locator('.mail-letter')).toContainText('Jörg Teeladen · 2026-12-21');
+  await expect(page.locator('.mail-letter')).toContainText('Jörg Teeladen, 21 December');
   await tea.click();
   await expect(page.locator('.mail-letter')).toHaveCount(0);
 

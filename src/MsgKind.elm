@@ -115,6 +115,12 @@ leavesThought msg =
         Mailbox MailboxRoom.Open ->
             True
 
+        WriteUnder _ ->
+            True
+
+        MakeToDo _ ->
+            True
+
         SaveBackup ->
             True
 
@@ -207,6 +213,12 @@ editsOutline msg =
             True
 
         ConnectMail _ _ ->
+            True
+
+        ConnectSearch _ _ ->
+            True
+
+        MakeToDo _ ->
             True
 
         Mailbox (MailboxRoom.PutIn _) ->

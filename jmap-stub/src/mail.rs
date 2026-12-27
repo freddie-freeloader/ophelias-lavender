@@ -1,7 +1,7 @@
 //! The mail in a Maildir, offered as JMAP Mail (RFC 8621), to read only (OML0101).
 //!
 //! It answers `Mailbox/get`, `Thread/get`, `Email/get`, and `Email/query` with the
-//! filters `text`, `header` and `inMailbox`.
+//! filters `text`, `from`, `to`, `subject`, `header` and `inMailbox`, or several at once.
 //! Nothing here writes: no mail is moved, marked as read or sent. `text` looks in
 //! the subject and the sender, not in the body.
 
@@ -341,29 +341,71 @@ fn wanted_ids(args: &Value) -> Result<&Vec<Value>, Value> {
 enum Wanted {
     Any,
     Words(Vec<String>),
+    From(String),
+    To(String),
+    Subject(String),
     MessageId(String),
     Folder(String),
+    All(Vec<Wanted>),
+}
+
+impl Wanted {
+    fn fits(&self, head: &Head) -> bool {
+        let person = |(name, email): (Option<&str>, &str)| format!("{} {email}", name.unwrap_or_default()).to_lowercase();
+        let from = || person((head.name.as_deref(), &head.email));
+        match self {
+            Wanted::Any => true,
+            Wanted::Words(words) => {
+                let text = format!("{} {}", head.subject.to_lowercase(), from());
+                words.iter().all(|word| text.contains(word))
+            }
+            Wanted::From(text) => from().contains(text),
+            Wanted::To(text) => person((head.to.0.as_deref(), &head.to.1)).contains(text),
+            Wanted::Subject(text) => head.subject.to_lowercase().contains(text),
+            Wanted::MessageId(id) => head.message_id == *id,
+            Wanted::Folder(folder) => head.folder == *folder,
+            Wanted::All(all) => all.iter().all(|one| one.fits(head)),
+        }
+    }
+
+    /// Whether it may find mails in the trash: only by their very id, or in that folder.
+    fn looks_aside(&self) -> bool {
+        match self {
+            Wanted::MessageId(_) | Wanted::Folder(_) => true,
+            Wanted::All(all) => all.iter().any(Wanted::looks_aside),
+            _ => false,
+        }
+    }
 }
 
 fn filter(value: &Value) -> Result<Wanted, Value> {
-    let unsupported = || error("unsupportedFilter", "only text, inMailbox, or header with Message-ID");
+    let unsupported =
+        || error("unsupportedFilter", "only text, from, to, subject, inMailbox, header with Message-ID, or AND of these");
     let Some(conditions) = value.as_object() else {
         return if value.is_null() { Ok(Wanted::Any) } else { Err(unsupported()) };
     };
-    match conditions.iter().collect::<Vec<_>>()[..] {
-        [] => Ok(Wanted::Any),
-        [(name, Value::String(text))] if name == "text" => {
+    if let Some(operator) = conditions.get("operator") {
+        let all = conditions.get("conditions").and_then(Value::as_array).filter(|_| operator == "AND" && conditions.len() == 2);
+        return Ok(Wanted::All(all.ok_or_else(unsupported)?.iter().map(filter).collect::<Result<_, _>>()?));
+    }
+    // Several conditions in one filter must all fit.
+    let one = |(name, value): (&String, &Value)| match (name.as_str(), value) {
+        ("text", Value::String(text)) => {
             Ok(Wanted::Words(text.to_lowercase().split_whitespace().map(str::to_string).collect()))
         }
-        [(name, Value::String(folder))] if name == "inMailbox" => Ok(Wanted::Folder(folder.clone())),
-        [(name, Value::Array(header))] if name == "header" => match &header[..] {
+        ("from", Value::String(text)) => Ok(Wanted::From(text.to_lowercase())),
+        ("to", Value::String(text)) => Ok(Wanted::To(text.to_lowercase())),
+        ("subject", Value::String(text)) => Ok(Wanted::Subject(text.to_lowercase())),
+        ("inMailbox", Value::String(folder)) => Ok(Wanted::Folder(folder.clone())),
+        ("header", Value::Array(header)) => match &header[..] {
             [Value::String(field), Value::String(id)] if field.eq_ignore_ascii_case("message-id") => {
                 Ok(Wanted::MessageId(id.trim_matches(['<', '>']).to_string()))
             }
             _ => Err(unsupported()),
         },
         _ => Err(unsupported()),
-    }
+    };
+    Ok(Wanted::All(conditions.iter().map(one).collect::<Result<_, _>>()?))
 }
 
 fn query(mail: &Maildir, args: &Value) -> Result<Value, Value> {
@@ -371,26 +413,9 @@ fn query(mail: &Maildir, args: &Value) -> Result<Value, Value> {
     let limit = args["limit"].as_u64().map_or(MAX_GET, |limit| (limit as usize).min(MAX_GET));
     let position = args["position"].as_u64().unwrap_or(0) as usize;
     let mut mails = read(mail)?;
-    if let Wanted::Folder(folder) = &wanted {
-        // A mail in several folders is in each of them, and those in the trash are in the trash.
-        mails.retain(|head| head.folder == *folder);
-    }
-    let ids: Vec<String> = once(&mails)
-        .iter()
-        .filter(|head| match &wanted {
-            Wanted::Any => !head.aside,
-            Wanted::Words(words) => {
-                let text = format!("{} {} {}", head.subject, head.name.as_deref().unwrap_or_default(), head.email);
-                let text = text.to_lowercase();
-                !head.aside && words.iter().all(|word| text.contains(word))
-            }
-            Wanted::MessageId(id) => head.message_id == *id,
-            Wanted::Folder(_) => true,
-        })
-        .skip(position)
-        .take(limit)
-        .map(|head| head.id.clone())
-        .collect();
+    // A mail in several folders is in each of them, so it is counted once only after this.
+    mails.retain(|head| (!head.aside || wanted.looks_aside()) && wanted.fits(head));
+    let ids: Vec<String> = once(&mails).iter().skip(position).take(limit).map(|head| head.id.clone()).collect();
     Ok(json!({
         "accountId": ACCOUNT_ID, "queryState": "1", "canCalculateChanges": false, "position": position,
         "limit": limit, "ids": ids
@@ -573,5 +598,17 @@ mod tests {
         assert_eq!(got["inReplyTo"], json!(["thanks@me.example"]));
         let thread = call(&mail, "Thread/get", json!({ "ids": [got["threadId"]] }))[1]["list"][0].clone();
         assert_eq!(thread["emailIds"], json!(ids));
+    }
+
+    #[test]
+    fn several_conditions_must_all_fit() {
+        let mail = maildir("all", &[("I/cur/1", TEA), ("I/cur/2", LAMP), ("S/cur/3", THANKS), ("Trash/cur/4", LAMP)]);
+        assert_eq!(subjects(&mail, json!({ "from": "X.example" })), ["Your lamp", "Grüner Tee"]);
+        assert_eq!(subjects(&mail, json!({ "to": "joerg" })), ["Re: Tee"]);
+        let both = json!({ "operator": "AND", "conditions": [{ "from": "x.example" }, { "subject": "grüner tee" }] });
+        assert_eq!(subjects(&mail, both), ["Grüner Tee"]);
+        assert_eq!(subjects(&mail, json!({ "from": "x.example", "text": "lamp" })), ["Your lamp"]);
+        let either = json!({ "filter": { "operator": "OR", "conditions": [{ "from": "x" }] } });
+        assert_eq!(call(&mail, "Email/query", either)[1]["type"], "unsupportedFilter");
     }
 }

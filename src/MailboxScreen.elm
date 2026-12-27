@@ -104,17 +104,23 @@ act action model =
         ShowAll place ->
             ( set (\state -> { state | letters = Dict.update place (Maybe.map (\letters -> { letters | all = True })) state.letters }) model, Cmd.none )
 
-        ChooseFile choosing ->
-            ( set (\state -> { state | choosing = choosing, put = Nothing }) { model | pickedFile = "" }, Cmd.none )
+        ChooseFile place link ->
+            ( set (\state -> { state | choosing = Just { place = place, link = link, todo = False, words = False }, put = Nothing }) { model | pickedFile = "" }, Cmd.none )
+
+        SetToDo on ->
+            ( set (\state -> { state | choosing = Maybe.map (\choice -> { choice | todo = on }) state.choosing }) model, Cmd.none )
+
+        SetWords on ->
+            ( set (\state -> { state | choosing = Maybe.map (\choice -> { choice | words = on }) state.choosing }) model, Cmd.none )
 
         PutIn raw ->
             case ( model.mailbox.choosing, Files.normalizeName raw ) of
-                ( Just ( place, link ), file ) ->
+                ( Just choice, file ) ->
                     if file == "" then
                         ( model, Cmd.none )
 
                     else
-                        change { file = file, place = place, change = Adding link } (stopChoosing model)
+                        change { file = file, place = choice.place, change = Adding { link = choice.link, todo = choice.todo, words = wordsFor choice model } } (stopChoosing model)
 
                 ( Nothing, _ ) ->
                     ( model, Cmd.none )
@@ -220,6 +226,26 @@ addPage position result shown =
 -- INTO A FILE
 
 
+{-| The words of the open mail as a quote, when they are wanted. A mail that was cut off
+ends in dots.
+-}
+wordsFor : MailboxRoom.Choice -> Model -> String
+wordsFor choice model =
+    case ( choice.words, Dict.get choice.place model.mailbox.letters |> Maybe.andThen .letter ) of
+        ( True, Just (Ok (Just letter)) ) ->
+            if letter.words == "" then
+                ""
+
+            else if letter.whole then
+                Links.quoteOf letter.words
+
+            else
+                Links.quoteOf (letter.words ++ "\n…")
+
+        _ ->
+            ""
+
+
 {-| The open file changes right here. Another one is loaded first, and `arrived` goes on.
 -}
 change : { file : String, place : String, change : Change } -> Model -> ( Model, Cmd Msg )
@@ -266,11 +292,26 @@ arrived value model =
 changed : Int -> Int -> { file : String, place : String, change : Change } -> List Item -> ( List Item, Maybe { file : String, place : String, orgId : String } )
 changed now nextId wanted items =
     case wanted.change of
-        Adding link ->
+        Adding { link, todo, words } ->
             let
                 added =
                     Outline.giveIds now
-                        [ { id = nextId, title = Links.mailText link, description = "", keyword = Outline.Note, level = 1, tags = "", keep = "", word = "", orgId = "" } ]
+                        [ { id = nextId
+                          , title = Links.mailText link
+                          , description = words
+                          , keyword =
+                                if todo then
+                                    Outline.Todo
+
+                                else
+                                    Outline.Note
+                          , level = 1
+                          , tags = ""
+                          , keep = ""
+                          , word = ""
+                          , orgId = ""
+                          }
+                        ]
             in
             ( items ++ added
             , List.head added |> Maybe.map (\item -> { file = wanted.file, place = wanted.place, orgId = item.orgId })

@@ -172,6 +172,9 @@ type alias Model =
     , noteQuery : Maybe String
     , mail : MailRoom.State
 
+    -- Whether there is room for a mail beside the file.
+    , wide : Bool
+
     -- Your mailbox, on a screen of its own.
     , mailbox : MailboxRoom.State
 
@@ -338,6 +341,15 @@ type Msg
     | ToggleMail String Links.MailLink
     | MailUnfolded String String (Result (Maybe Http.Error) ( Session, Maybe Letter ))
     | ShowAllOfMail String Links.MailLink
+    | ToggleSearch String Links.SearchLink
+    | OlderInSearch String Links.SearchLink
+    | SearchCame String String Int (Result (Maybe Http.Error) ( Session, List Mail ))
+    | ConnectSearch Int String
+    | CloseMails
+      -- From the mail beside the file, for the thought (by org id) that links to it.
+    | WriteUnder String
+    | MakeToDo String
+    | Resized Int
     | Mailbox MailboxRoom.Action
     | ShowWhereWasI Bool
     | PickUp String Int
@@ -448,6 +460,7 @@ initialModel =
     , notes = []
     , noteQuery = Nothing
     , mail = MailRoom.closed
+    , wide = False
     , mailbox = MailboxRoom.closed
     , nameAt = 0
     , namesClosed = Nothing

@@ -1,8 +1,8 @@
-module Jmap.Mail exposing (Mail, Letter, connect, search, read, isLinkable, Folder, folders, page, pageSize, open)
+module Jmap.Mail exposing (Mail, Letter, connect, search, read, isLinkable, Folder, folders, page, pageSize, open, matching, understood)
 
 {-| Looking in your mail over JMAP (RFC 8621), to read only (OML0101, OML0103).
 
-@docs Mail, Letter, connect, search, read, isLinkable, Folder, folders, page, pageSize, open
+@docs Mail, Letter, connect, search, read, isLinkable, Folder, folders, page, pageSize, open, matching, understood
 
 -}
 
@@ -48,13 +48,122 @@ connect taskServer =
         |> Task.onError (\_ -> Client.connectFor capability taskServer)
 
 
-{-| The newest mails that hold these words.
+{-| The newest mails that fit what was typed.
 -}
 search : String -> Session -> Task Http.Error (List Mail)
 search words session =
-    ids session (Encode.object [ ( "text", Encode.string words ) ]) 0 12
-        |> Task.andThen (\found -> inOrder .id found (get session found [] mail))
+    matching (understood words |> Maybe.withDefault (textFilter words)) 12 session
         |> Task.map (List.filter isLinkable)
+
+
+{-| The newest mails that fit a filter, as many as this.
+-}
+matching : Encode.Value -> Int -> Session -> Task Http.Error (List Mail)
+matching filter limit session =
+    ids session filter 0 limit
+        |> Task.andThen (\found -> inOrder .id found (get session found [] mail))
+
+
+textFilter : String -> Encode.Value
+textFilter words =
+    Encode.object [ ( "text", Encode.string words ) ]
+
+
+{-| A search as mu4e writes it, as a JMAP filter. It knows words, `from:`, `to:` and
+`subject:`, which must all fit. Nothing for a search that says more than that.
+-}
+understood : String -> Maybe Encode.Value
+understood query =
+    let
+        term ( quoted, word ) =
+            case String.split ":" word of
+                [ plain ] ->
+                    if not quoted && List.member (String.toLower plain) [ "or", "not", "xor" ] then
+                        Nothing
+
+                    else
+                        value "text" plain
+
+                field :: rest ->
+                    case String.toLower field of
+                        "from" ->
+                            value "from" (String.join ":" rest)
+
+                        "to" ->
+                            value "to" (String.join ":" rest)
+
+                        "subject" ->
+                            value "subject" (String.join ":" rest)
+
+                        _ ->
+                            Nothing
+
+                [] ->
+                    Nothing
+
+        -- `clinic*` finds what begins like that, and so do the letters alone.
+        value name raw =
+            let
+                bare =
+                    if String.endsWith "*" raw then
+                        String.dropRight 1 raw
+
+                    else
+                        raw
+            in
+            if bare == "" || String.any (\c -> String.contains (String.fromChar c) "()*/\\") bare then
+                Nothing
+
+            else
+                Just (Encode.object [ ( name, Encode.string bare ) ])
+
+        terms =
+            List.filter (\( quoted, word ) -> quoted || String.toLower word /= "and") (tokens query)
+                |> List.map term
+    in
+    if List.isEmpty terms || List.member Nothing terms then
+        Nothing
+
+    else
+        case List.filterMap identity terms of
+            [ one ] ->
+                Just one
+
+            all ->
+                Just (Encode.object [ ( "operator", Encode.string "AND" ), ( "conditions", Encode.list identity all ) ])
+
+
+{-| The words of a search, and whether one had quotes. Spaces inside quotes are kept.
+-}
+tokens : String -> List ( Bool, String )
+tokens query =
+    let
+        step char state =
+            if char == '"' then
+                { state | inside = not state.inside, quoted = True }
+
+            else if char == ' ' && not state.inside then
+                next state
+
+            else
+                { state | word = state.word ++ String.fromChar char }
+
+        next state =
+            { inside = False
+            , quoted = False
+            , word = ""
+            , found =
+                if state.word == "" then
+                    state.found
+
+                else
+                    ( state.quoted, state.word ) :: state.found
+            }
+    in
+    String.foldl step { inside = False, quoted = False, word = "", found = [] } query
+        |> next
+        |> .found
+        |> List.reverse
 
 
 {-| The server may answer in any order, so its answers are put in the order asked for.

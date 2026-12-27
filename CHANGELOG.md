@@ -1,5 +1,16 @@
 # Changelog 🌷
 
+## Unreleased
+
+- **A search in a file**: a line such as *Mails from the clinic* finds its newest mails
+  each time you open it. Make one with **Link this search** under **Link a mail…**.
+  It is the link mu4e writes, so Emacs runs it too.
+- On a wide screen, a mail opens **beside the file**, with **Write a thought under it**
+  and **Make it something to do**. `Esc` closes it.
+- **Put it in a file** can make the mail something to do, keep its words too, and put
+  it on **Today's page**.
+- The marks around a quote (`#+begin_quote`) stay in the file, and are no longer shown.
+
 ## 0.42.17 · 2026-12-27
 
 - **Mail** (in Files, the phone's menu, or `:mail`): your mailbox as an outline.

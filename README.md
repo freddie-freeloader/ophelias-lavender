@@ -366,11 +366,28 @@ In a file, each linked mail has its own line under the thought. Tap it, or press
 unfold the mail right there. The words are asked for each time and are not saved: the
 file holds only the link. A long mail shows its beginning, with **Show all of it**.
 
+On a wide window (1100 pixels or more) the mail opens beside the file instead, one at a
+time. **Write a thought under it** and **Make it something to do** are for the thought
+that links to it. `Esc` or **Close** puts it away.
+
+A search can live in a file as well. Under **Link a mail…**, type what to look for and
+choose **Link this search**, or write it as mu4e does:
+
+```org
+* [[mu4e:query:from:clinic.example subject:form][Mails from the clinic]]
+```
+
+Open its line for the newest three mails, and **Show older ones** for more. The app
+understands words, `from:`, `to:`, `subject:`, `"quotes"` and a `*` at the end of a word,
+which must all fit. For any other search it says that only Emacs can run it.
+
 **Mail** in Files (or `:mail`) shows your whole mailbox as an outline. Folders, mails and
 the answers to a mail unfold where they are. With several accounts, the folders stand
 under their account. Trash, spam and empty folders are left out, and nothing is counted
 or marked as unread. **Put it in a file** adds a thought with the mail's link to the end
-of a file, or of a new one.
+of a file, of today's page, or of a new file. It can also be something to do, and keep a
+copy of the mail's words as a quote. Those words then belong to the thought, and travel
+with it like the subject.
 
 The mail comes over JMAP from the first of these that offers it:
 
@@ -387,7 +404,7 @@ The mail comes over JMAP from the first of these that offers it:
    Folders and mails that are only symbolic links are not followed.
 2. **Your task server**, if it has mail for your account, as kernoid does.
 
-A mail's subject becomes part of the thought, so it goes wherever the thought goes: the
+A mail's subject (and its words, if you keep them) becomes part of the thought, so it goes wherever the thought goes: the
 org file, the shared garden, and the task server if the thought is synced.
 
 ## Sync with a JMAP Task server

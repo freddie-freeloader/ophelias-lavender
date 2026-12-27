@@ -207,7 +207,9 @@ A new folder is shown to you first: nothing is written until *Connect the folder
 *Emacs folder* saves each day to `daily/YYYY-MM-DD.org` (Chromium browsers; others can download a `.zip`). Edits from Emacs are read back when you come back to the app, after a change, or on *Sync now*, matched by `:ID:`, with the Emacs version kept as `.org.bak`.
 
 == Mails
-*Mail* in Files (or `:mail`) shows your mailbox as an outline: folders, mails and their answers unfold in place, with no counts. *Put it in a file* adds the mail's link as a thought.
+*Mail* in Files (or `:mail`) shows your mailbox as an outline: folders, mails and their answers unfold in place, with no counts. *Put it in a file* adds the mail's link as a thought: something to do if you like, and with its words if you want to keep them.
+
+On a wide screen a linked mail opens beside the file. *Link this search*, under *Link a mail…*, keeps a search in the file: it finds its newest mails each time you open it.
 
 *Link a mail…* on an opened thought finds a mail by subject or sender. Read it under *Mails*, or tap its line in a file to unfold it there (`m`). The link is the one mu4e writes, `[[mu4e:msgid:…][Subject]]`, so Emacs opens it too. Mail is only ever read. It is off until you name the folder: `./serve-tailnet.sh on ~/Maildir`.
 

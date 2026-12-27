@@ -1,4 +1,4 @@
-module Garden exposing (tagButton, card, awayCard, driedCard, placeView, clusters, flowerOf, gardenView, flowerView, pairKey, suggest)
+module Garden exposing (tagButton, card, awayCard, driedCard, folding, placeView, placeWith, clusters, flowerOf, gardenView, flowerView, pairKey, suggest)
 
 {-| The garden: the page's thoughts after Esc, as flowers. Each thought keeps the
 same flower, because the flower comes from its org id. Thoughts that link to each
@@ -8,7 +8,7 @@ A thought opened from the garden shows its words in large letters, what it is
 connected to, and what mentions it across all files. One similar thought may be
 suggested, gently; "Not now" leaves that pair alone.
 
-@docs tagButton, card, awayCard, driedCard, placeView, clusters, flowerOf, gardenView, flowerView, pairKey, suggest
+@docs tagButton, card, awayCard, driedCard, folding, placeView, placeWith, clusters, flowerOf, gardenView, flowerView, pairKey, suggest
 
 -}
 
@@ -23,6 +23,7 @@ import Html.Events as Events
 import Json.Decode as Decode
 import Links
 import MailRoom
+import MailScreen
 import Model exposing (Model, Msg(..))
 import Notes exposing (Note)
 import Outline exposing (Item)
@@ -552,27 +553,34 @@ tagButton tag =
 {-| Where to put one thought: a tap on a file, or a name for a new one.
 -}
 placeView : (String -> Msg) -> String -> Model -> Html Msg
-placeView put question model =
+placeView =
+    placeWith []
+
+
+{-| The same, with other places first: a file, and the words for it.
+-}
+placeWith : List ( String, String ) -> (String -> Msg) -> String -> Model -> Html Msg
+placeWith first put question model =
     let
         others =
             List.filter (\name -> name /= "" && name /= model.fileName && not (Rooms.isDatedPage name)) model.files
     in
     div [ Attr.class "place" ]
         [ h3 [] [ text question ]
-        , if List.isEmpty others then
+        , if List.isEmpty others && List.isEmpty first then
             text ""
 
           else
             ul [ Attr.class "place-files" ]
                 (List.map
-                    (\name ->
+                    (\( name, words ) ->
                         li []
                             [ Button.view Button.Ghost
                                 [ Events.onClick (put name) ]
-                                [ Flora.icon "M4 8h16l-2 11H6zM8 8l3-4M16 8l-3-4", text (String.replace ".org" "" name) ]
+                                [ Flora.icon "M4 8h16l-2 11H6zM8 8l3-4M16 8l-3-4", text words ]
                             ]
                     )
-                    others
+                    (first ++ List.map (\name -> ( name, String.replace ".org" "" name )) others)
                 )
         , Html.form [ Attr.class "place-new", Events.onSubmit (put model.pickedFile) ]
             [ Html.input
@@ -676,6 +684,20 @@ openedView model item =
         thoughtView model item
 
 
+{-| What the mails under a thought do, in a file and on the thought's own page.
+-}
+folding : Model -> String -> Bool -> MailRoom.Folding Msg
+folding model orgId named =
+    { toggle = ToggleMail orgId
+    , showAll = ShowAllOfMail orgId
+    , search = ToggleSearch orgId
+    , older = OlderInSearch orgId
+    , named = named
+    , beside = MailScreen.isBeside model
+    , today = Due.today model.zone model.nowMillis
+    }
+
+
 thoughtView : Model -> Item -> Html Msg
 thoughtView model item =
     let
@@ -684,6 +706,9 @@ thoughtView model item =
 
         mails =
             Links.mails (item.title ++ "\n" ++ item.description)
+
+        searches =
+            Links.searches (item.title ++ "\n" ++ item.description)
 
         back =
             if List.isEmpty model.flowerTrail then
@@ -715,7 +740,7 @@ thoughtView model item =
                     text ""
 
                   else
-                    p [ Attr.class "flower-words" ] [ text (Links.display item.description) ]
+                    p [ Attr.class "flower-words" ] [ text (Links.shown item.description) ]
                 , case Dry.twin item model.items of
                     Just other ->
                         versionView item other
@@ -729,6 +754,14 @@ thoughtView model item =
                     )
                 , group "Linked with your notes" (List.map noteCard (Notes.linking model.notes item))
                 , group "Mails" (List.map (\mail -> MailRoom.mailCard mail.label "Mail" (ReadMail (Just mail))) mails)
+                , if List.isEmpty searches then
+                    text ""
+
+                  else
+                    section []
+                        [ h3 [] [ text "Searches in your mail" ]
+                        , MailRoom.foldedView (folding model item.orgId True) item.orgId { mails = [], searches = searches } model.mail
+                        ]
                 , group "Also mentioned in" (List.map (backlinkView model) model.backlinks)
                 , if List.isEmpty (Wander.neighbours model item) then
                     text ""
@@ -736,7 +769,7 @@ thoughtView model item =
                   else
                     Button.view Button.Ghost [ Events.onClick (Wandering True) ] [ text "What grows nearby" ]
                 , connectNoteView model item
-                , MailRoom.searchView { search = MailSearch, connect = ConnectMail item.id } (List.map .messageId mails) model.mail
+                , MailRoom.searchView { search = MailSearch, connect = ConnectMail item.id, keep = ConnectSearch item.id } (List.map .messageId mails) model.mail
                 , suggestionView model item
                 ]
             ]

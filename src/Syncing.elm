@@ -105,6 +105,15 @@ blocks msg model =
         ( Just _, ConnectMail _ _ ) ->
             True
 
+        ( Just _, ConnectSearch _ _ ) ->
+            True
+
+        ( Just _, WriteUnder _ ) ->
+            True
+
+        ( Just _, MakeToDo _ ) ->
+            True
+
         ( Just _, Mailbox (MailboxRoom.PutIn _) ) ->
             True
 

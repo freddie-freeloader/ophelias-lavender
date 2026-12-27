@@ -66,6 +66,7 @@ type alias Flags =
     , jmap : String
     , jmapUser : String
     , jmapAuth : String
+    , width : Int
     }
 
 
@@ -79,6 +80,7 @@ main =
                         | gardenFlowers = flags.garden /= "list"
                         , suggestOn = flags.suggest /= "off"
                         , sideFolded = flags.side == "folded"
+                        , wide = isWide flags.width
                         , jmapUrl =
                             if flags.jmap == "" then
                                 initialModel.jmapUrl
@@ -122,6 +124,7 @@ subscriptions _ =
         , Ports.syncGathered SyncGathered
         , Ports.syncApply SyncApply
         , Ports.composeWanted ComposeWanted
+        , Browser.Events.onResize (\width _ -> Resized width)
         , Time.every 200 Tick
         ]
 
@@ -340,7 +343,14 @@ step msg model =
                     ( { model | status = "Could not find the links" }, Cmd.none )
 
         FoldSide folded ->
+            -- The side is folded while a mail is beside the file, so opening it makes room.
             ( { model | sideFolded = folded }
+                |> (if folded then
+                        identity
+
+                    else
+                        foldLetter
+                   )
             , Ports.saveSetting
                 { name = "side"
                 , value =
@@ -412,6 +422,30 @@ step msg model =
 
         ShowAllOfMail orgId link ->
             ( MailScreen.showAll orgId link model, Cmd.none )
+
+        ToggleSearch orgId link ->
+            MailScreen.toggleSearch orgId link model
+
+        OlderInSearch orgId link ->
+            MailScreen.older orgId link model
+
+        SearchCame orgId query limit result ->
+            ( MailScreen.searched orgId query limit result model, Cmd.none )
+
+        ConnectSearch itemId query ->
+            ( MailScreen.keepSearch itemId query model, Cmd.none )
+
+        CloseMails ->
+            ( foldLetter model, Cmd.none )
+
+        WriteUnder orgId ->
+            ( withThought orgId (\item -> Selection.selectById item.id >> Editor.addSubtask) model, Cmd.none )
+
+        MakeToDo orgId ->
+            ( History.recordChange model (withThought orgId (\item now -> { now | items = Outline.setKeyword (Dry.indexOf item.id now.items) Outline.Todo now.items, status = "It is something to do now" }) model), Cmd.none )
+
+        Resized width ->
+            ( { model | wide = isWide width }, Cmd.none )
 
         Mailbox action ->
             MailboxScreen.act action model
@@ -775,6 +809,38 @@ itemsLoaded value model =
 
         ( Nothing, Just target ) ->
             FileActions.finishMerge target value model
+
+
+{-| Room for the file and a mail side by side.
+-}
+isWide : Int -> Bool
+isWide width =
+    width >= 1100
+
+
+{-| Fold the mail beside the file away. Those under their lines on a narrow screen stay.
+-}
+foldLetter : Model -> Model
+foldLetter model =
+    let
+        mail =
+            model.mail
+    in
+    if MailScreen.isBeside model then
+        { model | mail = { mail | unfolded = [] } }
+
+    else
+        model
+
+
+withThought : String -> (Outline.Item -> Model -> Model) -> Model -> Model
+withThought orgId change model =
+    case List.filter (.orgId >> (==) orgId) model.items of
+        item :: _ ->
+            change item model
+
+        [] ->
+            model
 
 
 onItem : (Outline.Item -> Model -> Model) -> Int -> Model -> Model

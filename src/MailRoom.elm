@@ -1,20 +1,21 @@
-module MailRoom exposing (State, Found(..), Reading, Unfolded, closed, mailCard, searchView, letterView, foldedView, beginning, contents, envelope, titleOf)
+module MailRoom exposing (State, Found(..), Reading, Unfolded, Search, Folding, closed, mailCard, searchView, letterView, foldedView, besideView, beginning, contents, dated, envelope, titleOf)
 
 {-| Mails beside a thought (OML0101): looking for one to link, and reading
 one, on a page of its own or unfolded under its thought (OML0102).
 
-@docs State, Found, Reading, Unfolded, closed, mailCard, searchView, letterView, foldedView, beginning, contents, envelope, titleOf
+@docs State, Found, Reading, Unfolded, Search, Folding, closed, mailCard, searchView, letterView, foldedView, besideView, beginning, contents, dated, envelope, titleOf
 
 -}
 
+import Due
 import Flora
 import Flowers.Button as Button
-import Html exposing (Html, button, div, h2, input, label, li, p, span, text, ul)
+import Html exposing (Html, button, div, h2, input, label, li, p, section, span, text, ul)
 import Html.Attributes as Attr
 import Html.Events as Events
 import Jmap.Client exposing (Session)
 import Jmap.Mail exposing (Letter, Mail)
-import Links exposing (MailLink)
+import Links exposing (MailLink, SearchLink)
 
 
 {-| `query` is what is typed while a mail is looked for. `session` is kept, so the
@@ -25,6 +26,7 @@ type alias State =
     , found : Found
     , reading : Maybe Reading
     , unfolded : List Unfolded
+    , searches : List Search
     , session : Maybe Session
     }
 
@@ -34,6 +36,7 @@ type Found
     | Looking
     | These (List Mail)
     | NoMail
+    | OnlyEmacs
     | NotThisTime String
 
 
@@ -59,14 +62,24 @@ type alias Unfolded =
     }
 
 
+{-| A search that is open under its thought, and how many mails it asked for.
+-}
+type alias Search =
+    { orgId : String
+    , query : String
+    , limit : Int
+    , found : Found
+    }
+
+
 closed : State
 closed =
-    { query = Nothing, found = Quiet, reading = Nothing, unfolded = [], session = Nothing }
+    { query = Nothing, found = Quiet, reading = Nothing, unfolded = [], searches = [], session = Nothing }
 
 
 {-| "Link a mail…", and the search it opens.
 -}
-searchView : { search : Maybe String -> msg, connect : Mail -> msg } -> List String -> State -> Html msg
+searchView : { search : Maybe String -> msg, connect : Mail -> msg, keep : String -> msg } -> List String -> State -> Html msg
 searchView on linked state =
     case state.query of
         Nothing ->
@@ -94,6 +107,15 @@ searchView on linked state =
                     _ ->
                         text ""
                 , p [ Attr.class "card-place", Attr.attribute "role" "status" ] [ text (said query state.found) ]
+                , case ( String.trim query, state.found ) of
+                    ( "", _ ) ->
+                        text ""
+
+                    ( _, These _ ) ->
+                        Button.view Button.Ghost [ Events.onClick (on.keep query) ] [ text "Link this search" ]
+
+                    _ ->
+                        text ""
                 , Button.view Button.Plain [ Events.onClick (on.search Nothing) ] [ text "Cancel" ]
                 ]
 
@@ -122,6 +144,9 @@ said query found =
 
         NoMail ->
             "No mail is offered here yet. The README says how to offer your Maildir."
+
+        OnlyEmacs ->
+            "This search says more than the app understands. Emacs can run it."
 
         NotThisTime why ->
             "Not this time: " ++ why ++ "."
@@ -250,68 +275,210 @@ beginning words =
         String.trimRight cut ++ "…"
 
 
-{-| The mails of one thought in a file, each a line that unfolds in place. `named`
-is False when the thought's own words are the mail's, so they are not said twice.
+{-| What foldedView can do, and how. `named` is False when the thought's own words are
+the link's, so they are not said twice. `beside` is True when an open mail is shown next
+to the file, and not under its line.
 -}
-foldedView : { toggle : MailLink -> msg, showAll : MailLink -> msg, named : Bool } -> String -> List MailLink -> State -> Html msg
+type alias Folding msg =
+    { toggle : MailLink -> msg
+    , showAll : MailLink -> msg
+    , search : SearchLink -> msg
+    , older : SearchLink -> msg
+    , named : Bool
+    , beside : Bool
+    , today : String
+    }
+
+
+{-| The mails and the searches of one thought, each a line that unfolds in place.
+-}
+foldedView : Folding msg -> String -> { mails : List MailLink, searches : List SearchLink } -> State -> Html msg
 foldedView on orgId links state =
     let
-        one link =
-            let
-                open =
-                    List.filter (\mail -> mail.orgId == orgId && mail.messageId == link.messageId) state.unfolded
-                        |> List.head
-            in
-            li []
-                (button
-                    [ Attr.class "mail-fold"
-                    , Attr.type_ "button"
-                    , Attr.attribute "aria-expanded"
-                        (if open == Nothing then
-                            "false"
+        named link =
+            if on.named then
+                link.label
 
-                         else
-                            "true"
-                        )
-                    , Events.onClick (on.toggle link)
-                    ]
-                    [ Flora.icon
-                        (if open == Nothing then
-                            "M10 7l5 5-5 5"
-
-                         else
-                            "M7 10l5 5 5-5"
-                        )
-                    , Flora.icon envelope
-                    , span []
-                        [ text
-                            (if on.named then
-                                link.label
-
-                             else
-                                "Read this mail"
-                            )
-                        ]
-                    ]
-                    :: (case open of
-                            Just mail ->
-                                [ letterBelow (on.showAll link) mail ]
-
-                            Nothing ->
-                                []
-                       )
-                )
+            else
+                "Read this mail"
     in
-    ul [ Attr.class "row-mails", Attr.attribute "aria-label" "Mails" ] (List.map one links)
+    ul [ Attr.class "row-mails", Attr.attribute "aria-label" "Mails" ]
+        (List.map (\link -> mailLine on (\mail -> dated on.today mail.from mail) orgId link [ text (named link) ] state) links.mails
+            ++ List.map (\link -> searchLine on orgId link state) links.searches
+        )
 
 
-letterBelow : msg -> Unfolded -> Html msg
-letterBelow showAll mail =
+line : Bool -> msg -> String -> List (Html msg) -> Html msg
+line open msg drawing words =
+    button
+        [ Attr.class "mail-fold"
+        , Attr.type_ "button"
+        , Attr.attribute "aria-expanded"
+            (if open then
+                "true"
+
+             else
+                "false"
+            )
+        , Events.onClick msg
+        ]
+        [ Flora.icon
+            (if open then
+                "M7 10l5 5 5-5"
+
+             else
+                "M10 7l5 5-5 5"
+            )
+        , Flora.icon drawing
+        , span [ Attr.class "mail-words" ] words
+        ]
+
+
+{-| `say` tells who an open mail is from, when its line does not.
+-}
+mailLine : Folding msg -> (Mail -> String) -> String -> MailLink -> List (Html msg) -> State -> Html msg
+mailLine on say orgId link words state =
+    let
+        open =
+            List.filter (\mail -> mail.orgId == orgId && mail.messageId == link.messageId) state.unfolded
+                |> List.head
+    in
+    li [ Attr.classList [ ( "is-beside", on.beside && open /= Nothing ) ] ]
+        (line (open /= Nothing) (on.toggle link) envelope words
+            :: (case ( on.beside, open ) of
+                    ( False, Just mail ) ->
+                        [ letterBelow say (on.showAll link) mail ]
+
+                    _ ->
+                        []
+               )
+        )
+
+
+searchLine : Folding msg -> String -> SearchLink -> State -> Html msg
+searchLine on orgId link state =
+    let
+        open =
+            List.filter (\one -> one.orgId == orgId && one.query == link.query) state.searches
+                |> List.head
+
+        quietly words =
+            p [ Attr.class "mail-word", Attr.attribute "role" "status" ] [ text words ]
+
+        name =
+            if on.named then
+                link.label
+
+            else
+                "Show these mails"
+
+        inner search =
+            case search.found of
+                These found ->
+                    let
+                        mails =
+                            List.filter Jmap.Mail.isLinkable found
+                    in
+                    [ ul [ Attr.class "row-mails" ]
+                        (List.map
+                            (\mail ->
+                                mailLine on
+                                    (\_ -> "")
+                                    orgId
+                                    { messageId = mail.messageId, label = titleOf mail }
+                                    [ span [] [ text (titleOf mail) ], span [ Attr.class "mail-who" ] [ text (dated on.today mail.from mail) ] ]
+                                    state
+                            )
+                            mails
+                        )
+                    , if List.isEmpty mails then
+                        quietly "No mail fits just now."
+
+                      else if List.length found == search.limit then
+                        div [ Attr.class "mail-word" ] [ Button.view Button.Ghost [ Events.onClick (on.older link) ] [ text "Show older ones" ] ]
+
+                      else
+                        text ""
+                    ]
+
+                other ->
+                    [ quietly (said link.query other) ]
+    in
+    li [ Attr.classList [ ( "is-search", open /= Nothing ) ] ]
+        (line (open /= Nothing) (on.search link) lens [ text name ]
+            :: (open |> Maybe.map inner |> Maybe.withDefault [])
+        )
+
+
+lens : String
+lens =
+    "M11 5a6 6 0 1 0 0 12a6 6 0 0 0 0-12zM15.500 15.500L20 20"
+
+
+{-| Who a mail is from, and its day in words: "Sam, 21 December".
+-}
+dated : String -> String -> Mail -> String
+dated today who mail =
+    String.join ", "
+        (List.filter ((/=) "")
+            [ who
+            , if mail.day == "" then
+                ""
+
+              else
+                Due.dayMonth today mail.day
+            ]
+        )
+
+
+{-| An open mail beside the file, on a wide screen (mockup 70). `write` and `todo` are
+for the thought that links to it, when there is one.
+-}
+besideView : { close : msg, write : Maybe msg, todo : Maybe msg } -> Html msg -> String -> String -> Unfolded -> Html msg
+besideView on flower today label mail =
+    let
+        ( title, who ) =
+            case mail.letter of
+                Just (Ok (Just letter)) ->
+                    ( titleOf letter.mail, dated today letter.mail.from letter.mail )
+
+                _ ->
+                    ( label, "" )
+
+        offer kind msg words =
+            case msg of
+                Just does ->
+                    Button.view kind [ Events.onClick does ] [ text words ]
+
+                Nothing ->
+                    text ""
+    in
+    section [ Attr.class "mail-beside", Attr.attribute "aria-label" "The mail" ]
+        [ div [ Attr.class "mail-beside-head" ]
+            [ div []
+                [ h2 [] [ text title ]
+                , p [ Attr.class "flower-meta" ] [ text who ]
+                ]
+            , Button.view Button.Ghost [ Events.onClick on.close ] [ text "Close" ]
+            ]
+        , div [ Attr.class "mail-beside-words" ] (contents True mail.letter)
+        , div [ Attr.class "mail-beside-foot" ]
+            [ div [ Attr.class "mail-beside-choices" ]
+                [ offer Button.Primary on.write "Write a thought under it"
+                , offer Button.Ghost on.todo "Make it something to do"
+                ]
+            , flower
+            ]
+        ]
+
+
+letterBelow : (Mail -> String) -> msg -> Unfolded -> Html msg
+letterBelow say showAll mail =
     let
         ( who, long ) =
             case mail.letter of
                 Just (Ok (Just letter)) ->
-                    ( whoAndWhen letter.mail, beginning letter.words /= letter.words )
+                    ( say letter.mail, beginning letter.words /= letter.words )
 
                 _ ->
                     ( "", False )

@@ -117,7 +117,14 @@ Otherwise the keys mean what they always mean.
 -}
 normalKey : String -> Model -> ( Model, Cmd Msg )
 normalKey key model =
-    if key == "Escape" && model.results /= Nothing then
+    if key == "Escape" && MailScreen.isBeside model && not (List.isEmpty model.mail.unfolded) then
+        let
+            mail =
+                model.mail
+        in
+        ( { model | mail = { mail | unfolded = [] } }, Cmd.none )
+
+    else if key == "Escape" && model.results /= Nothing then
         ( { model | results = Nothing }, Cmd.none )
 
     else if key == "Escape" && model.zoomed /= Nothing then

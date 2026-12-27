@@ -16,6 +16,7 @@ import DebugView
 import Due
 import Earlier
 import Editor
+import Files
 import FilesRoom
 import Flora
 import Flowers.Button as Button
@@ -32,6 +33,7 @@ import Json.Decode as Decode
 import Keys
 import Links
 import MailRoom
+import MailScreen
 import MailboxRoom
 import Model exposing (Filter(..), Mode(..), Model, Msg(..), Part(..))
 import Outline exposing (Item, isDone)
@@ -52,6 +54,14 @@ import WhereWasI
 
 view : Model -> Html Msg
 view model =
+    let
+        beside =
+            if MailScreen.isBeside model then
+                List.head model.mail.unfolded
+
+            else
+                Nothing
+    in
     div [ Attr.classList [ ( "app", True ), ( "app-files", model.tending && not model.resting && not model.folderOpen && not model.gardenOpen && not model.serverOpen && model.thread == Nothing && model.soon == Nothing && not model.mailbox.open ), ( "app-book", model.resting && model.book ) ] ]
         [ TopBar.view []
             [ div [ Attr.class "brand" ]
@@ -85,7 +95,7 @@ view model =
             Html.main_ [ Attr.class "todo-panel" ]
                 [ MailboxRoom.view
                     { act = Mailbox
-                    , place = Garden.placeView (MailboxRoom.PutIn >> Mailbox) "Where should it live?" { model | fileName = "" }
+                    , place = Garden.placeWith (todayFirst model) (MailboxRoom.PutIn >> Mailbox) "Where should it live?" { model | fileName = "" }
                     }
                     (Due.today model.zone model.nowMillis)
                     model.mailbox
@@ -149,8 +159,8 @@ view model =
             Html.main_ [ Attr.class "todo-panel" ] [ catchView model, gardenLine model ]
 
           else
-            Html.main_ [ Attr.classList [ ( "todo-panel", True ), ( "files", True ), ( "is-folded", model.sideFolded ) ] ]
-                [ FilesRoom.side model
+            Html.main_ [ Attr.classList [ ( "todo-panel", True ), ( "files", True ), ( "is-folded", model.sideFolded || beside /= Nothing ), ( "has-beside", beside /= Nothing ) ] ]
+                [ FilesRoom.side { model | sideFolded = model.sideFolded || beside /= Nothing }
                 , div [ Attr.class "files-main" ]
                     [ filesHead model
                     , listOrResults model
@@ -167,8 +177,51 @@ view model =
                       else
                         keyHelp model
                     ]
+                , beside |> Maybe.map (besideFile model) |> Maybe.withDefault (text "")
                 ]
         ]
+
+
+{-| Today's page, as a place for a mail.
+-}
+todayFirst : Model -> List ( String, String )
+todayFirst model =
+    [ ( Files.pageOf (Due.today model.zone model.nowMillis), "Today's page" ) ]
+
+
+{-| The open mail beside the file. What it offers is for a thought that links to this very
+mail, and not for one whose search found it.
+-}
+besideFile : Model -> MailRoom.Unfolded -> Html Msg
+besideFile model mail =
+    let
+        thought =
+            List.filter (\item -> item.orgId == mail.orgId) model.items |> List.head
+
+        link =
+            thought
+                |> Maybe.map (\item -> Links.mails (item.title ++ "\n" ++ item.description))
+                |> Maybe.withDefault []
+                |> List.filter (\one -> one.messageId == mail.messageId)
+                |> List.head
+
+        offer msg =
+            Maybe.map (\_ -> msg) link
+    in
+    MailRoom.besideView
+        { close = CloseMails
+        , write = offer (WriteUnder mail.orgId)
+        , todo =
+            if Maybe.map .keyword thought == Just Outline.Note then
+                offer (MakeToDo mail.orgId)
+
+            else
+                Nothing
+        }
+        (Flora.flower False (Garden.flowerOf mail.orgId))
+        (Due.today model.zone model.nowMillis)
+        (link |> Maybe.map .label |> Maybe.withDefault "Mail")
+        mail
 
 
 {-| The file's name, and which thoughts to show.
@@ -618,10 +671,16 @@ todoRow : Model -> Int -> Item -> Html Msg
 todoRow model index item =
     let
         inTitle =
-            Links.mails item.title
+            List.length (Links.mails item.title) + List.length (Links.searches item.title)
 
         mails =
             Links.mails (item.title ++ "\n" ++ item.description)
+
+        searches =
+            Links.searches (item.title ++ "\n" ++ item.description)
+
+        count =
+            List.length mails + List.length searches
     in
     li
         [ Attr.classList
@@ -630,7 +689,7 @@ todoRow model index item =
             , ( "is-match", isMatch model item )
             , ( "is-done", isDone item )
             , ( "is-doing", item.keyword == Outline.Doing )
-            , ( "has-mails", not (List.isEmpty mails) )
+            , ( "has-mails", count > 0 )
             ]
         , Attr.style "padding-left" (indent item.level)
         , Attr.attribute "data-id" (String.fromInt item.id)
@@ -649,14 +708,14 @@ todoRow model index item =
         , branchButtons model item
         , tagChips item
         , progressBadge model item
-        , if List.isEmpty mails then
+        , if count == 0 then
             text ""
 
           else
             MailRoom.foldedView
-                { toggle = ToggleMail item.orgId, showAll = ShowAllOfMail item.orgId, named = List.length mails > 1 || List.isEmpty inTitle }
+                (Garden.folding model item.orgId (count > 1 || inTitle == 0))
                 item.orgId
-                mails
+                { mails = mails, searches = searches }
                 model.mail
         ]
 
@@ -702,7 +761,17 @@ descriptionLines item =
         []
 
     else
-        [ span [ Attr.class "todo-description" ] [ text (Links.display words) ] ]
+        [ span [ Attr.class "todo-description" ]
+            [ text
+                -- The kept words of a mail can be long, and are whole on the thought's own page.
+                (if String.contains "#+begin_quote" (String.toLower words) then
+                    MailRoom.beginning (Links.shown words)
+
+                 else
+                    Links.shown words
+                )
+            ]
+        ]
 
 
 indent : Int -> String

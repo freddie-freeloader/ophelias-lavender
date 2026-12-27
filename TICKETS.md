@@ -184,6 +184,9 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 | OML0101 | Link a mail to a thought, and read it there, from a Maildir or a JMAP server |
 | OML0102 | Unfold a linked mail under its thought, in the file |
 | OML0103 | Your mailbox as an outline, and a mail put in a file from there |
+| OML0104 | A search in your mail that lives in a file |
+| OML0105 | A mail beside its file on a wide screen |
+| OML0106 | A mail put in a file as something to do, with its words, or on today's page |
 
 ### Capture 🫧
 
@@ -590,3 +593,45 @@ A folder keeps its own name, so an archive is "Archive" and not "Kept" as in the
 Symbolic links in a Maildir are not followed: they could offer more mail to the tailnet than the folder that was named.
 
 **Files:** `jmap-stub/src/mail.rs`, `src/Jmap/Mail.elm`, `src/MailboxRoom.elm`, `src/MailboxScreen.elm`, `e2e/mailbox.spec.js`
+
+## OML0104: A search that lives in a file
+
+**Type:** Feature · **Status:** Done
+
+Mockup 69.
+
+**Acceptance**
+- `[[mu4e:query:…][words]]` has a line of its own that unfolds to the newest three mails, and older ones when asked. It looks anew each time.
+- **Link this search** makes one from what was typed under **Link a mail…**.
+- Words, `from:`, `to:` and `subject:` are understood, and must all fit. Anything else is not guessed at: the app says that Emacs can run it.
+- On a Maildir, a plain word is looked for in the subject and the sender. mu4e looks in the whole mail, so it can find more.
+
+**Files:** `src/Links.elm`, `src/Jmap/Mail.elm`, `src/MailRoom.elm`, `src/MailScreen.elm`, `jmap-stub/src/mail.rs`, `e2e/mailfile.spec.js`
+
+## OML0105: A mail beside its file
+
+**Type:** Feature · **Status:** Done
+
+Mockup 70.
+
+**Acceptance**
+- From 1100 pixels on, a linked mail opens beside the file, one at a time, and the side folds meanwhile. On a narrower screen it unfolds under its line.
+- **Write a thought under it** and **Make it something to do** act on the thought that links to the mail. A mail found by a search does not offer them.
+- **Close**, `Esc`, its line, or opening the side puts it away.
+
+**Files:** `src/MailRoom.elm`, `src/MailScreen.elm`, `src/View.elm`, `src/Main.elm`, `app.css`
+
+## OML0106: Something to do, and the mail's words
+
+**Type:** Feature · **Status:** Done
+
+The rest of mockup 67.
+
+**Acceptance**
+- **Put it in a file** offers **Make it something to do**, **Keep its words too** and **Today's page**.
+- The words are kept as an org quote. Nothing in a mail can become a heading, a drawer, a date or a link in the file.
+- A file shows the beginning of long words; the thought's own page shows them all.
+
+One tap on a file puts the mail there, without the second button of the mockup, since **Undo** follows.
+
+**Files:** `src/MailboxRoom.elm`, `src/MailboxScreen.elm`, `src/Links.elm`, `src/Garden.elm`

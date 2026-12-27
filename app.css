@@ -612,6 +612,45 @@
   color: var(--lilac);
 }
 
+.mail-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mail-who,
+.mail-word {
+  color: var(--color-ink-soft);
+  font-size: 0.9rem;
+}
+
+.mail-word {
+  margin: 4px 0 8px 28px;
+}
+
+.mail-word .btn {
+  min-height: 44px;
+}
+
+/* A search that is open holds its mails together (OML0104, mockup 69). */
+.is-search {
+  padding-bottom: 6px;
+  border-radius: 18px;
+  background: var(--color-sheet);
+}
+
+.is-search .mail-fold {
+  padding: 4px 8px 4px 6px;
+}
+
+.is-search .mail-letter {
+  background: var(--color-paper);
+}
+
+.is-cursor .is-search {
+  background: color-mix(in srgb, var(--color-paper) 45%, var(--color-sheet));
+}
+
 .mail-letter {
   display: flex;
   flex-direction: column;
@@ -703,6 +742,27 @@
 
 .mailbox .btn {
   min-height: 44px;
+}
+
+.mailbox-ticks {
+  display: flex;
+  flex-direction: column;
+}
+
+.mailbox-tick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.mailbox-tick input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: #7fb596;
 }
 
 .mailbox-put {
@@ -2268,6 +2328,89 @@ body {
 
 .app-files .files-main {
   padding: 3rem 0 2rem;
+}
+
+/* A mail beside its file, on a wide screen (OML0105, mockup 70). */
+.app-files .files.has-beside {
+  grid-template-columns: 6.25rem minmax(0, 1fr) minmax(0, 1.25fr);
+  column-gap: 2rem;
+}
+
+.mail-beside {
+  position: sticky;
+  top: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: calc(100vh - 3rem);
+  min-height: 24rem;
+  margin: 1.5rem 1.5rem 1.5rem 0;
+  padding: 2.5rem 2.75rem 2rem;
+  border-radius: 32px;
+  background: var(--color-sheet);
+}
+
+.mail-beside-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.mail-beside h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 1.9rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.mail-beside .btn {
+  flex: none;
+  min-height: 44px;
+}
+
+.mail-beside .flower-meta {
+  margin: 8px 0 0;
+}
+
+.mail-beside-words {
+  flex: 1;
+  min-height: 0;
+  margin-top: 1.5rem;
+  overflow-y: auto;
+}
+
+.mail-beside-words .note-body {
+  max-width: 34rem;
+  margin: 0;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.mail-beside-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 1rem;
+}
+
+.mail-beside-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.mail-beside-foot .flower {
+  flex: none;
+  height: 7rem;
+}
+
+.is-beside > .mail-fold {
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  background: var(--color-info-bg);
 }
 
 .files-head h2 {
