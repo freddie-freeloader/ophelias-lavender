@@ -120,6 +120,7 @@ subscriptions _ =
         , Ports.draftLoaded DraftLoaded
         , Ports.debugLoaded DebugLoaded
         , Ports.searchResults SearchResults
+        , Ports.threadFound ThreadFound
         , Ports.backlinksFound BacklinksFound
         , Ports.linkedFound LinkedFound
         , Ports.bookLoaded BookLoaded
@@ -159,6 +160,46 @@ selectPending model =
 
         Nothing ->
             model
+
+
+{-| From a thread to the thought itself. A dried one opens in the book.
+-}
+goToThought : Store.ThreadHit -> Model -> ( Model, Cmd Msg )
+goToThought hit model =
+    if hit.dried then
+        if hit.file == model.fileName then
+            ( Rooms.openShelved hit.id { model | resting = True } |> Maybe.withDefault model, Cmd.none )
+
+        else
+            ( { model | pendingShow = Just (ShowFlower hit.id) }, Ports.loadStored hit.file )
+
+    else
+        updateShown (OpenHit hit.file hit.id) model
+
+
+{-| A saved file has loaded, to be shown.
+-}
+itemsArrived : Decode.Value -> Model -> ( Model, Cmd Msg )
+itemsArrived value model =
+    let
+        ( loaded, cmd ) =
+            loadedSaved value model
+    in
+    case model.pendingShow of
+        Just show ->
+            let
+                shown =
+                    Rooms.showLoaded show loaded
+            in
+            case shown.flower of
+                Just id ->
+                    Trail.openFlowerAt id shown
+
+                Nothing ->
+                    ( shown, cmd )
+
+        Nothing ->
+            ( selectPending loaded, Cmd.batch [ cmd, Ports.loadDraft loaded.fileName ] )
 
 
 {-| `:find text`: search every saved file. The hits arrive on `SearchResults`.
@@ -306,7 +347,17 @@ keepAppend before after =
 -}
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
-    if model.menuOpen && isKey msg then
+    if model.thread /= Nothing && isKey msg then
+        -- The keys wait while a thread is open; Esc closes it.
+        ( if msg == KeyPressed "Escape" then
+            { model | thread = Nothing }
+
+          else
+            model
+        , Cmd.none
+        )
+
+    else if model.menuOpen && isKey msg then
         -- The keys wait while the menu is open; only Esc closes it.
         ( { model | menuOpen = msg /= KeyPressed "Escape" }, Cmd.none )
 
@@ -610,6 +661,19 @@ leavesTyping msg before =
         ClickedDone ->
             typingNow
 
+        -- The thumb bar ends a thought too, and so does Enter in Files.
+        Thumb Model.Finish ->
+            typingNow
+
+        Thumb Model.Next ->
+            typingNow
+
+        Thumb (Model.Tap _) ->
+            typingNow
+
+        KeyPressed "Enter" ->
+            typingNow && before.tending
+
         KeyPressed "Escape" ->
             case before.mode of
                 Insert ->
@@ -739,32 +803,19 @@ step msg model =
 
         ItemsLoaded value ->
             case ( model.pendingRefile, model.pendingMerge ) of
+                ( Nothing, Nothing ) ->
+                    case model.pendingBring of
+                        Just ( source, id ) ->
+                            Refile.finishBring source id value model
+
+                        Nothing ->
+                            itemsArrived value model
+
                 ( Just ( target, id ), _ ) ->
                     Refile.finishRefile target id value model
 
                 ( Nothing, Just target ) ->
                     FileActions.finishMerge target value model
-
-                ( Nothing, Nothing ) ->
-                    let
-                        ( loaded, cmd ) =
-                            loadedSaved value model
-                    in
-                    case model.pendingShow of
-                        Just show ->
-                            let
-                                shown =
-                                    Rooms.showLoaded show loaded
-                            in
-                            case shown.flower of
-                                Just id ->
-                                    Trail.openFlowerAt id shown
-
-                                Nothing ->
-                                    ( shown, cmd )
-
-                        Nothing ->
-                            ( selectPending loaded, Cmd.batch [ cmd, Ports.loadDraft loaded.fileName ] )
 
         -- After a move to another file, the way back is the one `u` takes.
         Thumb Model.Undo ->
@@ -1141,6 +1192,43 @@ step msg model =
 
         CloseResults ->
             ( { model | results = Nothing }, Cmd.none )
+
+        OpenThread tag ->
+            ( { model | thread = Just { tag = tag, hits = Nothing, chosen = Nothing, before = Nothing }, thumb = Nothing, thumbDone = Nothing }
+            , Ports.findThread tag
+            )
+
+        ThreadFound value ->
+            case Decode.decodeValue Store.threadDecoder value of
+                Ok hits ->
+                    ( { model | thread = Maybe.map (\thread -> { thread | hits = Just hits }) model.thread }, Cmd.none )
+
+                Err _ ->
+                    ( { model | thread = Nothing, status = "Could not gather the thread" }, Cmd.none )
+
+        ChooseInThread chosen ->
+            ( { model | thread = Maybe.map (\thread -> { thread | chosen = chosen }) model.thread }, Cmd.none )
+
+        CloseThread ->
+            ( { model | thread = Nothing }, Cmd.none )
+
+        GoToThought hit ->
+            goToThought hit { model | thread = Nothing }
+
+        BringThought file id ->
+            ( { model
+                | pendingBring = Just ( file, id )
+                , thread = Maybe.map (\thread -> { thread | chosen = Nothing }) model.thread
+              }
+            , Ports.loadStored file
+            )
+
+        UndoBring ->
+            let
+                ( undone, cmd ) =
+                    undoOrTakeBack model
+            in
+            ( { undone | thread = Maybe.map (\thread -> { thread | hits = thread.before, before = Nothing }) model.thread }, cmd )
 
         ClickedDone ->
             case model.mode of

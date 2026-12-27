@@ -1,7 +1,7 @@
 port module Ports exposing
     ( saveBackup, gatherFiles, filesGathered, incomingWanted, incomingDone, gardenDo, gardenState, gardenGathered, joinGarden, syncGathered, syncPlanned, syncApply, syncApplied, folderDo, folderState, composeWanted, composed, bookLoaded, requestBook, pagesLoaded, requestPages, download, saveItems, loadStored, itemsLoaded, filesLoaded, requestDebug, debugLoaded
     , saveDraft, loadDraft, draftLoaded, fieldCursor, linkedTo, linkedFound
-    , backlinksFound, backlinksOf, deleteFile, findTag, forgetServer, notesRead, saveServer, saveSetting, searchAll, searchResults, serverStored
+    , backlinksFound, backlinksOf, deleteFile, findTag, findThread, forgetServer, notesRead, saveServer, saveSetting, searchAll, searchResults, serverStored, threadFound
     )
 
 {-| Everything the app sends to or receives from the page's JavaScript.
@@ -180,6 +180,14 @@ port forgetServer : () -> Cmd msg
 {-| What is stored now: the address, the mail address and the `Authorization` header.
 -}
 port serverStored : (Decode.Value -> msg) -> Sub msg
+
+
+{-| The thread of a tag, dried thoughts too, answered on `threadFound`.
+-}
+port findThread : String -> Cmd msg
+
+
+port threadFound : (Decode.Value -> msg) -> Sub msg
 
 
 {-| Search every saved file for a text. The hits come back on `searchResults`.

@@ -39,6 +39,7 @@ import ServerRoom
 import Set
 import Starters
 import Store
+import Thread
 import Thumb
 import Time
 import Timestamp
@@ -47,7 +48,7 @@ import WhereWasI
 
 view : Model -> Html Msg
 view model =
-    div [ Attr.classList [ ( "app", True ), ( "app-files", model.tending && not model.resting && not model.folderOpen && not model.gardenOpen && not model.serverOpen ), ( "app-book", model.resting && model.book ) ] ]
+    div [ Attr.classList [ ( "app", True ), ( "app-files", model.tending && not model.resting && not model.folderOpen && not model.gardenOpen && not model.serverOpen && model.thread == Nothing ), ( "app-book", model.resting && model.book ) ] ]
         [ TopBar.view []
             [ div [ Attr.class "brand" ]
                 [ div [ Attr.class "brand-copy" ]
@@ -75,6 +76,10 @@ view model =
                     }
                     { form = model.serverForm, passwordKept = model.jmapAuth /= "", answer = model.serverAnswer }
                 ]
+
+          else if model.thread /= Nothing && not model.folderOpen && not model.gardenOpen then
+            Html.main_ [ Attr.class "todo-panel" ]
+                [ model.thread |> Maybe.map (Thread.view model) |> Maybe.withDefault (text "") ]
 
           else if model.gardenOpen then
             Html.main_ [ Attr.class "todo-panel" ]
@@ -360,7 +365,7 @@ tagChips item =
 
     else
         span [ Attr.class "tags" ]
-            (List.map (\tag -> span [ Attr.class "tag" ] [ text ("#" ++ tag) ]) (String.split ":" item.tags))
+            (List.map Garden.tagButton (List.filter ((/=) "") (String.split ":" item.tags)))
 
 
 {-| The fold mark and the zoom mark, on a branch only.

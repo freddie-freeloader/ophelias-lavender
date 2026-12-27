@@ -100,7 +100,6 @@ Every device keeps a full copy; the Mac is where they meet. Mockups: boards 18 t
 | OML0016 | Feature | Conflict view when both sides changed a task |
 | OML0019 | Chore | CI: run `elm-test` and an `elm-format` check on push |
 | OML0085 | Chore | Try notes with a real org-roam folder |
-| OML0088 | Feature | Tap a tag to see its thoughts, dried ones too |
 
 ## Not checked yet 👀
 
@@ -118,6 +117,7 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 | --- | --- |
 | OML0096 | Tap a thought and edit it from a thumb bar, with the same places above the keyboard |
 | OML0097 | A phone keeps files and the rest behind the file's name, in one calm menu |
+| OML0088 | Tap a tag to open its thread: its thoughts from every page, dried ones too |
 | OML0098 | Move a thought by touch: hold and drag, or up, down and to a file under More |
 
 ### Safe ground 🛟
@@ -479,15 +479,6 @@ A page's thoughts go to the new file as new tasks; any already synced stay behin
 
 **Acceptance**
 - After moving with arrow keys, `Esc` leaves the cursor where it was moved to.
-
-## OML0088: Tap a tag
-
-**Type:** Feature · **Status:** Open · **Depends on:** OML0044 (done)
-
-Tags are gathered with `:tag name` in Files only.
-
-**Acceptance**
-- Tapping a tag lists its thoughts, dried ones included.
 
 ## OML0089: Split `Main.elm`
 

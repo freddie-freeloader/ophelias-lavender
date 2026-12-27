@@ -1,5 +1,11 @@
 # Changelog 🌷
 
+## 0.42.10 · 2026-12-27
+
+- Tap a `#tag` to see its thoughts from every page, dried ones too, and bring
+  one to the page you are on.
+- A `#tag` now becomes a tag when you finish with **Done** or `Enter` too.
+
 ## 0.42.9 · 2026-12-26
 
 - On a phone, hold a thought to drag it: up, down, or sideways under another.

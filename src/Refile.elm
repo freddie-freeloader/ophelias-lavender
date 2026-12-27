@@ -1,8 +1,8 @@
-module Refile exposing (refileTo, finishRefile)
+module Refile exposing (refileTo, finishRefile, finishBring)
 
 {-| `:refile`: move a thought, with everything under it, to another file.
 
-@docs refileTo, finishRefile
+@docs refileTo, finishRefile, finishBring
 
 -}
 
@@ -183,6 +183,116 @@ finishRefile target id value model =
                 ( Thumb.sent ("Moved to " ++ target) updated
                 , Cmd.batch
                     [ Ports.saveItems (Store.encodeSave target targetPreamble (Set.fromList stored.folded) stored.dried targetItems targetLinks)
+                    , Ports.saveItems (Store.encodeSave updated.fileName updated.preamble updated.folded updated.dried updated.items updated.links)
+                    ]
+                )
+
+
+{-| The file a thought is brought from has loaded (from its thread): the thought and
+everything under it come to the end of this page. Undo takes it back, like a refile.
+-}
+finishBring : String -> Int -> Decode.Value -> Model -> ( Model, Cmd Msg )
+finishBring source id value model =
+    let
+        cleared =
+            { model | pendingBring = Nothing }
+    in
+    case Decode.decodeValue Store.storedDecoder value of
+        Err _ ->
+            ( { cleared | status = "Could not read " ++ source }, Cmd.none )
+
+        Ok stored ->
+            let
+                index =
+                    Dry.indexOf id stored.items
+            in
+            if stored.file /= source then
+                ( model, Cmd.none )
+
+            else if index < 0 then
+                ( { cleared | status = "That thought is gone" }, Cmd.none )
+
+            else
+                let
+                    block =
+                        Outline.subtree index stored.items
+
+                    oldIds =
+                        List.map .id block
+
+                    start =
+                        Store.nextIdAfter (model.items ++ Store.driedItems model.dried)
+
+                    newIds =
+                        List.range start (start + List.length block - 1)
+
+                    renumbered =
+                        List.map2 (\item newId -> { item | id = newId }) block newIds
+
+                    leaving =
+                        List.filterMap (\oldId -> Dict.get oldId stored.links) oldIds
+
+                    movedLinks =
+                        List.map2 Tuple.pair oldIds newIds
+                            |> List.filterMap
+                                (\( oldId, newId ) ->
+                                    Dict.get oldId stored.links |> Maybe.map (\link -> ( newId, link ))
+                                )
+                            |> Dict.fromList
+
+                    ( preamble, usable ) =
+                        Sync.carried { from = stored.preamble, to = model.preamble } movedLinks model.links
+
+                    links =
+                        Dict.union usable
+                            (Dict.filter (\key link -> key >= 0 || not (List.any (\gone -> gone.remoteId == link.remoteId) leaving)) model.links)
+
+                    record =
+                        { target = source
+                        , targetItems = stored.items
+                        , targetLinks = stored.links
+                        , targetPreamble = stored.preamble
+                        , targetFolded = stored.folded
+                        , targetDried = stored.dried
+                        , pageName = model.fileName
+                        , pageItems = model.items
+                        , pageLinks = model.links
+                        , pagePreamble = model.preamble
+                        , pageCapturing = model.capturing
+                        , pageDried = model.dried
+                        }
+
+                    sourceLinks =
+                        Sync.movedAway leaving (Dict.filter (\key _ -> not (List.member key oldIds)) stored.links)
+
+                    arrived hit =
+                        if hit.file == source && not hit.dried then
+                            List.map2 Tuple.pair oldIds newIds
+                                |> List.filter (\( oldId, _ ) -> oldId == hit.id)
+                                |> List.head
+                                |> Maybe.map (\( _, newId ) -> { hit | file = model.fileName, id = newId })
+                                |> Maybe.withDefault hit
+
+                        else
+                            hit
+
+                    updated =
+                        History.clear
+                            { cleared
+                                | items = model.items ++ Outline.rebase 1 renumbered
+                                , links = links
+                                , preamble = preamble
+                                , appended = Just record
+                                , thread =
+                                    Maybe.map
+                                        (\thread -> { thread | before = thread.hits, hits = Maybe.map (List.map arrived) thread.hits })
+                                        model.thread
+                                , status = ""
+                            }
+                in
+                ( updated
+                , Cmd.batch
+                    [ Ports.saveItems (Store.encodeSave source stored.preamble (Set.fromList stored.folded) stored.dried (Outline.deleteSubtree index stored.items) sourceLinks)
                     , Ports.saveItems (Store.encodeSave updated.fileName updated.preamble updated.folded updated.dried updated.items updated.links)
                     ]
                 )

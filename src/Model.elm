@@ -188,6 +188,10 @@ type alias Model =
     , folded : Set Int
     , zoomed : Maybe Int
     , results : Maybe Store.Results
+
+    -- The page of one tag, and a thought on its way from there to this page.
+    , thread : Maybe Store.Thread
+    , pendingBring : Maybe ( String, Int )
     , pendingSelect : Maybe Int
     , draftFile : String
     , draftText : String
@@ -341,6 +345,13 @@ type Msg
     | ZoomClicked Int
     | ClearZoom
     | OpenHit String Int
+    | OpenThread String
+    | ThreadFound Decode.Value
+    | ChooseInThread (Maybe ( String, Int ))
+    | GoToThought Store.ThreadHit
+    | BringThought String Int
+    | UndoBring
+    | CloseThread
     | CloseResults
     | ClickedDone
     | KeepWriting
@@ -422,6 +433,8 @@ initialModel =
     , folded = Set.empty
     , zoomed = Nothing
     , results = Nothing
+    , thread = Nothing
+    , pendingBring = Nothing
     , pendingSelect = Nothing
     , draftFile = ""
     , draftText = ""

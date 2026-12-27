@@ -683,6 +683,45 @@ export async function taggedAcross(tag: string): Promise<SearchHit[]> {
   }
 }
 
+/** A thought on a tag's thread. */
+export interface ThreadHit {
+  file: string;
+  id: number;
+  title: string;
+  keyword: string;
+  dried: boolean;
+}
+
+/**
+ * The thread of a tag: its thoughts in every file, the dried ones too, in the order
+ * they are kept. Waits for the saves already queued. Call after `openStore`.
+ */
+export async function threadOf(tag: string): Promise<ThreadHit[]> {
+  await writes;
+  const conn = requireConnection();
+  const pattern = `%:${tag.replace(/[\\%_]/g, "\\$&")}:%`;
+  const statement = await conn.prepare(
+    `SELECT file, id, title, keyword, false AS dried, pos FROM outlines
+       WHERE (':' || tags || ':') LIKE ? ESCAPE '\\'
+     UNION ALL
+     SELECT file, id, title, keyword, true AS dried, pos FROM dried
+       WHERE (':' || tags || ':') LIKE ? ESCAPE '\\'
+     ORDER BY file, pos LIMIT 200`,
+  );
+  try {
+    const rows = (await statement.query(pattern, pattern)).toArray();
+    return rows.map((row) => ({
+      file: String(row.file),
+      id: Number(row.id),
+      title: String(row.title),
+      keyword: String(row.keyword),
+      dried: Boolean(row.dried),
+    }));
+  } finally {
+    await statement.close();
+  }
+}
+
 /** A thought that links to the one with this org id, and whether it is folded shut. */
 export interface BacklinkHit {
   file: string;

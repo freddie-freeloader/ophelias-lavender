@@ -1,5 +1,5 @@
 module Store exposing
-    ( encodeStored, noLinks, PagePreview, Preview, previewsDecoder, Shelf, shelfDecoder, encodeItems, encodeSave, foldedIn, itemsDecoder, storedDecoder, filesDecoder, nextIdAfter, debugDecoder
+    ( ThreadHit, Thread, threadDecoder, encodeStored, noLinks, PagePreview, Preview, previewsDecoder, Shelf, shelfDecoder, encodeItems, encodeSave, foldedIn, itemsDecoder, storedDecoder, filesDecoder, nextIdAfter, debugDecoder
     , DebugInfo, Stored, TableRow, StoredFile
     , DriedBatch, Hit, Results, driedItems, hitsDecoder, linksDecoder
     )
@@ -9,7 +9,7 @@ module Store exposing
 The browser side (glue/src/store.ts) keeps the rows in DuckDB-WASM, which is
 persisted in OPFS. Elm only needs the JSON shape.
 
-@docs encodeStored, noLinks, PagePreview, Preview, previewsDecoder, Shelf, shelfDecoder, encodeItems, encodeSave, foldedIn, itemsDecoder, storedDecoder, filesDecoder, nextIdAfter, debugDecoder
+@docs ThreadHit, Thread, threadDecoder, encodeStored, noLinks, PagePreview, Preview, previewsDecoder, Shelf, shelfDecoder, encodeItems, encodeSave, foldedIn, itemsDecoder, storedDecoder, filesDecoder, nextIdAfter, debugDecoder
 @docs DebugInfo, Stored, TableRow, StoredFile
 
 -}
@@ -249,6 +249,40 @@ type alias Hit =
     , folded : Bool
     , dried : Bool
     }
+
+
+{-| A thought on a tag's thread.
+-}
+type alias ThreadHit =
+    { file : String
+    , id : Int
+    , title : String
+    , keyword : Keyword
+    , dried : Bool
+    }
+
+
+{-| The page of one tag. `hits` is Nothing while they are looked for, and `before`
+keeps them as they were when a thought was brought to this page, for Undo.
+-}
+type alias Thread =
+    { tag : String
+    , hits : Maybe (List ThreadHit)
+    , chosen : Maybe ( String, Int )
+    , before : Maybe (List ThreadHit)
+    }
+
+
+threadDecoder : Decoder (List ThreadHit)
+threadDecoder =
+    Decode.list
+        (Decode.map5 ThreadHit
+            (Decode.field "file" Decode.string)
+            (Decode.field "id" Decode.int)
+            (Decode.field "title" Decode.string)
+            (Decode.field "keyword" keywordDecoder)
+            (Decode.field "dried" Decode.bool)
+        )
 
 
 {-| A search over every saved file, and its hits so far.

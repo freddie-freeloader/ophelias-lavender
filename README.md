@@ -131,6 +131,8 @@ back** or `u` returns it), or **dry** it. **Bring it back**, or `u`, undoes a dr
 straight away.
 
 Write `[[tea shelf]]` to link to a thought of that name, and `#home` to tag one.
+Tap a tag to open its thread: every thought that carries it, from every page,
+with the dried ones at the end. From there, go to a thought or bring it here.
 Both settle when you stop typing. Typing `[[` offers the names of the page's thoughts:
 tap one, or choose with the arrows and `Enter`. `Esc` closes the list.
 

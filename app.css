@@ -689,7 +689,183 @@
 }
 
 .tag {
+  font: inherit;
   font-size: 0.8rem;
+  color: var(--color-ink-soft);
+  background: transparent;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  padding: 2px 10px;
+  cursor: pointer;
+}
+
+.tag:hover {
+  color: var(--color-ink);
+}
+
+.flower-meta .tag {
+  margin-left: 6px;
+}
+
+@media (pointer: coarse) {
+  .tag {
+    min-height: 44px;
+    padding: 0 12px;
+  }
+}
+
+/* The page of one tag (OML0088, mockups 48 and 50). */
+.thread {
+  width: 100%;
+  max-width: 32rem;
+  margin: 0 auto;
+  padding-bottom: 7rem;
+  font-family: var(--font-sans);
+}
+
+.thread-tag {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 1.9rem;
+  color: #d9cff0;
+  overflow-wrap: anywhere;
+}
+
+.thread-count,
+.thread-page h3 {
+  color: var(--color-ink-soft);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.thread-count {
+  margin: 4px 0 0;
+}
+
+.thread-page h3 {
+  margin: 18px 0 4px;
+}
+
+.thread-page ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* The ribbon the thoughts are strung on. */
+.bead {
+  position: relative;
+}
+
+.bead::before {
+  content: "";
+  position: absolute;
+  left: 24px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--color-line);
+}
+
+.bead button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bead button > :first-child {
+  background: var(--color-paper);
+  border-radius: 50%;
+}
+
+.bead.is-done span {
+  text-decoration: line-through;
+}
+
+.bead.is-dried::before {
+  display: none;
+}
+
+.bead.is-dried button {
+  border: 1px dashed var(--color-line);
+  color: var(--color-ink-soft);
+  margin-bottom: 4px;
+}
+
+.thread-back,
+.thread-done button,
+.thread-sheet button {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid var(--color-line);
+  border-radius: 24px;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.thread-back {
+  margin-top: 24px;
+}
+
+.thread-done,
+.thread-sheet {
+  position: fixed;
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  max-width: 32rem;
+  margin: 0 auto;
+  box-sizing: border-box;
+  border: 1px solid var(--color-line);
+  border-radius: 24px;
+  background: var(--color-sheet);
+  z-index: 20;
+}
+
+.thread-done {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 6px 6px 18px;
+}
+
+.thread-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  z-index: 21;
+}
+
+.thread-sheet p {
+  margin: 0 0 4px;
+  padding: 0 14px;
+  color: var(--color-ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.thread-sheet button {
+  text-align: left;
+}
+
+.thread-sheet .thread-close {
+  border-color: transparent;
+  text-align: center;
   color: var(--color-ink-soft);
 }
 

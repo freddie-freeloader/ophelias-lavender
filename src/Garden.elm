@@ -1,4 +1,4 @@
-module Garden exposing (placeView, clusters, flowerOf, gardenView, flowerView, pairKey, suggest)
+module Garden exposing (tagButton, placeView, clusters, flowerOf, gardenView, flowerView, pairKey, suggest)
 
 {-| The garden: the page's thoughts after Esc, as flowers. Each thought keeps the
 same flower, because the flower comes from its org id. Thoughts that link to each
@@ -8,7 +8,7 @@ A thought opened from the garden shows its words in large letters, what it is
 connected to, and what mentions it across all files. One similar thought may be
 suggested, gently; "Not now" leaves that pair alone.
 
-@docs placeView, clusters, flowerOf, gardenView, flowerView, pairKey, suggest
+@docs tagButton, placeView, clusters, flowerOf, gardenView, flowerView, pairKey, suggest
 
 -}
 
@@ -19,6 +19,7 @@ import Flowers.Button as Button
 import Html exposing (Html, button, div, h2, h3, li, p, section, span, text, ul)
 import Html.Attributes as Attr
 import Html.Events as Events
+import Json.Decode as Decode
 import Links
 import Model exposing (Model, Msg(..))
 import Notes exposing (Note)
@@ -461,9 +462,9 @@ suggestionView model item =
                 ]
 
 
-{-| The day or file a thought is from, and its tags.
+{-| The day or file a thought is from, and its tags, which open their threads.
 -}
-metaLine : Model -> Item -> String
+metaLine : Model -> Item -> List (Html Msg)
 metaLine model item =
     let
         place =
@@ -475,16 +476,21 @@ metaLine model item =
 
             else
                 "In " ++ String.replace ".org" "" model.fileName
-
-        tags =
-            String.split ":" item.tags
-                |> List.filter ((/=) "")
-                |> List.map (\tag -> "#" ++ tag)
-                |> String.join " "
     in
-    [ place, tags ]
-        |> List.filter ((/=) "")
-        |> String.join " · "
+    text place
+        :: List.map tagButton (List.filter ((/=) "") (String.split ":" item.tags))
+
+
+{-| A tag to tap.
+-}
+tagButton : String -> Html Msg
+tagButton tag =
+    Html.button
+        [ Attr.type_ "button"
+        , Attr.class "tag"
+        , Events.stopPropagationOn "click" (Decode.succeed ( OpenThread tag, True ))
+        ]
+        [ text ("#" ++ tag) ]
 
 
 {-| Where to put one thought: a tap on a file, or a name for a new one.
@@ -639,7 +645,7 @@ thoughtView model item =
             [ div [ Attr.class "flower-arch" ] [ flowerEl item.orgId ]
             , div [ Attr.class "flower-detail" ]
                 [ h2 [ Attr.class "flower-big" ] [ text (Links.display item.title) ]
-                , p [ Attr.class "flower-meta" ] [ text (metaLine model item) ]
+                , p [ Attr.class "flower-meta" ] (metaLine model item)
                 , if Links.onlyLinks item.description then
                     text ""
 

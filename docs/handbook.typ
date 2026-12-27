@@ -107,6 +107,7 @@ Both appear only when you ask.
 - *Put it somewhere* moves thoughts into a file you name.
 - *Dry* a thought to press it into the book. `u` brings it back.
 - `[[tea shelf]]` links to a thought of that name. `#home` tags one. Typing `[[` offers names to choose from.
+- *Tap a tag* to open its thread: its thoughts from every page, dried ones too.
 
 A new thought is just a note. It becomes a TODO only if you make it one.
 
