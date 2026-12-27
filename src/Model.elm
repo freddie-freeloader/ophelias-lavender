@@ -18,6 +18,7 @@ import Jmap.Task exposing (TaskGet)
 import Json.Decode as Decode
 import Links
 import MailRoom
+import MailboxRoom
 import Notes exposing (Note)
 import Outline exposing (Item)
 import ServerRoom
@@ -170,6 +171,9 @@ type alias Model =
     , notes : List Note
     , noteQuery : Maybe String
     , mail : MailRoom.State
+
+    -- Your mailbox, on a screen of its own.
+    , mailbox : MailboxRoom.State
 
     -- The drop-down of names at `[[`: where the keys are, and the `[[` it was closed for.
     , nameAt : Int
@@ -334,6 +338,7 @@ type Msg
     | ToggleMail String Links.MailLink
     | MailUnfolded String String (Result (Maybe Http.Error) ( Session, Maybe Letter ))
     | ShowAllOfMail String Links.MailLink
+    | Mailbox MailboxRoom.Action
     | ShowWhereWasI Bool
     | PickUp String Int
     | WanderAsList Bool
@@ -443,6 +448,7 @@ initialModel =
     , notes = []
     , noteQuery = Nothing
     , mail = MailRoom.closed
+    , mailbox = MailboxRoom.closed
     , nameAt = 0
     , namesClosed = Nothing
     , jmapUrl = Jmap.Client.stubUrl

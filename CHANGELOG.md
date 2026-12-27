@@ -1,5 +1,11 @@
 # Changelog 🌷
 
+## Unreleased
+
+- **Mail** (in Files, the phone's menu, or `:mail`): your mailbox as an outline.
+  Folders, mails and the answers to them unfold in place, without counts or anything
+  marked as unread. **Put it in a file** adds a link to the mail as a thought, with **Undo**.
+
 ## 0.42.16 · 2026-12-27
 
 - In a file, a linked mail has its own line under the thought. Tap it, or press

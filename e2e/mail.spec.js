@@ -17,7 +17,7 @@ test('a mail is found, linked, read, and written as mu4e writes it', async ({ pa
   await page.getByRole('button', { name: 'Link a mail…' }).click();
   const field = page.getByRole('textbox', { name: 'Find a mail by its subject or sender' });
   // The newest first, and nothing from the trash.
-  await expect(page.locator('.mail-find .card-words')).toHaveText(['The soft lamp', 'Your Grüner Tee [order 7] is on its way']);
+  await expect(page.locator('.mail-find .card-words')).toHaveText(['The soft lamp', 'Your Grüner Tee [order 7] is on its way', 'Thank you for the tea']);
 
   await field.fill('jörg');
   await expect(page.locator('.mail-find .card-words')).toHaveText(['Your Grüner Tee [order 7] is on its way']);

@@ -214,7 +214,7 @@ a thought until it lifts, then drag it: up and down moves it, right tucks it in,
 left brings it out. A swipe without holding only scrolls. While writing, the bar sits above the keyboard with
 **Out**, **In**, **State**, **Next** and **Done**. A change offers **Undo**.
 
-On a narrow screen, tap the file's name for your files, the shared garden, the
+On a narrow screen, tap the file's name for your files, your mail, the shared garden, the
 task server, the Emacs folder and backups. The pencil goes back to writing.
 
 Editing a title or description uses its own vim modes: `h`/`l` move,
@@ -250,6 +250,7 @@ Type `:` then one of:
 | `:archive` | download this file's dried thoughts as an org archive |
 | `:tag name` | list the thoughts with that tag, from every file |
 | `:soon` | the thoughts with a day, from every file |
+| `:mail` | your mailbox, as an outline |
 | `:garden flowers` / `:garden list` | show the garden as flowers or as a plain list |
 | `:suggest on` / `:suggest off` | turn the "This sounds like" suggestion on or off |
 | `:debug` | show the state of the DuckDB store |
@@ -365,6 +366,12 @@ In a file, each linked mail has its own line under the thought. Tap it, or press
 unfold the mail right there. The words are asked for each time and are not saved: the
 file holds only the link. A long mail shows its beginning, with **Show all of it**.
 
+**Mail** in Files (or `:mail`) shows your whole mailbox as an outline. Folders, mails and
+the answers to a mail unfold where they are. With several accounts, the folders stand
+under their account. Trash, spam and empty folders are left out, and nothing is counted
+or marked as unread. **Put it in a file** adds a thought with the mail's link to the end
+of a file, or of a new one.
+
 The mail comes over JMAP from the first of these that offers it:
 
 1. **Your Maildir**, through the garden server. It is off until you name the folder
@@ -377,6 +384,7 @@ The mail comes over JMAP from the first of these that offers it:
    Run `./serve-tailnet.sh on` without a folder to stop offering it. The server has no
    login: while it is on, every device in your tailnet that can open the app can read
    that mail. Other websites cannot. Trash and spam folders are left out of the search.
+   Folders and mails that are only symbolic links are not followed.
 2. **Your task server**, if it has mail for your account, as kernoid does.
 
 A mail's subject becomes part of the thought, so it goes wherever the thought goes: the

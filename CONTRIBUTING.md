@@ -83,6 +83,7 @@ All modules are in `src/`. `./check-map.sh` checks that each one is named here.
 | `Sync`, `Syncing`, `Jmap/` | the sync rules, running a sync, and the JMAP client |
 | `ServerRoom`, `ServerScreen` | the task server's screen, and what happens on it |
 | `MailRoom`, `MailScreen` | mails beside a thought, and what happens with them; `Jmap/Mail` asks for them |
+| `MailboxRoom`, `MailboxScreen` | your mailbox as an outline, and what happens there |
 | `Day`, `FolderRoom`, `Notes` | the org-roam folder and its notes |
 | `Incoming`, `ReadBack` | reading Emacs edits back |
 | `SharedGarden`, `GardenRoom` | joining the shared garden |

@@ -139,7 +139,7 @@ On a narrow screen, *tap the file's name*. The pencil beside it goes back to wri
 
 #screens(("thumb.jpg", "A tapped thought"), ("menu.jpg", "The menu"))
 
-It holds *your files*, *your garden elsewhere* (shared garden, task server, Emacs folder, each with a word on how it is) and what *keeps it safe* (open an `.org` file, backups). *Done for now* is there too. Close it with *Close*, a tap outside, or `Esc`.
+It holds *your files*, *Soon* and *Mail*, *your garden elsewhere* (shared garden, task server, Emacs folder, each with a word on how it is) and what *keeps it safe* (open an `.org` file, backups). *Done for now* is there too. Close it with *Close*, a tap outside, or `Esc`.
 
 = On all your devices
 
@@ -189,6 +189,7 @@ On a wide screen the side of Files stays put while you write. Its arrow folds it
   [`:new` `:rename` `:delete`], [look after files],
   [`:keep` `:append` `:refile`], [put thoughts somewhere],
   [`:find` `:tag`], [look through every file],
+  [`:soon` `:mail`], [thoughts with a day, your mailbox],
   [`:clear` `:book` `:archive`], [dry, read, download dried],
   [`:w` `:jmap`], [download, sync tasks],
 )
@@ -206,6 +207,8 @@ A new folder is shown to you first: nothing is written until *Connect the folder
 *Emacs folder* saves each day to `daily/YYYY-MM-DD.org` (Chromium browsers; others can download a `.zip`). Edits from Emacs are read back when you come back to the app, after a change, or on *Sync now*, matched by `:ID:`, with the Emacs version kept as `.org.bak`.
 
 == Mails
+*Mail* in Files (or `:mail`) shows your mailbox as an outline: folders, mails and their answers unfold in place, with no counts. *Put it in a file* adds the mail's link as a thought.
+
 *Link a mail…* on an opened thought finds a mail by subject or sender. Read it under *Mails*, or tap its line in a file to unfold it there (`m`). The link is the one mu4e writes, `[[mu4e:msgid:…][Subject]]`, so Emacs opens it too. Mail is only ever read. It is off until you name the folder: `./serve-tailnet.sh on ~/Maildir`.
 
 == If something looks odd
@@ -262,6 +265,7 @@ A new folder is shown to you first: nothing is written until *Connect the folder
   [`Incoming`, `ReadBack`], [Emacs edits],
   [`Sync`, `Jmap/`], [the task server],
   [`MailRoom`, `Jmap/Mail`], [mails beside a thought],
+  [`MailboxRoom`], [the mailbox outline],
   [`glue/src/store.ts`], [the DuckDB store],
 )
 

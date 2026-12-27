@@ -1,0 +1,11 @@
+Message-ID: <thanks-1@example.test>
+In-Reply-To: <tea-1@shop.example>
+References: <tea-1@shop.example>
+From: tester@example.test
+To: =?utf-8?q?J=C3=B6rg_Teeladen?= <hello@shop.example>
+Subject: Thank you for the tea
+Date: Sun, 20 Dec 2026 18:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+How lovely, I will brew it tonight.

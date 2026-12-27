@@ -34,6 +34,7 @@ import History
 import Json.Decode as Decode
 import Keyboard
 import MailScreen
+import MailboxScreen
 import Model exposing (DebugPanel(..), Mode(..), Model, Msg(..), Part(..), Show(..), initialModel)
 import MsgKind
 import Notes
@@ -142,6 +143,15 @@ update msg model =
     else if model.soon /= Nothing && MsgKind.isKey msg then
         ( if msg == KeyPressed "Escape" then
             { model | soon = Nothing }
+
+          else
+            model
+        , Cmd.none
+        )
+
+    else if model.mailbox.open && MsgKind.isKey msg then
+        ( if msg == KeyPressed "Escape" then
+            MailboxScreen.escape model
 
           else
             model
@@ -269,20 +279,8 @@ step msg model =
             ( model, Cmd.none )
 
         ItemsLoaded value ->
-            case ( model.pendingRefile, model.pendingMerge ) of
-                ( Nothing, Nothing ) ->
-                    case model.pendingBring of
-                        Just ( source, id ) ->
-                            Refile.finishBring source id value model
-
-                        Nothing ->
-                            Opening.itemsArrived value model
-
-                ( Just ( target, id ), _ ) ->
-                    Refile.finishRefile target id value model
-
-                ( Nothing, Just target ) ->
-                    FileActions.finishMerge target value model
+            MailboxScreen.arrived value model
+                |> Maybe.withDefault (itemsLoaded value model)
 
         -- After a move to another file, the way back is the one `u` takes.
         Thumb Model.Undo ->
@@ -414,6 +412,9 @@ step msg model =
 
         ShowAllOfMail orgId link ->
             ( MailScreen.showAll orgId link model, Cmd.none )
+
+        Mailbox action ->
+            MailboxScreen.act action model
 
         Wandering on ->
             ( { model | wandering = on, picking = False }, Cmd.none )
@@ -597,7 +598,7 @@ step msg model =
             ( { model | pickedFile = name }, Cmd.none )
 
         CancelAddToFile ->
-            ( { model | picking = False, pickedFile = "" }, Cmd.none )
+            ( MailboxScreen.stopChoosing { model | picking = False, pickedFile = "" }, Cmd.none )
 
         AddPageTo raw ->
             FileActions.addPageTo raw model
@@ -754,6 +755,26 @@ step msg model =
 
         SyncWritten plan result ->
             ( Syncing.written plan result model, Cmd.none )
+
+
+{-| A stored file has arrived, for whatever asked for it.
+-}
+itemsLoaded : Decode.Value -> Model -> ( Model, Cmd Msg )
+itemsLoaded value model =
+    case ( model.pendingRefile, model.pendingMerge ) of
+        ( Nothing, Nothing ) ->
+            case model.pendingBring of
+                Just ( source, id ) ->
+                    Refile.finishBring source id value model
+
+                Nothing ->
+                    Opening.itemsArrived value model
+
+        ( Just ( target, id ), _ ) ->
+            Refile.finishRefile target id value model
+
+        ( Nothing, Just target ) ->
+            FileActions.finishMerge target value model
 
 
 onItem : (Outline.Item -> Model -> Model) -> Int -> Model -> Model

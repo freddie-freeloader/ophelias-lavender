@@ -1,10 +1,11 @@
 //! The mail in a Maildir, offered as JMAP Mail (RFC 8621), to read only (OML0101).
 //!
-//! It answers `Email/query` with the filters `text` and `header`, and `Email/get`.
+//! It answers `Mailbox/get`, `Thread/get`, `Email/get`, and `Email/query` with the
+//! filters `text`, `header` and `inMailbox`.
 //! Nothing here writes: no mail is moved, marked as read or sent. `text` looks in
 //! the subject and the sender, not in the body.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, BufRead, BufReader, Read};
@@ -38,6 +39,13 @@ struct Head {
     subject: String,
     name: Option<String>,
     email: String,
+    /// The first receiver: a name, and an address.
+    to: (Option<String>, String),
+    /// The Message-ID this mail answers, and the first one of its conversation.
+    answers: Option<String>,
+    first: Option<String>,
+    /// The JMAP id of the folder it lies in.
+    folder: String,
     /// Seconds since 1970.
     date: i64,
     /// In the trash or among the spam: a link still finds it, a search does not.
@@ -50,8 +58,8 @@ impl Maildir {
         Maildir { root, heads: Mutex::new(HashMap::new()) }
     }
 
-    /// Every mail once, the newest first.
-    fn all(&self) -> io::Result<Vec<Arc<Head>>> {
+    /// Every mail, once for each folder it lies in, the newest first.
+    fn copies(&self) -> io::Result<Vec<Arc<Head>>> {
         let mut files = Vec::new();
         mail_files(&self.root, &mut files)?;
         let mut heads = self.heads.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -73,13 +81,20 @@ impl Maildir {
             };
             found.extend(head);
         }
-        // A mail in several folders counts once, by its copy outside the trash.
-        found.sort_by(|a, b| (a.aside, -a.date, &a.id).cmp(&(b.aside, -b.date, &b.id)));
-        let mut seen = HashSet::new();
-        found.retain(|head| seen.insert(head.id.clone()));
         found.sort_by(|a, b| (-a.date, &a.id).cmp(&(-b.date, &b.id)));
         Ok(found)
     }
+}
+
+/// Every mail once, by its copy outside the trash, the newest first.
+fn once(copies: &[Arc<Head>]) -> Vec<Arc<Head>> {
+    let kept: HashSet<&str> = copies.iter().filter(|head| !head.aside).map(|head| &*head.id).collect();
+    let mut seen = HashSet::new();
+    copies
+        .iter()
+        .filter(|head| !(head.aside && kept.contains(&*head.id)) && seen.insert(&head.id))
+        .cloned()
+        .collect()
 }
 
 /// The mails in every `cur` and `new` folder. Links to elsewhere are not followed.
@@ -129,22 +144,38 @@ fn read_head(root: &Path, path: &Path) -> io::Result<Option<Head>> {
     let from = message.from().and_then(|list| list.first());
     let arrived = || changed.duration_since(std::time::UNIX_EPOCH).map_or(0, |time| time.as_secs() as i64);
     Ok(Some(Head {
-        id: jmap_id(message_id),
+        id: jmap_id('m', message_id),
         message_id: message_id.to_string(),
         subject: message.subject().unwrap_or_default().to_string(),
         name: from.as_ref().and_then(|from| from.name()).map(str::to_string),
         email: from.as_ref().and_then(|from| from.address()).unwrap_or_default().to_string(),
+        to: message.to().and_then(|list| list.first()).map_or((None, String::new()), |to| {
+            (to.name().map(str::to_string), to.address().unwrap_or_default().to_string())
+        }),
+        answers: message
+            .in_reply_to()
+            .and_then(|ids| ids.first().map(|id| id.to_string()))
+            .or_else(|| message.references().and_then(|ids| ids.last().map(|id| id.to_string()))),
+        first: message.references().and_then(|ids| ids.first().map(|id| id.to_string())),
+        folder: jmap_id('f', &folder_of(root, path)),
         date: message.date().map_or_else(arrived, |date| date.to_timestamp()),
         aside: is_aside(root, path),
         path: path.to_path_buf(),
     }))
 }
 
-/// A JMAP id may hold only a few characters, so the Message-ID itself cannot be one.
-fn jmap_id(message_id: &str) -> String {
+/// The folder a mail lies in, as a path below the Maildir: `work/INBOX`. The Maildir
+/// itself is empty.
+fn folder_of(root: &Path, mail: &Path) -> String {
+    let folder = mail.parent().and_then(Path::parent).unwrap_or(root);
+    folder.strip_prefix(root).unwrap_or(folder).to_string_lossy().into_owned()
+}
+
+/// A JMAP id may hold only a few characters, so a Message-ID or a path cannot be one.
+fn jmap_id(kind: char, text: &str) -> String {
     let mut hasher = DefaultHasher::new();
-    message_id.hash(&mut hasher);
-    format!("m{:016x}", hasher.finish())
+    text.hash(&mut hasher);
+    format!("{kind}{:016x}", hasher.finish())
 }
 
 /// The words of a mail. One written only in HTML is turned into plain text.
@@ -191,6 +222,8 @@ pub fn answer(mail: &Maildir, request: &Value) -> Value {
                 Err(error("accountNotFound", "unknown accountId"))
             } else {
                 match name {
+                    "Mailbox/get" => mailboxes(mail, args),
+                    "Thread/get" => threads(mail, args),
                     "Email/query" => query(mail, args),
                     "Email/get" => get(mail, args),
                     _ => Err(error("unknownMethod", name)),
@@ -207,20 +240,113 @@ pub fn answer(mail: &Maildir, request: &Value) -> Value {
 
 fn read(mail: &Maildir) -> Result<Vec<Arc<Head>>, Value> {
     // The reason goes to the log; it could name folders.
-    mail.all().map_err(|problem| {
+    mail.copies().map_err(|problem| {
         eprintln!("mail: {problem}");
         error("serverFail", "the mail could not be read")
     })
+}
+
+/// What a folder's own name says it is for.
+fn role(name: &str) -> Value {
+    let name = name.to_lowercase();
+    let is = |words: &[&str]| words.iter().any(|word| name.contains(word));
+    match name.as_str() {
+        "" | "inbox" => json!("inbox"),
+        "archive" | "archiv" => json!("archive"),
+        _ if is(&["trash", "deleted", "papierkorb"]) => json!("trash"),
+        _ if is(&["junk", "spam"]) => json!("junk"),
+        _ if is(&["draft", "entwürfe"]) => json!("drafts"),
+        _ if is(&["sent", "gesendet"]) => json!("sent"),
+        _ => Value::Null,
+    }
+}
+
+/// Every folder, and the folders around them. An account's folder is one of those.
+fn mailboxes(mail: &Maildir, args: &Value) -> Result<Value, Value> {
+    if !args["ids"].is_null() {
+        return Err(error("invalidArguments", "only all mailboxes at once"));
+    }
+    let mut folders: BTreeMap<String, HashSet<&str>> = BTreeMap::new();
+    let copies = read(mail)?;
+    for head in &copies {
+        let path = folder_of(&mail.root, &head.path);
+        for (slash, _) in path.match_indices('/') {
+            folders.entry(path[..slash].to_string()).or_default();
+        }
+        folders.entry(path).or_default().insert(&head.id);
+    }
+    let list: Vec<Value> = folders
+        .iter()
+        .map(|(path, mails)| {
+            let (parent, name) = path.rsplit_once('/').map_or((None, path.as_str()), |(up, name)| (Some(up), name));
+            json!({
+                "id": jmap_id('f', path),
+                "name": if path.is_empty() { "Inbox" } else { name },
+                "parentId": parent.map(|parent| jmap_id('f', parent)),
+                "role": role(name),
+                "sortOrder": 0,
+                "totalEmails": mails.len()
+            })
+        })
+        .collect();
+    Ok(json!({ "accountId": ACCOUNT_ID, "state": "1", "list": list, "notFound": [] }))
+}
+
+/// The conversation each of these mails belongs to, by JMAP id. It is followed up from
+/// answer to answer as far as the mails are here, and then named by the first mail of all.
+fn thread_ids<'a>(all: &'a [Arc<Head>], of: impl Iterator<Item = &'a Arc<Head>>) -> Vec<String> {
+    let by_id: HashMap<&str, &Arc<Head>> = all.iter().map(|head| (&*head.message_id, head)).collect();
+    of.map(|head| {
+        let mut top = head;
+        let mut seen = HashSet::from([&*head.message_id]);
+        while let Some(above) = top.answers.as_deref().and_then(|id| by_id.get(id)) {
+            // Two mails can claim to answer each other.
+            if !seen.insert(&above.message_id) {
+                break;
+            }
+            top = above;
+        }
+        let first = top.first.as_ref().or(top.answers.as_ref()).unwrap_or(&top.message_id);
+        jmap_id('t', first)
+    })
+    .collect()
+}
+
+/// The mails of a conversation, the oldest first.
+fn threads(mail: &Maildir, args: &Value) -> Result<Value, Value> {
+    let wanted = wanted_ids(args)?;
+    let all = once(&read(mail)?);
+    let threads = thread_ids(&all, all.iter());
+    let (mut list, mut not_found) = (Vec::new(), Vec::new());
+    for id in wanted {
+        let mails: Vec<&str> =
+            all.iter().zip(&threads).rev().filter(|(_, thread)| *id == ***thread).map(|(head, _)| &*head.id).collect();
+        if mails.is_empty() {
+            not_found.push(id.clone());
+        } else {
+            list.push(json!({ "id": id, "emailIds": mails }));
+        }
+    }
+    Ok(json!({ "accountId": ACCOUNT_ID, "state": "1", "list": list, "notFound": not_found }))
+}
+
+fn wanted_ids(args: &Value) -> Result<&Vec<Value>, Value> {
+    let ids = args["ids"].as_array().ok_or_else(|| error("invalidArguments", "ids must be a list"))?;
+    if ids.len() > MAX_GET {
+        return Err(error("requestTooLarge", "too many ids"));
+    }
+    Ok(ids)
 }
 
 enum Wanted {
     Any,
     Words(Vec<String>),
     MessageId(String),
+    Folder(String),
 }
 
 fn filter(value: &Value) -> Result<Wanted, Value> {
-    let unsupported = || error("unsupportedFilter", "only text, or header with Message-ID");
+    let unsupported = || error("unsupportedFilter", "only text, inMailbox, or header with Message-ID");
     let Some(conditions) = value.as_object() else {
         return if value.is_null() { Ok(Wanted::Any) } else { Err(unsupported()) };
     };
@@ -229,6 +355,7 @@ fn filter(value: &Value) -> Result<Wanted, Value> {
         [(name, Value::String(text))] if name == "text" => {
             Ok(Wanted::Words(text.to_lowercase().split_whitespace().map(str::to_string).collect()))
         }
+        [(name, Value::String(folder))] if name == "inMailbox" => Ok(Wanted::Folder(folder.clone())),
         [(name, Value::Array(header))] if name == "header" => match &header[..] {
             [Value::String(field), Value::String(id)] if field.eq_ignore_ascii_case("message-id") => {
                 Ok(Wanted::MessageId(id.trim_matches(['<', '>']).to_string()))
@@ -242,7 +369,13 @@ fn filter(value: &Value) -> Result<Wanted, Value> {
 fn query(mail: &Maildir, args: &Value) -> Result<Value, Value> {
     let wanted = filter(&args["filter"])?;
     let limit = args["limit"].as_u64().map_or(MAX_GET, |limit| (limit as usize).min(MAX_GET));
-    let ids: Vec<String> = read(mail)?
+    let position = args["position"].as_u64().unwrap_or(0) as usize;
+    let mut mails = read(mail)?;
+    if let Wanted::Folder(folder) = &wanted {
+        // A mail in several folders is in each of them, and those in the trash are in the trash.
+        mails.retain(|head| head.folder == *folder);
+    }
+    let ids: Vec<String> = once(&mails)
         .iter()
         .filter(|head| match &wanted {
             Wanted::Any => !head.aside,
@@ -252,42 +385,47 @@ fn query(mail: &Maildir, args: &Value) -> Result<Value, Value> {
                 !head.aside && words.iter().all(|word| text.contains(word))
             }
             Wanted::MessageId(id) => head.message_id == *id,
+            Wanted::Folder(_) => true,
         })
+        .skip(position)
         .take(limit)
         .map(|head| head.id.clone())
         .collect();
     Ok(json!({
-        "accountId": ACCOUNT_ID, "queryState": "1", "canCalculateChanges": false, "position": 0,
+        "accountId": ACCOUNT_ID, "queryState": "1", "canCalculateChanges": false, "position": position,
         "limit": limit, "ids": ids
     }))
 }
 
 fn get(mail: &Maildir, args: &Value) -> Result<Value, Value> {
-    let Some(ids) = args["ids"].as_array() else {
-        return Err(error("invalidArguments", "ids must be a list"));
-    };
-    if ids.len() > MAX_GET {
-        return Err(error("requestTooLarge", "too many ids"));
-    }
+    let ids = wanted_ids(args)?;
     let with_words = args["fetchTextBodyValues"] == true;
     let max = args["maxBodyValueBytes"].as_u64().unwrap_or(0) as usize;
-    let all = read(mail)?;
+    let copies = read(mail)?;
+    let all = once(&copies);
+    let found: Vec<&Arc<Head>> = ids.iter().filter_map(|id| all.iter().find(|head| *id == *head.id)).collect();
+    let threads = thread_ids(&all, found.iter().copied());
     let (mut list, mut not_found) = (Vec::new(), Vec::new());
-    for id in ids {
-        match all.iter().find(|head| *id == *head.id) {
-            Some(head) => list.push(email(head, with_words, max)?),
-            None => not_found.push(id.clone()),
-        }
+    for (head, thread) in found.iter().zip(threads) {
+        let folders: Map<String, Value> =
+            copies.iter().filter(|copy| copy.id == head.id).map(|copy| (copy.folder.clone(), json!(true))).collect();
+        let mut out = email(head, with_words, max)?;
+        out.insert("threadId".into(), json!(thread));
+        out.insert("mailboxIds".into(), Value::Object(folders));
+        list.push(Value::Object(out));
     }
+    not_found.extend(ids.iter().filter(|id| !found.iter().any(|head| **id == *head.id)).cloned());
     Ok(json!({ "accountId": ACCOUNT_ID, "state": "1", "list": list, "notFound": not_found }))
 }
 
-fn email(head: &Head, with_words: bool, max: usize) -> Result<Value, Value> {
+fn email(head: &Head, with_words: bool, max: usize) -> Result<Map<String, Value>, Value> {
     let mut out = Map::new();
     out.insert("id".into(), json!(head.id));
     out.insert("messageId".into(), json!([head.message_id]));
     out.insert("subject".into(), json!(head.subject));
     out.insert("from".into(), json!([{ "name": head.name, "email": head.email }]));
+    out.insert("to".into(), json!([{ "name": head.to.0, "email": head.to.1 }]));
+    out.insert("inReplyTo".into(), json!(head.answers.as_ref().map(|id| [id])));
     out.insert("receivedAt".into(), json!(DateTime::from_timestamp(head.date).to_rfc3339()));
     if with_words {
         let mut text = words(&head.path).map_err(|problem| {
@@ -305,7 +443,7 @@ fn email(head: &Head, with_words: bool, max: usize) -> Result<Value, Value> {
             json!({ "1": { "value": text, "isTruncated": cut, "isEncodingProblem": false } }),
         );
     }
-    Ok(Value::Object(out))
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -349,7 +487,7 @@ mod tests {
     fn a_mail_is_read_as_plain_text() {
         let mail = maildir("read", &[("a/cur/1", TEA), ("a/cur/2", LAMP)]);
         let read = |id: &str| {
-            let args = json!({ "ids": [jmap_id(id)], "fetchTextBodyValues": true });
+            let args = json!({ "ids": [jmap_id('m', id)], "fetchTextBodyValues": true });
             call(&mail, "Email/get", args)[1]["list"][0]["bodyValues"]["1"]["value"].as_str().unwrap().trim().to_string()
         };
         assert_eq!(read("tea@x.example"), "Kännchen");
@@ -381,8 +519,59 @@ mod tests {
     #[test]
     fn long_words_are_cut_between_characters() {
         let mail = maildir("cut", &[("a/cur/1", TEA)]);
-        let args = json!({ "ids": [jmap_id("tea@x.example")], "fetchTextBodyValues": true, "maxBodyValueBytes": 2 });
+        let args = json!({ "ids": [jmap_id('m', "tea@x.example")], "fetchTextBodyValues": true, "maxBodyValueBytes": 2 });
         let value = call(&mail, "Email/get", args)[1]["list"][0]["bodyValues"]["1"].clone();
         assert_eq!((&value["value"], &value["isTruncated"]), (&json!("K"), &json!(true)));
+    }
+
+    const THANKS: &str = "Message-ID: <thanks@me.example>\nIn-Reply-To: <tea@x.example>\nReferences: <first@x.example> <tea@x.example>\nFrom: me@me.example\nTo: Joerg <j@x.example>\nSubject: Re: Tee\nDate: Wed, 23 Dec 2026 10:00:00 +0000\n\nThank you\n";
+
+    #[test]
+    fn folders_have_a_role_and_the_account_around_them() {
+        let mail = maildir("folders", &[("work/INBOX/cur/1", TEA), ("work/INBOX/cur/2", LAMP), ("work/Sent/cur/3", THANKS)]);
+        let list = call(&mail, "Mailbox/get", json!({ "ids": null }))[1]["list"].clone();
+        let said: Vec<_> =
+            list.as_array().unwrap().iter().map(|one| (one["name"].clone(), one["role"].clone(), one["totalEmails"].clone())).collect();
+        assert_eq!(
+            said,
+            [
+                (json!("work"), Value::Null, json!(0)),
+                (json!("INBOX"), json!("inbox"), json!(2)),
+                (json!("Sent"), json!("sent"), json!(1))
+            ]
+        );
+        assert_eq!(list[1]["parentId"], list[0]["id"]);
+        assert_eq!(subjects(&mail, json!({ "inMailbox": list[1]["id"] })), ["Your lamp", "Grüner Tee"]);
+        let older = json!({ "filter": { "inMailbox": list[1]["id"] }, "position": 1, "limit": 5 });
+        assert_eq!(call(&mail, "Email/query", older)[1]["ids"], json!([jmap_id('m', "tea@x.example")]));
+    }
+
+    #[test]
+    fn a_mail_in_two_folders_is_in_both() {
+        let mail = maildir("both", &[("INBOX/cur/1", TEA), ("Trash/cur/2", TEA)]);
+        for folder in ["INBOX", "Trash"] {
+            assert_eq!(subjects(&mail, json!({ "inMailbox": jmap_id('f', folder) })), ["Grüner Tee"]);
+        }
+        let got = call(&mail, "Email/get", json!({ "ids": [jmap_id('m', "tea@x.example")] }));
+        assert_eq!(got[1]["list"][0]["mailboxIds"].as_object().unwrap().len(), 2);
+        assert_eq!(subjects(&mail, json!({ "text": "tee" })), ["Grüner Tee"]);
+    }
+
+    #[test]
+    fn a_conversation_holds_the_mail_and_its_answers_oldest_first() {
+        // This one names only the mail it answers, and two claim to answer each other.
+        let again = "Message-ID: <again@x.example>\nIn-Reply-To: <thanks@me.example>\nDate: Thu, 24 Dec 2026 10:00:00 +0000\n\nMore\n";
+        let odd = "Message-ID: <odd@x.example>\nIn-Reply-To: <even@x.example>\n\n";
+        let even = "Message-ID: <even@x.example>\nIn-Reply-To: <odd@x.example>\n\n";
+        let mail = maildir(
+            "thread",
+            &[("I/cur/1", TEA), ("I/cur/2", LAMP), ("S/cur/3", THANKS), ("I/cur/4", again), ("I/cur/5", odd), ("I/cur/6", even)],
+        );
+        let ids: Vec<String> =
+            ["tea@x.example", "thanks@me.example", "again@x.example"].iter().map(|id| jmap_id('m', id)).collect();
+        let got = call(&mail, "Email/get", json!({ "ids": [ids[2]] }))[1]["list"][0].clone();
+        assert_eq!(got["inReplyTo"], json!(["thanks@me.example"]));
+        let thread = call(&mail, "Thread/get", json!({ "ids": [got["threadId"]] }))[1]["list"][0].clone();
+        assert_eq!(thread["emailIds"], json!(ids));
     }
 }

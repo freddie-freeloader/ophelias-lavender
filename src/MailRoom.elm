@@ -1,9 +1,9 @@
-module MailRoom exposing (State, Found(..), Reading, Unfolded, closed, mailCard, searchView, letterView, foldedView, beginning)
+module MailRoom exposing (State, Found(..), Reading, Unfolded, closed, mailCard, searchView, letterView, foldedView, beginning, contents, envelope, titleOf)
 
 {-| Mails beside a thought (OML0101): looking for one to link, and reading
 one, on a page of its own or unfolded under its thought (OML0102).
 
-@docs State, Found, Reading, Unfolded, closed, mailCard, searchView, letterView, foldedView, beginning
+@docs State, Found, Reading, Unfolded, closed, mailCard, searchView, letterView, foldedView, beginning, contents, envelope, titleOf
 
 -}
 
@@ -142,11 +142,15 @@ mailCard title place msg =
         ]
 
 
+{-| The drawing of a mail.
+-}
 envelope : String
 envelope =
     "M4 6h16v12H4zM4 7l8 6 8-6"
 
 
+{-| A mail's subject, or a word for one that has none.
+-}
 titleOf : Mail -> String
 titleOf mail =
     if String.trim mail.subject == "" then

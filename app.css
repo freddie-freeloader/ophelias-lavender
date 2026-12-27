@@ -632,6 +632,90 @@
   color: var(--color-ink);
 }
 
+/* The mailbox as an outline (OML0103, mockup 66). */
+.mailbox {
+  --lilac: #cfc0ee;
+  width: 100%;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding-bottom: 5rem;
+  font-family: var(--font-sans);
+}
+
+.mailbox > .flower-meta {
+  margin: 4px 0 14px;
+}
+
+/* The words of Back stand near the edge the heading keeps. */
+.mailbox .flower-nav {
+  margin-left: -18px;
+}
+
+.mailbox [aria-label="Answers"] > li > .mail-fold .icon + .icon {
+  color: var(--color-ink-soft);
+}
+
+.mailbox-account {
+  margin: 18px 0 2px;
+  color: var(--color-ink-soft);
+  font-size: 0.9rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.mailbox-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mailbox-inner {
+  padding-left: 26px;
+}
+
+.mailbox .mail-fold {
+  min-height: 56px;
+  padding: 6px 8px 6px 0;
+}
+
+.mailbox .mailbox-folder {
+  min-height: 48px;
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+}
+
+.mailbox-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mailbox-who,
+.mailbox-word {
+  color: var(--color-ink-soft);
+  font-size: 0.9rem;
+}
+
+.mailbox-word {
+  margin: 4px 0 10px 26px;
+}
+
+.mailbox .btn {
+  min-height: 44px;
+}
+
+.mailbox-put {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.mailbox .place {
+  align-self: stretch;
+}
+
 /* The chosen row has the sheet's colour itself, so its letter lies on the page's. */
 .is-cursor .mail-letter {
   background: var(--color-paper);
@@ -1273,6 +1357,11 @@
   color: var(--color-ink);
   font-size: 0.82rem;
   text-align: center;
+}
+
+/* A tile alone in its row fills it. */
+.side-tile:nth-last-child(2):nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .side-tile:last-child {

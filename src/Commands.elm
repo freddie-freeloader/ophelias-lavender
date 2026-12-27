@@ -38,6 +38,7 @@ type Command
     | Suggest String
     | Tag String
     | Soon
+    | Mail
     | Refile String
     | Quit
     | Unknown String
@@ -126,6 +127,9 @@ parse line =
             else if other == "soon" then
                 Soon
 
+            else if other == "mail" then
+                Mail
+
             else if String.startsWith "tag " other then
                 Tag (String.dropLeft 4 other |> String.trim)
 
@@ -205,6 +209,10 @@ run command model =
 
         Soon ->
             -- Gathers the days from every file, so the app does it (see Main.openSoon).
+            model
+
+        Mail ->
+            -- Opens your mailbox, so the app does it.
             model
 
         Tag _ ->

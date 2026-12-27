@@ -1,8 +1,8 @@
-module Jmap.Mail exposing (Mail, Letter, connect, search, read, isLinkable)
+module Jmap.Mail exposing (Mail, Letter, connect, search, read, isLinkable, Folder, folders, page, pageSize, open)
 
-{-| Looking in your mail over JMAP (RFC 8621), to read only (OML0101).
+{-| Looking in your mail over JMAP (RFC 8621), to read only (OML0101, OML0103).
 
-@docs Mail, Letter, connect, search, read, isLinkable
+@docs Mail, Letter, connect, search, read, isLinkable, Folder, folders, page, pageSize, open
 
 -}
 
@@ -20,6 +20,7 @@ type alias Mail =
     , messageId : String
     , subject : String
     , from : String
+    , to : String
     , day : String
     }
 
@@ -51,25 +52,27 @@ connect taskServer =
 -}
 search : String -> Session -> Task Http.Error (List Mail)
 search words session =
-    ids session (Encode.object [ ( "text", Encode.string words ) ]) 12
-        |> Task.andThen
-            (\found ->
-                if List.isEmpty found then
-                    Task.succeed []
+    ids session (Encode.object [ ( "text", Encode.string words ) ]) 0 12
+        |> Task.andThen (\found -> inOrder .id found (get session found [] mail))
+        |> Task.map (List.filter isLinkable)
 
-                else
-                    get session found [] (Decode.map2 Tuple.pair (Decode.field "id" Decode.string) mail)
-                        -- The server may answer in any order.
-                        |> Task.map (\mails -> List.filterMap (\id -> List.filter (Tuple.first >> (==) id) mails |> List.head) found)
-                        |> Task.map (List.map Tuple.second >> List.filter isLinkable)
-            )
+
+{-| The server may answer in any order, so its answers are put in the order asked for.
+-}
+inOrder : (a -> String) -> List String -> Task Http.Error (List a) -> Task Http.Error (List a)
+inOrder idOf wanted asked =
+    if List.isEmpty wanted then
+        Task.succeed []
+
+    else
+        Task.map (\some -> List.filterMap (\id -> List.filter (idOf >> (==) id) some |> List.head) wanted) asked
 
 
 {-| The mail with this Message-ID, or Nothing when it is not there any more.
 -}
 read : String -> Session -> Task Http.Error (Maybe Letter)
 read messageId session =
-    ids session (Encode.object [ ( "header", Encode.list Encode.string [ "Message-ID", messageId ] ) ]) 5
+    ids session (Encode.object [ ( "header", Encode.list Encode.string [ "Message-ID", messageId ] ) ]) 0 5
         |> Task.andThen
             (\found ->
                 if List.isEmpty found then
@@ -78,19 +81,119 @@ read messageId session =
                 else
                     get session
                         found
-                        [ ( "fetchTextBodyValues", Encode.bool True ), ( "maxBodyValueBytes", Encode.int 100000 ) ]
+                        withWords
                         letter
                         -- `header` finds every id that holds these letters, so look for the very one.
                         |> Task.map (List.filter (\one -> one.mail.messageId == messageId) >> List.head)
             )
 
 
-ids : Session -> Encode.Value -> Int -> Task Http.Error (List String)
-ids session filter limit =
+{-| A folder of your mail. `role` is what it is for, such as `inbox` or `sent`, or empty.
+-}
+type alias Folder =
+    { id : String
+    , name : String
+    , role : String
+    , parent : Maybe String
+    , total : Int
+    }
+
+
+{-| Every folder there is.
+-}
+folders : Session -> Task Http.Error (List Folder)
+folders session =
+    Client.call session
+        [ ( "Mailbox/get", [ ( "ids", Encode.null ) ] ) ]
+        (Client.answer 0
+            "Mailbox/get"
+            (Decode.field "list"
+                (Decode.list
+                    (Decode.map5 Folder
+                        (Decode.field "id" Decode.string)
+                        (Decode.field "name" Decode.string)
+                        (or "" (Decode.field "role" Decode.string))
+                        (or Nothing (Decode.field "parentId" (Decode.nullable Decode.string)))
+                        (or 0 (Decode.field "totalEmails" Decode.int))
+                    )
+                )
+            )
+        )
+
+
+{-| How many mails a folder shows at a time.
+-}
+pageSize : Int
+pageSize =
+    20
+
+
+{-| The mails of a folder, the newest first, after leaving out this many. A full page
+means that there may be older ones.
+-}
+page : String -> Int -> Session -> Task Http.Error (List Mail)
+page folder position session =
+    ids session (Encode.object [ ( "inMailbox", Encode.string folder ) ]) position pageSize
+        |> Task.andThen (\found -> inOrder .id found (get session found [] mail))
+
+
+{-| A mail to read, by its id, and the mails that answer it with the folders those lie
+in, the oldest first. A server that cannot tell the answers still shows the mail.
+-}
+open : Mail -> Session -> Task Http.Error (Maybe ( Letter, List ( Mail, List String ) ))
+open wanted session =
+    get session [ wanted.id ] withWords (Decode.map2 Tuple.pair letter (or "" (Decode.field "threadId" Decode.string)))
+        |> Task.andThen
+            (\found ->
+                case found of
+                    ( read_, thread ) :: _ ->
+                        answers wanted thread session
+                            |> Task.onError (\_ -> Task.succeed [])
+                            |> Task.map (\some -> Just ( read_, some ))
+
+                    [] ->
+                        Task.succeed Nothing
+            )
+
+
+answers : Mail -> String -> Session -> Task Http.Error (List ( Mail, List String ))
+answers wanted thread session =
+    let
+        answering =
+            Decode.map3 (\one to in_ -> { mail = one, answers = to, folders = in_ })
+                mail
+                (or [] (Decode.field "inReplyTo" (Decode.list Decode.string)))
+                (or [] (Decode.field "mailboxIds" (Decode.keyValuePairs Decode.bool) |> Decode.map (List.map Tuple.first)))
+    in
+    if thread == "" || wanted.messageId == "" then
+        Task.succeed []
+
+    else
+        Client.call session
+            [ ( "Thread/get", [ ( "ids", Encode.list Encode.string [ thread ] ) ] ) ]
+            (Client.answer 0 "Thread/get" (Decode.field "list" (Decode.index 0 (Decode.field "emailIds" (Decode.list Decode.string)))))
+            |> Task.map (List.filter ((/=) wanted.id) >> List.take 100)
+            |> Task.andThen
+                (\others ->
+                    inOrder (.mail >> .id) others (get session others [] answering)
+                )
+            |> Task.map (List.filter (.answers >> List.member wanted.messageId) >> List.map (\one -> ( one.mail, one.folders )))
+
+
+withWords : List ( String, Encode.Value )
+withWords =
+    [ ( "fetchTextBodyValues", Encode.bool True ), ( "maxBodyValueBytes", Encode.int 100000 ) ]
+
+
+{-| The ids of the newest mails that fit, after leaving out `position` of them.
+-}
+ids : Session -> Encode.Value -> Int -> Int -> Task Http.Error (List String)
+ids session filter position limit =
     Client.call session
         [ ( "Email/query"
           , [ ( "filter", filter )
             , ( "sort", Encode.list Encode.object [ [ ( "property", Encode.string "receivedAt" ), ( "isAscending", Encode.bool False ) ] ] )
+            , ( "position", Encode.int position )
             , ( "limit", Encode.int limit )
             ]
           )
@@ -98,6 +201,8 @@ ids session filter limit =
         (Client.answer 0 "Email/query" (Decode.field "ids" (Decode.list Decode.string)))
 
 
+{-| `more` asks for the words too.
+-}
 get : Session -> List String -> List ( String, Encode.Value ) -> Decoder a -> Task Http.Error (List a)
 get session wanted more decoder =
     Client.call session
@@ -105,7 +210,7 @@ get session wanted more decoder =
           , [ ( "ids", Encode.list Encode.string wanted )
             , ( "properties"
               , Encode.list Encode.string
-                    ([ "id", "messageId", "subject", "from", "receivedAt" ]
+                    ([ "id", "messageId", "subject", "from", "to", "receivedAt", "threadId", "inReplyTo", "mailboxIds" ]
                         ++ (if List.isEmpty more then
                                 []
 
@@ -130,16 +235,17 @@ isLinkable one =
 
 mail : Decoder Mail
 mail =
-    Decode.map5 Mail
+    Decode.map6 Mail
         (Decode.field "id" Decode.string)
         (or "" (Decode.field "messageId" (Decode.index 0 Decode.string)))
         (or "" (Decode.field "subject" Decode.string))
-        (or "" (Decode.field "from" (Decode.index 0 sender)))
+        (or "" (Decode.field "from" (Decode.index 0 person)))
+        (or "" (Decode.field "to" (Decode.index 0 person)))
         (or "" (Decode.field "receivedAt" Decode.string) |> Decode.map (String.left 10))
 
 
-sender : Decoder String
-sender =
+person : Decoder String
+person =
     let
         named name =
             if String.trim name == "" then

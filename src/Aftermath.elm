@@ -94,7 +94,12 @@ track : Msg -> Model -> Model -> Model
 track msg before after =
     case msg of
         ItemsLoaded _ ->
-            History.clear after
+            -- A file loaded for a mail stays in the background, and this page keeps its history.
+            if before.mailbox.pending /= after.mailbox.pending then
+                after
+
+            else
+                History.clear after
 
         FileRead _ _ ->
             History.clear after

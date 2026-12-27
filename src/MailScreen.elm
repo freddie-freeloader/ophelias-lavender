@@ -1,8 +1,8 @@
-module MailScreen exposing (search, ask, found, connect, open, opened, toggle, toggleAll, unfolded, showAll, follow)
+module MailScreen exposing (search, ask, found, connect, open, opened, toggle, toggleAll, unfolded, showAll, follow, withSession, why)
 
 {-| What happens with the mails beside a thought. The screen is `MailRoom`.
 
-@docs search, ask, found, connect, open, opened, toggle, toggleAll, unfolded, showAll, follow
+@docs search, ask, found, connect, open, opened, toggle, toggleAll, unfolded, showAll, follow, withSession, why
 
 -}
 
@@ -150,6 +150,8 @@ opened messageId result model =
         model
 
 
+{-| Why there is no mail, in a few words.
+-}
 why : Maybe Http.Error -> String
 why =
     Maybe.map describe >> Maybe.withDefault "no mail is offered here right now"

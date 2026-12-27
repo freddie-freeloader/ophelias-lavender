@@ -32,6 +32,7 @@ import Json.Decode as Decode
 import Keys
 import Links
 import MailRoom
+import MailboxRoom
 import Model exposing (Filter(..), Mode(..), Model, Msg(..), Part(..))
 import Outline exposing (Item, isDone)
 import Quiet
@@ -51,7 +52,7 @@ import WhereWasI
 
 view : Model -> Html Msg
 view model =
-    div [ Attr.classList [ ( "app", True ), ( "app-files", model.tending && not model.resting && not model.folderOpen && not model.gardenOpen && not model.serverOpen && model.thread == Nothing && model.soon == Nothing ), ( "app-book", model.resting && model.book ) ] ]
+    div [ Attr.classList [ ( "app", True ), ( "app-files", model.tending && not model.resting && not model.folderOpen && not model.gardenOpen && not model.serverOpen && model.thread == Nothing && model.soon == Nothing && not model.mailbox.open ), ( "app-book", model.resting && model.book ) ] ]
         [ TopBar.view []
             [ div [ Attr.class "brand" ]
                 [ div [ Attr.class "brand-copy" ]
@@ -78,6 +79,16 @@ view model =
                             "Back to writing"
                     }
                     { form = model.serverForm, passwordKept = model.jmapAuth /= "", answer = model.serverAnswer }
+                ]
+
+          else if model.mailbox.open then
+            Html.main_ [ Attr.class "todo-panel" ]
+                [ MailboxRoom.view
+                    { act = Mailbox
+                    , place = Garden.placeView (MailboxRoom.PutIn >> Mailbox) "Where should it live?" { model | fileName = "" }
+                    }
+                    (Due.today model.zone model.nowMillis)
+                    model.mailbox
                 ]
 
           else if model.soon /= Nothing && not model.folderOpen && not model.gardenOpen then

@@ -11,6 +11,8 @@ import BookRoom
 import Commands
 import FileActions
 import Finding
+import MailboxRoom
+import MailboxScreen
 import Model exposing (DebugPanel(..), Mode(..), Model, Msg)
 import Org
 import Ports
@@ -118,6 +120,9 @@ run line model =
 
         Commands.Soon ->
             Finding.openSoon model
+
+        Commands.Mail ->
+            MailboxScreen.act MailboxRoom.Open model
 
         Commands.Tag tag ->
             Finding.findTag tag model

@@ -183,6 +183,7 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 | --- | --- |
 | OML0101 | Link a mail to a thought, and read it there, from a Maildir or a JMAP server |
 | OML0102 | Unfold a linked mail under its thought, in the file |
+| OML0103 | Your mailbox as an outline, and a mail put in a file from there |
 
 ### Capture 🫧
 
@@ -569,3 +570,23 @@ Mockup 68: reading a mail without leaving the page it belongs to.
 The sender shows once the mail is unfolded: the link holds only the Message-ID and the subject.
 
 **Files:** `src/MailRoom.elm`, `src/MailScreen.elm`, `src/View.elm`, `src/Links.elm`, `e2e/mail.spec.js`
+
+## OML0103: Your mailbox as an outline
+
+**Type:** Feature · **Status:** Done
+
+Mockup 66: folders, mails and answers unfold in place, like headings in org mode.
+
+**Acceptance**
+- **Mail** in Files, in the phone's menu and `:mail` open it. The first inbox is open from the start.
+- Folders stand under their account. Trash, spam and empty folders are left out. Nothing is counted or marked as unread.
+- A folder shows its newest 20 mails, and older ones when asked.
+- An opened mail shows its words and the mails that answer it. An answer from a folder of sent mail is "your answer".
+- **Put it in a file** adds the mail's link as a thought at the end of the chosen file. **Undo** takes it out again.
+- The words of a mail are kept nowhere, and are forgotten when the screen closes.
+- The Maildir server answers `Mailbox/get`, `Thread/get` and `inMailbox`, so a real JMAP server works the same way.
+
+A folder keeps its own name, so an archive is "Archive" and not "Kept" as in the mockup.
+Symbolic links in a Maildir are not followed: they could offer more mail to the tailnet than the folder that was named.
+
+**Files:** `jmap-stub/src/mail.rs`, `src/Jmap/Mail.elm`, `src/MailboxRoom.elm`, `src/MailboxScreen.elm`, `e2e/mailbox.spec.js`

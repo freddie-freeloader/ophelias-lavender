@@ -552,7 +552,7 @@
       (event) => {
         const active = document.activeElement;
         const onControl = !!active && active.matches("button, select, input[type=file]");
-        const inOutline = !active || active === document.body || !!active.closest("#outline");
+        const inOutline = (!!document.getElementById("outline") && (!active || active === document.body)) || !!active?.closest("#outline");
 
         // Tab indents the selected task while the outline (or nothing) has focus.
         // Elsewhere, and for Shift-Tab, it moves focus and the page does not see it.

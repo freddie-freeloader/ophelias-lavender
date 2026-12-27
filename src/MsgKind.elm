@@ -7,6 +7,7 @@ outline? A new message that does one of these is added to the list here.
 
 -}
 
+import MailboxRoom
 import Model exposing (Mode(..), Model, Msg(..))
 
 
@@ -60,6 +61,9 @@ leavesMenu msg =
         OpenServer ->
             True
 
+        Mailbox MailboxRoom.Open ->
+            True
+
         OpenSoon ->
             True
 
@@ -106,6 +110,9 @@ leavesThought msg =
             True
 
         OpenServer ->
+            True
+
+        Mailbox MailboxRoom.Open ->
             True
 
         SaveBackup ->
@@ -200,6 +207,12 @@ editsOutline msg =
             True
 
         ConnectMail _ _ ->
+            True
+
+        Mailbox (MailboxRoom.PutIn _) ->
+            True
+
+        Mailbox MailboxRoom.TakeBack ->
             True
 
         _ ->

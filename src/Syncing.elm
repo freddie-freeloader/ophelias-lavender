@@ -10,6 +10,7 @@ import Dict
 import Http
 import Jmap.Client
 import Jmap.Task exposing (TaskGet)
+import MailboxRoom
 import Model exposing (Model, Msg(..))
 import Selection
 import ServerRoom
@@ -102,6 +103,12 @@ blocks msg model =
             True
 
         ( Just _, ConnectMail _ _ ) ->
+            True
+
+        ( Just _, Mailbox (MailboxRoom.PutIn _) ) ->
+            True
+
+        ( Just _, Mailbox MailboxRoom.TakeBack ) ->
             True
 
         ( Just _, UndoBring ) ->

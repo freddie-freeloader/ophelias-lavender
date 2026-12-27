@@ -4,7 +4,7 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 
-lanes=("jmap" "together offline thread menu links due")
+lanes=("jmap mail mailbox" "together offline thread menu links due")
 rest=""
 for file in *.spec.js; do
   name=${file%.spec.js}
