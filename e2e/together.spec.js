@@ -20,17 +20,17 @@ async function device(browser) {
 const onTheMac = (page, has) =>
   expect.poll(async () => has(await (await page.request.get('/garden')).text()), { timeout: 45_000 }).toBe(true);
 
-// Opens the app again, which starts a round with the Mac.
+// Opens the app again, which starts a round with the Mac, and waits for the round to end.
+// Reloading sooner would cut it off, again and again.
 async function seen(page, text) {
   await page.reload();
   await page.getByRole('button', { name: 'Look back' }).click();
   await page.getByRole('button', { name: 'Files', exact: true }).click();
+  await expect(page.getByText('Together', { exact: true })).toBeVisible();
   return (await filesWith(page, text)).join(' | ');
 }
 
 test('a thought moved on one device is moved on the other, not copied', async ({ browser }) => {
-  // Two devices and several rounds with the Mac: too much for the usual minute in a full run.
-  test.slow();
   const mac = await device(browser);
   await command(mac, 'new kitchen');
   await addThought(mac, 'Descale the kettle');
