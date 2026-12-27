@@ -419,12 +419,16 @@ resultsView results =
             [ span [] [ text ("Matches for " ++ results.query) ]
             , Button.view Button.Ghost [ Events.onClick CloseResults ] [ text "Close" ]
             ]
-        , if List.isEmpty results.hits then
-            p [ Attr.class "empty" ] [ text "Nothing matches in any file." ]
+        , case results.hits of
+            Nothing ->
+                p [ Attr.class "empty", Attr.attribute "role" "status" ] [ text "Looking through your files..." ]
 
-          else
-            ul [ Attr.class "results-list", Attr.attribute "aria-label" "Search results" ]
-                (List.map hitRow results.hits)
+            Just [] ->
+                p [ Attr.class "empty" ] [ text "Nothing matches in any file." ]
+
+            Just hits ->
+                ul [ Attr.class "results-list", Attr.attribute "aria-label" "Search results" ]
+                    (List.map hitRow hits)
         ]
 
 

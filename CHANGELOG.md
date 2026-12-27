@@ -1,5 +1,9 @@
 # Changelog 🌷
 
+## 0.42.13 · 2026-12-27
+
+- `:find` and `:tag` say they are looking until the files have answered, and no longer say "Nothing matches" too early.
+
 ## 0.42.12 · 2026-12-27
 
 - A thought can have a day: tap **Day**, or type `:due friday`. It is saved as

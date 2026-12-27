@@ -88,12 +88,18 @@
     app.ports.searchAll.subscribe((text) => {
       searchAll(text)
         .then((hits) => app.ports.searchResults.send(hits))
-        .catch((error) => console.error("could not search", error));
+        .catch((error) => {
+          console.error("could not search", error);
+          app.ports.searchResults.send(null);
+        });
     });
     app.ports.findTag.subscribe((tag) => {
       taggedAcross(tag)
         .then((hits) => app.ports.searchResults.send(hits))
-        .catch((error) => console.error("could not find the tag", error));
+        .catch((error) => {
+          console.error("could not find the tag", error);
+          app.ports.searchResults.send(null);
+        });
     });
     app.ports.findThread.subscribe((tag) => {
       threadOf(tag)

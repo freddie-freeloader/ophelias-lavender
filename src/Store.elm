@@ -285,11 +285,11 @@ threadDecoder =
         )
 
 
-{-| A search over every saved file, and its hits so far.
+{-| A search over every saved file. `hits` is Nothing while they are looked for.
 -}
 type alias Results =
     { query : String
-    , hits : List Hit
+    , hits : Maybe (List Hit)
     }
 
 

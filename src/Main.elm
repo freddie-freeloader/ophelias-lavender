@@ -215,7 +215,7 @@ findAcross raw model =
         ( { model | status = "Search for what? Like :find milk" }, Cmd.none )
 
     else
-        ( { model | results = Just { query = text, hits = [] }, status = "Searching all files..." }
+        ( { model | results = Just { query = text, hits = Nothing }, status = "Searching all files..." }
         , Ports.searchAll text
         )
 
@@ -1197,14 +1197,14 @@ step msg model =
             case Decode.decodeValue Store.hitsDecoder value of
                 Ok hits ->
                     ( { model
-                        | results = Maybe.map (\found -> { found | hits = hits }) model.results
+                        | results = Maybe.map (\found -> { found | hits = Just hits }) model.results
                         , status = String.fromInt (List.length hits) ++ " found in all files"
                       }
                     , Cmd.none
                     )
 
                 Err _ ->
-                    ( { model | status = "Could not search the files" }, Cmd.none )
+                    ( { model | results = Nothing, status = "Could not search the files" }, Cmd.none )
 
         OpenHit file id ->
             if model.resting then
@@ -1920,7 +1920,7 @@ commandKey key line model =
                         ( { left | status = "Which tag? Like :tag home" }, Cmd.none )
 
                     else
-                        ( { left | results = Just { query = "#" ++ tag, hits = [] }, status = "Searching the tags..." }, Ports.findTag tag )
+                        ( { left | results = Just { query = "#" ++ tag, hits = Nothing }, status = "Searching the tags..." }, Ports.findTag tag )
 
                 Commands.Refile name ->
                     Refile.refileTo name left
