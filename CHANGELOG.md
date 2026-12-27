@@ -1,6 +1,6 @@
 # Changelog 🌷
 
-## Unreleased
+## 0.42.16 · 2026-12-27
 
 - In a file, a linked mail has its own line under the thought. Tap it, or press
   `m`, to read the mail right there, and again to fold it away. A long mail shows
