@@ -1,6 +1,6 @@
 # Changelog 🌷
 
-## Unreleased
+## 0.42.18 · 2026-12-27
 
 - **A search in a file**: a line such as *Mails from the clinic* finds its newest mails
   each time you open it. Make one with **Link this search** under **Link a mail…**.
