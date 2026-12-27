@@ -1,16 +1,17 @@
 module WhereWasITest exposing (suite)
 
 import Expect
+import Outline
 import Test exposing (Test, describe, test)
 import WhereWasI
 
 
-thought : Int -> String -> String -> { title : String, orgId : String, id : Int, tags : String }
+thought : Int -> String -> String -> { title : String, orgId : String, id : Int, tags : String, keyword : Outline.Keyword }
 thought id title tagged =
-    { title = title, orgId = "", id = id, tags = tagged }
+    { title = title, orgId = "", id = id, tags = tagged, keyword = Outline.Note }
 
 
-pages : List { file : String, thoughts : List { title : String, orgId : String, id : Int, tags : String } }
+pages : List { file : String, thoughts : List { title : String, orgId : String, id : Int, tags : String, keyword : Outline.Keyword } }
 pages =
     [ { file = "2026-12-20 thoughts.org", thoughts = [ thought 1 "Old" ":sleep:fern:" ] }
     , { file = "2026-12-21 thoughts 2.org", thoughts = [ thought 1 "Warm bulb" ":light:", thought 2 "Last one #tea" "" ] }

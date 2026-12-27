@@ -101,7 +101,11 @@ resultsFound value model =
 {-| Go to a thought in any file: to its flower in the quiet rooms, or to its line in Files.
 -}
 openHit : String -> Int -> Model -> ( Model, Cmd Msg )
-openHit file id model =
+openHit file id found =
+    let
+        model =
+            { found | looking = False }
+    in
     if model.resting then
         if file == model.fileName then
             case Rooms.openShelved id model of

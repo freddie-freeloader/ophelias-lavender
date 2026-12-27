@@ -51,12 +51,6 @@ The quiet rooms show no mode, file commands or TODO words.
 
 IDs are never reused. Details are [below](#tickets).
 
-### Nearly done 🌷
-
-| ID | Type | Title |
-| --- | --- | --- |
-| OML0036 | Feature | Dailies: look back by day |
-
 ### Next: org-roam 🌿
 
 One file per day (OML0037). Mockups: boards 14 to 17.
@@ -131,6 +125,7 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 | OML0011 | A day for a thought, stored as org `DEADLINE` |
 | OML0099 | `:jmap` syncs a day with the task's `due`, both ways |
 | OML0100 | **Soon**: every thought with a day, gathered from every file |
+| OML0036 | Turning the days: earlier pages one day at a time, empty days skipped |
 
 ### Safe ground 🛟
 
@@ -245,20 +240,6 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 ---
 
 ## Tickets
-
-## OML0036: Dailies: look back by day
-
-**Type:** Feature · **Status:** Part done · **Depends on:** OML0025
-
-**Left:** Earlier pages lists pages by day, newest first, and you can keep writing on one. There are no previous and next day buttons: decide whether the list is enough.
-
-**Acceptance**
-- Pages can be browsed by day, with all pages of one day together.
-- There is a way to the previous and next day that has pages. Empty days are skipped, not shown as gaps.
-- Opening an earlier page lets you keep writing on it.
-- No counts, streaks or "unsorted" reminders.
-
-**Files:** `src/View.elm`, `src/Files.elm`, `src/Main.elm`, `src/Vim.elm`, `README.md`
 
 ## OML0012: Decide whether `WAITING` is a real state
 

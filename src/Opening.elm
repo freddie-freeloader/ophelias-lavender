@@ -9,7 +9,7 @@ module Opening exposing (selectFile, fileChosen, fileRead, itemsArrived)
 import File exposing (File)
 import Json.Decode as Decode
 import Load
-import Model exposing (Model, Msg(..))
+import Model exposing (Model, Msg(..), Show(..))
 import Ports
 import Rooms
 import Selection
@@ -85,7 +85,13 @@ itemsArrived value model =
                     Trail.openFlowerAt id shown
 
                 Nothing ->
-                    ( shown, cmd )
+                    ( shown
+                    , if show == ShowWriting then
+                        Cmd.batch [ cmd, Ports.loadDraft shown.fileName ]
+
+                      else
+                        cmd
+                    )
 
         Nothing ->
             ( selectPending loaded, Cmd.batch [ cmd, Ports.loadDraft loaded.fileName ] )

@@ -823,12 +823,12 @@ export async function linkedTo(orgIds: string[]): Promise<LinkedHit[]> {
 }
 
 /** The names of the files that have a saved outline, in name order. Call after `openStore`. */
-type Preview = { id: number; title: string; orgId: string; tags: string };
+type Preview = { id: number; title: string; orgId: string; tags: string; keyword: string };
 
 /** The thoughts of every file, only as much as the quiet rooms draw. */
 export async function pagePreviews(): Promise<{ file: string; thoughts: Preview[] }[]> {
   await writes;
-  const rows = (await requireConnection().query("SELECT file, id, title, org_id, tags FROM outlines ORDER BY file, pos")).toArray();
+  const rows = (await requireConnection().query("SELECT file, id, title, org_id, tags, keyword FROM outlines ORDER BY file, pos")).toArray();
   const pages: { file: string; thoughts: Preview[] }[] = [];
   for (const row of rows) {
     const file = String(row.file);
@@ -842,6 +842,7 @@ export async function pagePreviews(): Promise<{ file: string; thoughts: Preview[
       title: String(row.title ?? ""),
       orgId: String(row.org_id ?? ""),
       tags: String(row.tags ?? ""),
+      keyword: String(row.keyword ?? ""),
     });
   }
   return pages;

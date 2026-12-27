@@ -113,6 +113,7 @@ type Show
     | ShowFlower Int
     | ShowOnTrail Int (List ( String, Int ))
     | ShowBatch Int
+    | ShowWriting
 
 
 type alias Model =
@@ -200,6 +201,9 @@ type alias Model =
     , draftText : String
     , tending : Bool
     , looking : Bool
+
+    -- The one day that is open among the earlier pages, `YYYY-MM-DD`.
+    , turnedTo : Maybe String
     , pendingShow : Maybe Show
     , folder : FolderRoom.State
     , folderOpen : Bool
@@ -335,6 +339,8 @@ type Msg
     | PutFlowerIn String
     | CloseBook
     | LookBack
+    | TurnToDay String
+    | WriteOn String
     | LeaveRoom
     | OpenPage String
     | OpenBook
@@ -450,6 +456,7 @@ initialModel =
     , draftText = ""
     , tending = True
     , looking = False
+    , turnedTo = Nothing
     , pendingShow = Nothing
     , folder = FolderRoom.unknown
     , folderOpen = False

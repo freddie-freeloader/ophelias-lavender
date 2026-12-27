@@ -60,7 +60,7 @@ All modules are in `src/`. `./check-map.sh` checks that each one is named here.
 | `Starters`, `WhereWasI` | gentle starters, and the way back to the last thought |
 | `Garden`, `Flora`, `Quiet` | the garden, its drawn flowers and soft words |
 | `Trail`, `Wander` | from flower to flower, and the paths between them |
-| `Earlier` | earlier pages |
+| `Earlier` | earlier pages, and turning the days |
 | `Book`, `BookRoom`, `Dry` | the book drawn, what happens in it, and drying |
 | `Finding`, `Thread`, `Soon` | search, and the pages of a tag and of the days |
 | `FilesRoom`, `DebugView` | the side of Files, and the stored rows |

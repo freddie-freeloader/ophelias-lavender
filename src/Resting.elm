@@ -1,8 +1,8 @@
-module Resting exposing (rest, leave, keepWriting, lookBack, openPage, goToFiles)
+module Resting exposing (rest, leave, keepWriting, writeOn, lookBack, openPage, goToFiles)
 
 {-| Coming to rest after writing, and going on from there.
 
-@docs rest, leave, keepWriting, lookBack, openPage, goToFiles
+@docs rest, leave, keepWriting, writeOn, lookBack, openPage, goToFiles
 
 -}
 
@@ -25,12 +25,15 @@ rest model =
         { model | resting = True, picking = False, status = "" }
 
 
-{-| Esc on the rest screen: an open thought in the book closes first, then the book,
+{-| Esc on the rest screen: an open day goes back to the list of days, an open thought in the book closes first, then the book,
 then an open flower, and then the rest screen itself.
 -}
 leave : Model -> ( Model, Cmd Msg )
 leave model =
-    if model.looking then
+    if model.looking && model.turnedTo /= Nothing then
+        ( { model | turnedTo = Nothing }, Cmd.none )
+
+    else if model.looking then
         ( { model | looking = False, resting = not (List.isEmpty model.items) }, Cmd.none )
 
     else
@@ -59,11 +62,22 @@ keepWriting model =
         ( { model | resting = False, looking = False }, Ports.loadDraft model.fileName )
 
 
+{-| Write on an earlier page.
+-}
+writeOn : String -> Model -> ( Model, Cmd Msg )
+writeOn name model =
+    if name == model.fileName then
+        keepWriting { model | tending = False, capturing = True }
+
+    else
+        ( { model | pendingShow = Just ShowWriting }, Ports.loadStored name )
+
+
 {-| Open the earlier pages.
 -}
 lookBack : Model -> ( Model, Cmd Msg )
 lookBack model =
-    ( { model | resting = True, looking = True, mode = Normal, field = Buffer.empty, status = "" }, Ports.requestPages () )
+    ( { model | resting = True, looking = True, turnedTo = Nothing, mode = Normal, field = Buffer.empty, status = "" }, Ports.requestPages () )
 
 
 {-| Open an earlier page, or a file, in the garden.

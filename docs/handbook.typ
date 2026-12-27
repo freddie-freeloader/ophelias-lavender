@@ -83,7 +83,7 @@
   [*Writing*], [The front door. An empty page: "What is on your mind?"],
   [*Garden*], [This page's thoughts as flowers. Choose one to open it.],
   [*One thought*], [Its words, its links, and where it could go.],
-  [*Earlier pages*], [Each page as a little garden bed, newest first.],
+  [*Earlier pages*], [Each page as a little garden bed, newest first. A day's name opens that day, and arrows turn to the next.],
   [*Book*], [Thoughts you dried and kept, month by month.],
   [*Files*], [The outliner, for when you want to tend.],
 )

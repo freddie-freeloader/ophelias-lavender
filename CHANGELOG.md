@@ -1,5 +1,11 @@
 # Changelog 🌷
 
+## Unreleased
+
+- In **Earlier pages**, a day's name opens that day: all its thoughts, with arrows
+  to the day before and after. Days without a page are skipped, and
+  **Keep writing here** carries on with the day's newest page.
+
 ## 0.42.14 · 2026-12-27
 
 - **Soon**: every thought with a day, from every file, under *Still here*, *Today*,

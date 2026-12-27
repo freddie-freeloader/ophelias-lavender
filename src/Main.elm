@@ -436,6 +436,12 @@ step msg model =
         LookBack ->
             Resting.lookBack model
 
+        TurnToDay day ->
+            ( { model | turnedTo = Just day }, Cmd.none )
+
+        WriteOn name ->
+            Resting.writeOn name model
+
         OpenPage name ->
             Resting.openPage name model
 

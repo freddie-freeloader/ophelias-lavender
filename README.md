@@ -143,6 +143,10 @@ Pages by day, newest first, each a small garden bed with its flowers and first
 thought, then your named files. Opening one shows its garden,
 and **Keep writing** carries on with a dated page.
 
+A day's name opens that day, with all its thoughts. The arrows turn to the day before
+or after, skipping days without a page. **Keep writing here** carries on with the day's
+newest page, and `Esc` goes back to the list.
+
 ### The pressed-flower book
 
 The dried thoughts of every file, a month to a pair of paper pages; the buttons

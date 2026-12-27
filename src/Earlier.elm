@@ -1,12 +1,14 @@
-module Earlier exposing (earlierView)
+module Earlier exposing (earlierView, daysOf, beside)
 
 {-| Earlier pages as little garden beds, after mockup 10: each page shows its
-flowers and its first thought, newest day first, and then the files.
+flowers and its first thought, newest day first, and then the files. One day can be
+opened, and turned to the day before or after it (mockup 58).
 
-@docs earlierView
+@docs earlierView, daysOf, beside
 
 -}
 
+import Due
 import Flora
 import Flowers.Button as Button
 import Garden
@@ -19,8 +21,6 @@ import Outline exposing (Item)
 import Quiet
 import Rooms
 import Store
-import Time
-import Timestamp
 
 
 {-| The thoughts to draw a page from: the open page's own, which are the newest,
@@ -39,7 +39,7 @@ thoughtsOf model name =
 
 preview : Item -> Store.Preview
 preview item =
-    { title = item.title, orgId = item.orgId, id = item.id, tags = item.tags }
+    { title = item.title, orgId = item.orgId, id = item.id, tags = item.tags, keyword = item.keyword }
 
 
 bed : Model -> String -> Html Msg
@@ -66,41 +66,166 @@ bed model name =
         ]
 
 
-{-| No counts, and days without a page are simply not there.
+{-| The dated pages by day, newest day first, each day's pages in the order they were begun.
+-}
+daysOf : List String -> List ( String, List String )
+daysOf files =
+    let
+        pageOrder name =
+            ( String.left 10 name, String.toInt (String.trim (String.replace ".org" "" (String.dropLeft 19 name))) |> Maybe.withDefault 1 )
+
+        add name groups =
+            case groups of
+                ( day, members ) :: others ->
+                    if day == String.left 10 name then
+                        ( day, name :: members ) :: others
+
+                    else
+                        ( String.left 10 name, [ name ] ) :: groups
+
+                [] ->
+                    [ ( String.left 10 name, [ name ] ) ]
+    in
+    -- From the right, so each day's pages keep their order. The days then come out oldest first.
+    List.sortBy pageOrder (List.filter Rooms.isDatedPage files)
+        |> List.foldr add []
+        |> List.reverse
+
+
+{-| The nearest day with pages before this one, and the nearest after it.
+-}
+beside : String -> List String -> ( Maybe String, Maybe String )
+beside day files =
+    let
+        days =
+            List.map Tuple.first (daysOf files)
+    in
+    ( List.filter (\other -> other < day) days |> List.maximum
+    , List.filter (\other -> other > day) days |> List.minimum
+    )
+
+
+{-| The list of days, or the one that is open.
 -}
 earlierView : Model -> Html Msg
 earlierView model =
+    case model.turnedTo of
+        Just day ->
+            dayView model day
+
+        Nothing ->
+            listView model
+
+
+dayView : Model -> String -> Html Msg
+dayView model day =
+    let
+        today =
+            Due.today model.zone model.nowMillis
+
+        ( before, after ) =
+            beside day model.files
+
+        pages =
+            daysOf model.files |> List.filter (Tuple.first >> (==) day) |> List.concatMap Tuple.second
+
+        turn name drawing target =
+            button
+                (Attr.class "turn"
+                    :: Attr.type_ "button"
+                    :: Attr.attribute "aria-label" name
+                    :: (case target of
+                            Just other ->
+                                [ Events.onClick (TurnToDay other) ]
+
+                            Nothing ->
+                                [ Attr.disabled True ]
+                       )
+                )
+                [ Flora.icon drawing ]
+    in
+    div [ Attr.class "earlier" ]
+        [ backButton
+        , div [ Attr.class "turning" ]
+            [ turn "Earlier day" "M14 6l-6 6 6 6" before
+            , h2 [ Attr.class "rest-title", Attr.attribute "aria-live" "polite" ]
+                [ text
+                    (if day == today then
+                        "Today"
+
+                     else
+                        Due.weekdayName day
+                    )
+                , span [ Attr.class "turning-date" ] [ text (Due.dayMonth today day) ]
+                ]
+            , turn "Later day" "M10 6l6 6-6 6" after
+            ]
+        , div [ Attr.class "earlier-days" ]
+            (List.indexedMap (dayPage model (List.length pages > 1)) pages)
+        , case List.reverse pages of
+            newest :: _ ->
+                div [ Attr.class "rest-choices" ]
+                    [ Button.view Button.Primary [ Events.onClick (WriteOn newest) ] [ text "Keep writing here" ] ]
+
+            [] ->
+                p [ Attr.class "empty" ] [ text "Nothing here now." ]
+        ]
+
+
+{-| The thoughts of one page. Its number is said only when the day has more pages.
+-}
+dayPage : Model -> Bool -> Int -> String -> Html Msg
+dayPage model several at name =
+    let
+        title =
+            "Page " ++ String.fromInt (at + 1)
+
+        thought found =
+            li [ Attr.class "soon-thought" ]
+                [ button
+                    [ Attr.type_ "button"
+                    , Events.onClick (GoToThought { file = name, id = found.id, title = found.title, keyword = found.keyword, dried = False })
+                    ]
+                    [ Flora.state found.keyword, span [ Attr.class "soon-words" ] [ text (Links.display found.title) ] ]
+                ]
+    in
+    section []
+        [ if several then
+            h3 [] [ text title ]
+
+          else
+            text ""
+        , case thoughtsOf model name of
+            Nothing ->
+                p [ Attr.class "empty", Attr.attribute "role" "status" ] [ text "Gathering..." ]
+
+            Just [] ->
+                p [ Attr.class "empty" ] [ text "Nothing growing here now" ]
+
+            Just found ->
+                ul [ Attr.class "day-thoughts", Attr.attribute "aria-label" title ] (List.map thought found)
+        ]
+
+
+backButton : Html Msg
+backButton =
+    div [ Attr.class "flower-nav" ]
+        [ Button.view Button.Plain [ Events.onClick LeaveRoom ] [ Flora.icon "M14 6l-6 6 6 6", text "Back" ] ]
+
+
+{-| No counts, and days without a page are simply not there.
+-}
+listView : Model -> Html Msg
+listView model =
     let
         ( dated, named ) =
             List.partition Rooms.isDatedPage (List.filter ((/=) "") model.files)
 
-        -- Oldest first, and a day's first page before its second; the fold turns this round.
-        pageOrder name =
-            ( String.left 10 name, String.toInt (String.trim (String.replace ".org" "" (String.dropLeft 19 name))) |> Maybe.withDefault 1 )
-
         days =
-            List.foldl
-                (\name groups ->
-                    let
-                        day =
-                            String.left 10 name
-                    in
-                    case groups of
-                        ( current, members ) :: others ->
-                            if current == day then
-                                ( current, name :: members ) :: others
-
-                            else
-                                ( day, [ name ] ) :: groups
-
-                        [] ->
-                            [ ( day, [ name ] ) ]
-                )
-                []
-                (List.sortBy pageOrder dated)
+            daysOf model.files
 
         today =
-            Timestamp.localDate model.zone (Time.millisToPosix model.nowMillis)
+            Due.today model.zone model.nowMillis
 
         dayTitle day =
             if day == today then
@@ -123,15 +248,24 @@ earlierView model =
                 ]
     in
     div [ Attr.class "earlier" ]
-        [ div [ Attr.class "flower-nav" ]
-            [ Button.view Button.Plain [ Events.onClick LeaveRoom ] [ Flora.icon "M14 6l-6 6 6 6", text "Back" ] ]
+        [ backButton
         , h2 [ Attr.class "rest-title" ] [ text "Earlier pages" ]
         , if List.isEmpty dated && List.isEmpty named then
             p [ Attr.class "empty" ] [ text "Nothing here yet. Your first thought starts a page." ]
 
           else
             div [ Attr.class "earlier-days" ]
-                (List.map (\( day, names ) -> group (dayTitle day) "beds" (List.map (bed model) names)) days
+                (List.map
+                    (\( day, names ) ->
+                        section []
+                            [ h3 []
+                                [ button [ Attr.class "day-door", Attr.type_ "button", Events.onClick (TurnToDay day) ]
+                                    [ text (dayTitle day), Flora.icon "M10 6l6 6-6 6" ]
+                                ]
+                            , ul [ Attr.class "beds", Attr.attribute "aria-label" (dayTitle day) ] (List.map (bed model) (List.reverse names))
+                            ]
+                    )
+                    days
                     ++ (if List.isEmpty named then
                             []
 

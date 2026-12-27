@@ -131,6 +131,9 @@ showLoaded show model =
             openShelved id shown
                 |> Maybe.withDefault { shown | book = False, bookOpen = Nothing, flower = Just id, flowerTrail = trail }
 
+        ShowWriting ->
+            { shown | resting = False, book = False, bookOpen = Nothing, wandering = False }
+
         ShowBatch stamp ->
             { shown | book = True, bookOpen = Just stamp }
 
