@@ -37,6 +37,7 @@ keys =
     , Entry [ "n", "N" ] "next and previous match" False
     , Entry [ "z" ] "fold" False
     , Entry [ "Z" ] "zoom" False
+    , Entry [ "m" ] "mails" False
     , Entry [ ":" ] "command" True
     ]
 

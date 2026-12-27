@@ -180,6 +180,7 @@ On a wide screen the side of Files stays put while you write. Its arrow folds it
   [`u`, `Ctrl-r`], [undo, redo],
   [`x` `dd`, `p` `P`], [delete, paste],
   [`z` `Z`], [fold, zoom],
+  [`m`], [unfold linked mails],
   [`/`, `f`], [search, filter],
   [`?`, `:`], [key help, command line],
 )
@@ -205,7 +206,7 @@ A new folder is shown to you first: nothing is written until *Connect the folder
 *Emacs folder* saves each day to `daily/YYYY-MM-DD.org` (Chromium browsers; others can download a `.zip`). Edits from Emacs are read back when you come back to the app, after a change, or on *Sync now*, matched by `:ID:`, with the Emacs version kept as `.org.bak`.
 
 == Mails
-*Link a mail…* on an opened thought finds a mail by subject or sender. Read it under *Mails*. The link is the one mu4e writes, `[[mu4e:msgid:…][Subject]]`, so Emacs opens it too. Mail is only ever read. It is off until you name the folder: `./serve-tailnet.sh on ~/Maildir`.
+*Link a mail…* on an opened thought finds a mail by subject or sender. Read it under *Mails*, or tap its line in a file to unfold it there (`m`). The link is the one mu4e writes, `[[mu4e:msgid:…][Subject]]`, so Emacs opens it too. Mail is only ever read. It is off until you name the folder: `./serve-tailnet.sh on ~/Maildir`.
 
 == If something looks odd
 #table(columns: (auto, 1fr),

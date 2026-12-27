@@ -32,6 +32,10 @@ suite =
             \_ ->
                 Links.display "see [[mu4e:msgid:a@b][Your tea]] and [[mu4e:msgid:c@d]]"
                     |> Expect.equal "see Your tea and (a mail)"
+        , test "a line that only links to mails is left out, one with words of its own stays" <|
+            \_ ->
+                Links.withoutMails "Bring the form\n[[mu4e:msgid:a@b][Your tea]]\nas in [[mu4e:msgid:c@d][the lamp]]\n\n[[id:x][y]]"
+                    |> Expect.equal "Bring the form\nas in [[mu4e:msgid:c@d][the lamp]]\n\n[[id:x][y]]"
         , test "the mails a text links to, each once" <|
             \_ ->
                 Links.mails "[[mu4e:msgid:a@b][Your tea]] [[id:x][y]] [[mu4e:msgid:a@b][again]] [[mu4e:msgid:c@d]]"

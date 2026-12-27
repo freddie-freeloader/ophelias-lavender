@@ -15,6 +15,7 @@ import History
 import Json.Decode as Decode
 import Keys
 import MailRoom
+import MailScreen
 import Model exposing (Mode(..), Model, Msg, Part(..))
 import Outline
 import Resting
@@ -158,6 +159,9 @@ normalAction key model =
         Just Vim.Undo ->
             FileActions.undoOrTakeBack base
 
+        Just Vim.UnfoldMail ->
+            MailScreen.toggleAll base
+
         Just act ->
             ( runAction act base, Cmd.none )
 
@@ -204,6 +208,10 @@ runAction action model =
 
                 Nothing ->
                     { model | status = "Nothing to zoom into" }
+
+        -- It asks the server, so `normalAction` does it.
+        Vim.UnfoldMail ->
+            model
 
         Vim.Paste ->
             Actions.pasteDeleted False model

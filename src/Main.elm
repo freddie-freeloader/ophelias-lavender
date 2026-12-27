@@ -406,6 +406,15 @@ step msg model =
         MailOpened messageId result ->
             ( MailScreen.opened messageId result model, Cmd.none )
 
+        ToggleMail orgId link ->
+            MailScreen.toggle orgId link model
+
+        MailUnfolded orgId messageId result ->
+            ( MailScreen.unfolded orgId messageId result model, Cmd.none )
+
+        ShowAllOfMail orgId link ->
+            ( MailScreen.showAll orgId link model, Cmd.none )
+
         Wandering on ->
             ( { model | wandering = on, picking = False }, Cmd.none )
 

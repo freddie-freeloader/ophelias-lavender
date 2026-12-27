@@ -1,6 +1,6 @@
 // Mails from a Maildir, beside a thought (OML0101). The mails are in e2e/maildir.
 const { test, expect } = require('@playwright/test');
-const { saved } = require('./helpers');
+const { command, newFile, saved, thoughts } = require('./helpers');
 
 async function openThought(page, text) {
   await page.goto('/');
@@ -52,6 +52,80 @@ test('a mail written only in HTML is read as plain words', async ({ page }) => {
   await page.getByRole('button', { name: /The soft lamp/ }).click();
   await page.getByRole('button', { name: /The soft lamp/ }).click();
   await expect(page.locator('.note-body')).toHaveText('It glows warmly.');
+});
+
+// Opens a file with links as mu4e would leave them.
+async function openOrg(page, org) {
+  await newFile(page, 'health');
+  await page.locator('input[accept=".org"]').setInputFiles({ name: 'health.org', mimeType: 'text/plain', buffer: Buffer.from(org) });
+}
+
+const ORG = `* Ask about the tea
+From the shop:
+[[mu4e:msgid:tea-1@shop.example][Your tea]]
+[[mu4e:msgid:lamp-1@shop.example][The soft lamp]]
+* [[mu4e:msgid:gone-1@shop.example][A mail from long ago]]
+* Sleep well
+`;
+
+test('a mail unfolds under its thought in a file, and folds again', async ({ page }) => {
+  await openOrg(page, ORG);
+  await expect(thoughts(page)).toHaveText(['Ask about the tea', 'A mail from long ago', 'Sleep well']);
+  // The link has its own line, so the words under the thought do not say it twice.
+  await expect(page.locator('.todo-description')).toHaveText('From the shop:');
+
+  const tea = page.getByRole('button', { name: 'Your tea' });
+  await expect(tea).toHaveAttribute('aria-expanded', 'false');
+  await tea.click();
+  await expect(tea).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('.mail-letter')).toContainText('the Kännchen is packed too.');
+  await expect(page.locator('.mail-letter')).toContainText('Jörg Teeladen · 2026-12-21');
+  await tea.click();
+  await expect(page.locator('.mail-letter')).toHaveCount(0);
+
+  // A mail that is gone is said softly, and its words are the thought's own.
+  await page.getByRole('button', { name: 'Read this mail' }).click();
+  await expect(page.getByText('This mail is not in your mailbox any more. The link stays as it is.')).toBeVisible();
+
+  // Reading changes nothing in the file, and another file starts folded.
+  const org = await saved(page);
+  expect(org).toContain('[[mu4e:msgid:tea-1@shop.example][Your tea]]');
+  expect(org).not.toContain('Kännchen');
+  await command(page, 'new other');
+  await expect(page.locator('.mail-letter')).toHaveCount(0);
+});
+
+test('m unfolds and folds the mails of the chosen thought', async ({ page }) => {
+  await openOrg(page, ORG);
+  await expect(thoughts(page)).toHaveCount(3);
+  await page.keyboard.press('g');
+  await page.keyboard.press('g');
+  await page.keyboard.press('m');
+  await expect(page.locator('.mail-letter')).toHaveCount(2);
+  await expect(page.getByText('It glows warmly.')).toBeVisible();
+  await page.keyboard.press('m');
+  await expect(page.locator('.mail-letter')).toHaveCount(0);
+  await page.keyboard.press('G');
+  await page.keyboard.press('m');
+  await expect(page.getByText('No mail is linked here')).toBeVisible();
+});
+
+test('a long mail shows its beginning first', async ({ page }) => {
+  const words = Array.from({ length: 60 }, (_, n) => `Line ${n + 1}`).join('\n');
+  await page.route('**/mail', async (route) => {
+    const answer = await route.fetch();
+    const body = await answer.json();
+    for (const [name, found] of body.methodResponses) {
+      if (name === 'Email/get') for (const mail of found.list) for (const part of Object.values(mail.bodyValues ?? {})) part.value = words;
+    }
+    await route.fulfill({ response: answer, json: body });
+  });
+  await openOrg(page, ORG);
+  await page.getByRole('button', { name: 'Your tea' }).click();
+  await expect(page.locator('.mail-letter')).toContainText('Line 12');
+  await expect(page.locator('.mail-letter')).not.toContainText('Line 13');
+  await page.getByRole('button', { name: 'Show all of it' }).click();
+  await expect(page.locator('.mail-letter')).toContainText('Line 60');
 });
 
 test('nothing found, and no mail at all, are said softly', async ({ page }) => {

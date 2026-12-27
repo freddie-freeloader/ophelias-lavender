@@ -203,6 +203,7 @@ These are the keys of the Files room, in normal mode:
 | `/` | search this file: type text and Enter. Matching tasks are highlighted and the cursor goes to the first. `n` / `N` move to the next / previous match; Esc clears the search. |
 | `z` | fold or open the selected branch. A folded branch shows only its title; what is folded is remembered for each file. |
 | `Z` | zoom into the selected branch, which fills the page. Esc, or the "Whole file" button, goes back. Saving still saves the whole file. |
+| `m` | unfold the mails linked to the selected thought, or fold them away |
 | `:` | command line (Esc cancels) |
 | `?` | key help |
 
@@ -359,6 +360,10 @@ it too:
 It names the mail by its Message-ID, so it still works after the mail moves to another
 folder. Under **Mails**, choose one to read its words. Links you made in mu4e show there
 as well. The app never changes, sends or deletes mail.
+
+In a file, each linked mail has its own line under the thought. Tap it, or press `m`, to
+unfold the mail right there. The words are asked for each time and are not saved: the
+file holds only the link. A long mail shows its beginning, with **Show all of it**.
 
 The mail comes over JMAP from the first of these that offers it:
 

@@ -1,4 +1,4 @@
-module Links exposing (MailLink, Option, Pick, applyPick, connect, connectMail, display, mails, onlyLinks, settle, takeTags, targetIds)
+module Links exposing (MailLink, Option, Pick, applyPick, connect, connectMail, display, mails, onlyLinks, settle, takeTags, targetIds, withoutMails)
 
 {-| Links and tags between thoughts.
 
@@ -11,7 +11,7 @@ pick says which options there are, and the user chooses one.
 A link to a mail is written as mu4e writes it in Emacs, by the mail's Message-ID:
 `[[mu4e:msgid:ID][Subject]]`.
 
-@docs MailLink, Option, Pick, applyPick, connect, connectMail, display, mails, onlyLinks, settle, takeTags, targetIds
+@docs MailLink, Option, Pick, applyPick, connect, connectMail, display, mails, onlyLinks, settle, takeTags, targetIds, withoutMails
 
 -}
 
@@ -182,6 +182,33 @@ mails text =
                         found
             )
             []
+
+
+{-| The text without the lines that only link to mails, for where the mails have
+rows of their own. A mail named inside a sentence stays.
+-}
+withoutMails : String -> String
+withoutMails text =
+    let
+        isMails line =
+            not (List.isEmpty (mails line))
+                && List.all
+                    (\p ->
+                        case p of
+                            Text t ->
+                                String.trim t == ""
+
+                            Mailed _ _ ->
+                                True
+
+                            _ ->
+                                False
+                    )
+                    (pieces line)
+    in
+    String.lines text
+        |> List.filter (not << isMails)
+        |> String.join "\n"
 
 
 {-| The org ids of the thoughts a text links to.

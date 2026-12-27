@@ -31,6 +31,7 @@ import Html.Keyed as Keyed
 import Json.Decode as Decode
 import Keys
 import Links
+import MailRoom
 import Model exposing (Filter(..), Mode(..), Model, Msg(..), Part(..))
 import Outline exposing (Item, isDone)
 import Quiet
@@ -604,6 +605,13 @@ rowFor model index item =
 
 todoRow : Model -> Int -> Item -> Html Msg
 todoRow model index item =
+    let
+        inTitle =
+            Links.mails item.title
+
+        mails =
+            Links.mails (item.title ++ "\n" ++ item.description)
+    in
     li
         [ Attr.classList
             [ ( "todo-item", True )
@@ -611,6 +619,7 @@ todoRow model index item =
             , ( "is-match", isMatch model item )
             , ( "is-done", isDone item )
             , ( "is-doing", item.keyword == Outline.Doing )
+            , ( "has-mails", not (List.isEmpty mails) )
             ]
         , Attr.style "padding-left" (indent item.level)
         , Attr.attribute "data-id" (String.fromInt item.id)
@@ -629,6 +638,15 @@ todoRow model index item =
         , branchButtons model item
         , tagChips item
         , progressBadge model item
+        , if List.isEmpty mails then
+            text ""
+
+          else
+            MailRoom.foldedView
+                { toggle = ToggleMail item.orgId, showAll = ShowAllOfMail item.orgId, named = List.length mails > 1 || List.isEmpty inTitle }
+                item.orgId
+                mails
+                model.mail
         ]
 
 
@@ -664,11 +682,16 @@ dayLine model item =
 
 descriptionLines : Item -> List (Html Msg)
 descriptionLines item =
-    if String.isEmpty item.description then
+    let
+        -- Its mails have lines of their own below.
+        words =
+            Links.withoutMails item.description
+    in
+    if String.isEmpty words then
         []
 
     else
-        [ span [ Attr.class "todo-description" ] [ text (Links.display item.description) ] ]
+        [ span [ Attr.class "todo-description" ] [ text (Links.display words) ] ]
 
 
 indent : Int -> String

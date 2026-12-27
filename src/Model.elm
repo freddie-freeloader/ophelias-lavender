@@ -331,6 +331,9 @@ type Msg
     | ConnectMail Int Mail
     | ReadMail (Maybe Links.MailLink)
     | MailOpened String (Result (Maybe Http.Error) ( Session, Maybe Letter ))
+    | ToggleMail String Links.MailLink
+    | MailUnfolded String String (Result (Maybe Http.Error) ( Session, Maybe Letter ))
+    | ShowAllOfMail String Links.MailLink
     | ShowWhereWasI Bool
     | PickUp String Int
     | WanderAsList Bool

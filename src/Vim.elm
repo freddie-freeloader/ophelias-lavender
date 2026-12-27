@@ -41,6 +41,7 @@ type Action
     | OpenSearch
     | ToggleFold
     | Zoom
+    | UnfoldMail
     | Rest
     | Help
     | TabIndent
@@ -100,6 +101,9 @@ single key =
 
         "Z" ->
             ( Nothing, Just Zoom )
+
+        "m" ->
+            ( Nothing, Just UnfoldMail )
 
         "n" ->
             ( Nothing, Just ToggleNote )

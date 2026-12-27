@@ -1,8 +1,8 @@
-module MailScreen exposing (search, ask, found, connect, open, opened, follow)
+module MailScreen exposing (search, ask, found, connect, open, opened, toggle, toggleAll, unfolded, showAll, follow)
 
 {-| What happens with the mails beside a thought. The screen is `MailRoom`.
 
-@docs search, ask, found, connect, open, opened, follow
+@docs search, ask, found, connect, open, opened, toggle, toggleAll, unfolded, showAll, follow
 
 -}
 
@@ -10,9 +10,12 @@ import Connecting
 import Http
 import Jmap.Client exposing (Session)
 import Jmap.Mail as Mail exposing (Letter, Mail)
+import Links exposing (MailLink)
 import MailRoom exposing (Found(..), State)
 import Model exposing (Model, Msg(..))
+import Outline exposing (Item)
 import Process
+import Selection
 import Task exposing (Task)
 
 
@@ -139,12 +142,7 @@ opened messageId result model =
                                 { mail | reading = Just { reading | letter = Just (Ok letter) }, session = Just session }
 
                             Err error ->
-                                let
-                                    why =
-                                        Maybe.map describe error
-                                            |> Maybe.withDefault "no mail is offered here right now"
-                                in
-                                { mail | reading = Just { reading | letter = Just (Err why) }, session = Nothing }
+                                { mail | reading = Just { reading | letter = Just (Err (why error)) }, session = Nothing }
 
                 Nothing ->
                     mail
@@ -152,14 +150,123 @@ opened messageId result model =
         model
 
 
+why : Maybe Http.Error -> String
+why =
+    Maybe.map describe >> Maybe.withDefault "no mail is offered here right now"
+
+
+{-| Unfold a mail under its thought, or fold it away. Its words are asked for each
+time it unfolds, and are kept nowhere.
+-}
+toggle : String -> MailLink -> Model -> ( Model, Cmd Msg )
+toggle orgId link model =
+    let
+        others =
+            List.filter (not << isIt orgId link.messageId) model.mail.unfolded
+    in
+    if List.length others < List.length model.mail.unfolded then
+        ( setMail (\mail -> { mail | unfolded = others }) model, Cmd.none )
+
+    else
+        ( setMail (\mail -> { mail | unfolded = { orgId = orgId, messageId = link.messageId, letter = Nothing, all = False } :: others }) model
+        , withSession model (Mail.read link.messageId) |> Task.attempt (MailUnfolded orgId link.messageId)
+        )
+
+
+isIt : String -> String -> { a | orgId : String, messageId : String } -> Bool
+isIt orgId messageId mail =
+    mail.orgId == orgId && mail.messageId == messageId
+
+
+{-| The `m` key: every mail of the chosen thought, all unfolded or all folded.
+-}
+toggleAll : Model -> ( Model, Cmd Msg )
+toggleAll model =
+    let
+        linked item =
+            Links.mails (item.title ++ "\n" ++ item.description)
+
+        isOpen item link =
+            List.any (isIt item.orgId link.messageId) model.mail.unfolded
+
+        go : Item -> ( Model, Cmd Msg )
+        go item =
+            let
+                some =
+                    List.filter (isOpen item) (linked item)
+            in
+            List.foldl
+                (\link ( now, cmds ) -> toggle item.orgId link now |> Tuple.mapSecond (\cmd -> Cmd.batch [ cmds, cmd ]))
+                ( model, Cmd.none )
+                (if List.isEmpty some then
+                    linked item
+
+                 else
+                    some
+                )
+    in
+    case Selection.selectedItem model |> Maybe.map (\item -> ( item, linked item )) of
+        Just ( item, _ :: _ ) ->
+            go item
+
+        _ ->
+            ( { model | status = "No mail is linked here" }, Cmd.none )
+
+
+unfolded : String -> String -> Result (Maybe Http.Error) ( Session, Maybe Letter ) -> Model -> Model
+unfolded orgId messageId result =
+    setMail
+        (\mail ->
+            { mail
+                | unfolded =
+                    List.map
+                        (\one ->
+                            if isIt orgId messageId one then
+                                { one | letter = Just (Result.mapError why result |> Result.map Tuple.second) }
+
+                            else
+                                one
+                        )
+                        mail.unfolded
+                , session = Result.toMaybe result |> Maybe.map Tuple.first
+            }
+        )
+
+
+{-| The rest of a long mail.
+-}
+showAll : String -> MailLink -> Model -> Model
+showAll orgId link =
+    setMail
+        (\mail ->
+            { mail
+                | unfolded =
+                    List.map
+                        (\one ->
+                            if isIt orgId link.messageId one then
+                                { one | all = True }
+
+                            else
+                                one
+                        )
+                        mail.unfolded
+            }
+        )
+
+
 {-| The mails belong to the open thought, so they close when it is left, and make
-way when a note is looked for or a file is chosen. A changed server is asked anew.
+way when a note is looked for or a file is chosen. Those unfolded in a file fold when
+another file is opened. A changed server is asked anew.
 -}
 follow : Model -> Model -> Model
 follow before after =
     let
         mail =
-            after.mail
+            if after.fileName == before.fileName then
+                after.mail
+
+            else
+                closeUnfolded after.mail
 
         left =
             after.flower /= before.flower || after.fileName /= before.fileName || after.resting /= before.resting
@@ -186,8 +293,13 @@ follow before after =
     if after.jmapUrl /= before.jmapUrl || after.jmapAuth /= before.jmapAuth then
         { after | mail = { kept | session = Nothing } }
 
-    else if kept == mail then
+    else if kept == after.mail then
         after
 
     else
         { after | mail = kept }
+
+
+closeUnfolded : State -> State
+closeUnfolded mail =
+    { mail | unfolded = [] }

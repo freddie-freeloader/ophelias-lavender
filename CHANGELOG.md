@@ -1,5 +1,11 @@
 # Changelog 🌷
 
+## Unreleased
+
+- In a file, a linked mail has its own line under the thought. Tap it, or press
+  `m`, to read the mail right there, and again to fold it away. A long mail shows
+  its beginning first. The file still holds only the link.
+
 ## 0.42.15 · 2026-12-27
 
 - **Link a mail…** on an opened thought: find a mail by subject or sender, link it,

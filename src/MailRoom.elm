@@ -1,8 +1,9 @@
-module MailRoom exposing (State, Found(..), Reading, closed, mailCard, searchView, letterView)
+module MailRoom exposing (State, Found(..), Reading, Unfolded, closed, mailCard, searchView, letterView, foldedView, beginning)
 
-{-| Mails beside a thought (OML0101): looking for one to link, and reading one.
+{-| Mails beside a thought (OML0101): looking for one to link, and reading
+one, on a page of its own or unfolded under its thought (OML0102).
 
-@docs State, Found, Reading, closed, mailCard, searchView, letterView
+@docs State, Found, Reading, Unfolded, closed, mailCard, searchView, letterView, foldedView, beginning
 
 -}
 
@@ -13,6 +14,7 @@ import Html.Attributes as Attr
 import Html.Events as Events
 import Jmap.Client exposing (Session)
 import Jmap.Mail exposing (Letter, Mail)
+import Links exposing (MailLink)
 
 
 {-| `query` is what is typed while a mail is looked for. `session` is kept, so the
@@ -22,6 +24,7 @@ type alias State =
     { query : Maybe String
     , found : Found
     , reading : Maybe Reading
+    , unfolded : List Unfolded
     , session : Maybe Session
     }
 
@@ -44,9 +47,21 @@ type alias Reading =
     }
 
 
+{-| A mail that is open under its thought. The thought is known by its org id,
+which stays the same when the file is read again. `all` is whether a long mail is
+shown to its end.
+-}
+type alias Unfolded =
+    { orgId : String
+    , messageId : String
+    , letter : Maybe (Result String (Maybe Letter))
+    , all : Bool
+    }
+
+
 closed : State
 closed =
-    { query = Nothing, found = Quiet, reading = Nothing, session = Nothing }
+    { query = Nothing, found = Quiet, reading = Nothing, unfolded = [], session = Nothing }
 
 
 {-| "Link a mail…", and the search it opens.
@@ -164,31 +179,151 @@ letterView back reading =
                         )
                     ]
                 ]
+    in
+    case reading.letter of
+        Just (Ok (Just letter)) ->
+            page (titleOf letter.mail) (whoAndWhen letter.mail) (contents True reading.letter)
 
+        _ ->
+            page reading.label "Mail" (contents True reading.letter)
+
+
+{-| What there is to read: the words, or a soft word on why there are none.
+-}
+contents : Bool -> Maybe (Result String (Maybe Letter)) -> List (Html msg)
+contents all answer =
+    let
         quietly words =
             p [ Attr.class "flower-meta", Attr.attribute "role" "status" ] [ text words ]
     in
-    case reading.letter of
+    case answer of
         Nothing ->
-            page reading.label "Mail" [ quietly "Opening your mail…" ]
+            [ quietly "Opening your mail…" ]
 
         Just (Err why) ->
-            page reading.label "Mail" [ quietly ("Could not open it: " ++ why ++ ". The link is safe.") ]
+            [ quietly ("Could not open it: " ++ why ++ ". The link is safe.") ]
 
         Just (Ok Nothing) ->
-            page reading.label "Mail" [ quietly "This mail is not in your mailbox any more. The link stays as it is." ]
+            [ quietly "This mail is not in your mailbox any more. The link stays as it is." ]
 
         Just (Ok (Just letter)) ->
-            page (titleOf letter.mail)
-                (whoAndWhen letter.mail)
-                [ if letter.words == "" then
-                    quietly "This mail has no words, or only pictures."
+            [ if letter.words == "" then
+                quietly "This mail has no words, or only pictures."
 
-                  else
-                    p [ Attr.class "flower-words note-body" ] [ text letter.words ]
-                , if letter.whole then
+              else
+                p [ Attr.class "flower-words note-body" ]
+                    [ text
+                        (if all then
+                            letter.words
+
+                         else
+                            beginning letter.words
+                        )
+                    ]
+            , if letter.whole || not all then
+                text ""
+
+              else
+                quietly "This is only the beginning. The rest is in your mail program."
+            ]
+
+
+{-| A long mail, cut to what reads well inside a list. A short one is left alone.
+-}
+beginning : String -> String
+beginning words =
+    let
+        lines =
+            String.lines words
+
+        cut =
+            List.take 12 lines |> String.join "\n" |> String.left 700
+    in
+    if List.length lines <= 16 && String.length words <= 900 then
+        words
+
+    else
+        String.trimRight cut ++ "…"
+
+
+{-| The mails of one thought in a file, each a line that unfolds in place. `named`
+is False when the thought's own words are the mail's, so they are not said twice.
+-}
+foldedView : { toggle : MailLink -> msg, showAll : MailLink -> msg, named : Bool } -> String -> List MailLink -> State -> Html msg
+foldedView on orgId links state =
+    let
+        one link =
+            let
+                open =
+                    List.filter (\mail -> mail.orgId == orgId && mail.messageId == link.messageId) state.unfolded
+                        |> List.head
+            in
+            li []
+                (button
+                    [ Attr.class "mail-fold"
+                    , Attr.type_ "button"
+                    , Attr.attribute "aria-expanded"
+                        (if open == Nothing then
+                            "false"
+
+                         else
+                            "true"
+                        )
+                    , Events.onClick (on.toggle link)
+                    ]
+                    [ Flora.icon
+                        (if open == Nothing then
+                            "M10 7l5 5-5 5"
+
+                         else
+                            "M7 10l5 5 5-5"
+                        )
+                    , Flora.icon envelope
+                    , span []
+                        [ text
+                            (if on.named then
+                                link.label
+
+                             else
+                                "Read this mail"
+                            )
+                        ]
+                    ]
+                    :: (case open of
+                            Just mail ->
+                                [ letterBelow (on.showAll link) mail ]
+
+                            Nothing ->
+                                []
+                       )
+                )
+    in
+    ul [ Attr.class "row-mails", Attr.attribute "aria-label" "Mails" ] (List.map one links)
+
+
+letterBelow : msg -> Unfolded -> Html msg
+letterBelow showAll mail =
+    let
+        ( who, long ) =
+            case mail.letter of
+                Just (Ok (Just letter)) ->
+                    ( whoAndWhen letter.mail, beginning letter.words /= letter.words )
+
+                _ ->
+                    ( "", False )
+    in
+    div [ Attr.class "mail-letter" ]
+        ((if who == "" then
+            text ""
+
+          else
+            p [ Attr.class "flower-meta" ] [ text who ]
+         )
+            :: contents (mail.all || not long) mail.letter
+            ++ [ if long && not mail.all then
+                    Button.view Button.Ghost [ Events.onClick showAll ] [ text "Show all of it" ]
+
+                 else
                     text ""
-
-                  else
-                    quietly "This is only the beginning. The rest is in your mail program."
-                ]
+               ]
+        )

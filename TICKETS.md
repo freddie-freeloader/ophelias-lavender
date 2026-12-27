@@ -182,6 +182,7 @@ The full acceptance notes are in this file's git history, up to commit `95a4c78`
 | ID | Title |
 | --- | --- |
 | OML0101 | Link a mail to a thought, and read it there, from a Maildir or a JMAP server |
+| OML0102 | Unfold a linked mail under its thought, in the file |
 
 ### Capture 🫧
 
@@ -552,3 +553,19 @@ A mail whose Message-ID holds a bracket or a space is not offered, because an or
 The search looks in the subject and the sender, not in the body, when the mail comes from a Maildir.
 
 **Files:** `jmap-stub/src/mail.rs`, `src/Jmap/Mail.elm`, `src/MailRoom.elm`, `src/MailScreen.elm`, `src/Links.elm`, `e2e/mail.spec.js`
+
+## OML0102: Unfold a linked mail in the file
+
+**Type:** Feature · **Status:** Done
+
+Mockup 68: reading a mail without leaving the page it belongs to.
+
+**Acceptance**
+- In a file, each linked mail is a line under its thought that unfolds in place, by a tap or with `m`.
+- The mail is asked for when it unfolds. Nothing of it is written to the file or the store.
+- A long mail shows its beginning, with **Show all of it**. A mail that is gone is said softly.
+- Opening another file folds the mails away.
+
+The sender shows once the mail is unfolded: the link holds only the Message-ID and the subject.
+
+**Files:** `src/MailRoom.elm`, `src/MailScreen.elm`, `src/View.elm`, `src/Links.elm`, `e2e/mail.spec.js`

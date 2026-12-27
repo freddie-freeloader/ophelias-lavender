@@ -570,6 +570,73 @@
   color: var(--color-ink-soft);
 }
 
+/* Mails under a thought in a file, each unfolding in place (OML0102). */
+.todo-item.has-mails {
+  flex-wrap: wrap;
+}
+
+.row-mails {
+  list-style: none;
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0 26px;
+}
+
+.mail-fold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 8px 0 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.mail-fold .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--color-ink-soft);
+}
+
+.mail-fold .icon + .icon {
+  color: var(--lilac);
+}
+
+.mail-letter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 2px 0 10px 28px;
+  padding: 14px 18px 16px;
+  border-radius: 18px;
+  background: var(--color-sheet);
+}
+
+.mail-letter p {
+  margin: 0;
+}
+
+.mail-letter .note-body {
+  max-width: 38rem;
+  color: var(--color-ink);
+}
+
+/* The chosen row has the sheet's colour itself, so its letter lies on the page's. */
+.is-cursor .mail-letter {
+  background: var(--color-paper);
+}
+
 .note-find {
   display: flex;
   flex-direction: column;

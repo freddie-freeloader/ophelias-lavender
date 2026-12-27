@@ -28,6 +28,8 @@ suite =
                 \_ -> press "Enter" |> Expect.equal (Just CycleState)
             , test "u undoes and Ctrl-r redoes" <|
                 \_ -> [ press "u", press "Ctrl-r" ] |> Expect.equal [ Just Undo, Just Redo ]
+            , test "m unfolds the mails" <|
+                \_ -> press "m" |> Expect.equal (Just UnfoldMail)
             , test "an unknown key does nothing" <|
                 \_ -> press "q" |> Expect.equal Nothing
             ]
